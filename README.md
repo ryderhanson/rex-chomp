@@ -6,6 +6,7 @@ A small website of games for a child's iPad. No build step.
 - `rex/`: Rex chomp, a giant T. rex that chomps flying food. Speed and similar settings are at the top of its script. `rex/?2` is the two player race: each player taps their own half, and the first full belly wins the round.
 - `splash/`: tap the water to splash floating animals into the air. Settings are at the top of its script.
 - `paint/`: a simple paint app. Saved pictures go to its gallery, which is kept in the browser's database on that device only.
+- `adventures/`: a jungle to run around in and race through, for two players on a split screen or one player against the computer. Settings are at the top of its script.
 
 To add a game, make a folder with its own `index.html`, link back to `../`, and add an icon link in the portal.
 

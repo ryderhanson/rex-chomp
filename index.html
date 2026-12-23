@@ -19,14 +19,14 @@ html,body{height:100%;margin:0}
 body{background:linear-gradient(#3fb4de,#c9f0e4 75%);color:var(--ink);font:30px/1.1 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif;touch-action:manipulation}
 #bg{position:fixed;left:0;bottom:0;width:100%;height:46%;display:block}
 #sun{position:fixed;right:9%;top:9%;width:clamp(80px,14vmin,130px);aspect-ratio:1;border-radius:50%;background:#ffe36b;box-shadow:0 0 0 24px #ffe36b55,0 0 0 52px #ffe36b33}
-main{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(28px,6vh,64px);padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
+main{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vh,56px);padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
 h1{margin:0;font-weight:400;font-size:clamp(56px,11vmin,110px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(9px,1.7vmin,15px) var(--ink);paint-order:stroke fill;transform:rotate(-2deg)}
-nav{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(24px,6vmin,64px)}
-nav a{display:grid;justify-items:center;gap:16px;color:inherit;text-decoration:none;font-size:clamp(26px,4.4vmin,40px)}
-nav a>:first-child{display:block;width:clamp(140px,27vmin,260px);aspect-ratio:1;border:7px solid var(--ink);border-radius:22%;box-shadow:0 10px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+nav{display:grid;grid-template-columns:repeat(3,auto);justify-content:center;gap:clamp(16px,3.4vh,40px) clamp(24px,7vw,90px)}
+nav a{display:grid;justify-items:center;gap:14px;color:inherit;text-decoration:none;font-size:clamp(26px,4.4vmin,40px)}
+nav a>:first-child{display:block;width:clamp(110px,min(27vmin,23vh),260px);aspect-ratio:1;border:7px solid var(--ink);border-radius:22%;box-shadow:0 10px 0 var(--ink);transition:transform .1s,box-shadow .1s}
 nav a:active>:first-child{transform:translateY(8px);box-shadow:0 2px 0 var(--ink)}
 nav span{background:var(--cream);border:4px solid var(--ink);border-radius:99px;padding:.2em .8em}
-@media(orientation:portrait){nav{display:grid;grid-template-columns:auto auto}nav a>:first-child{width:clamp(130px,32vmin,280px)}nav a{font-size:clamp(23px,4.4vmin,40px)}}
+@media(orientation:portrait){nav{grid-template-columns:auto auto}nav a>:first-child{width:clamp(110px,min(32vmin,18.5vh),280px)}nav a{font-size:clamp(23px,4.4vmin,40px)}}
 a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 </style>
 </head>
@@ -40,6 +40,7 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="rex/?2"><img src="icon-two.png" alt="" draggable="false"><span>Rex for two</span></a>
 <a href="paint/"><svg viewBox="0 0 200 200" aria-hidden="true" style="background:#ffd23c" stroke="#2b1a2e" stroke-width="7" stroke-linejoin="round"><path d="M96 38C46 38 20 70 20 108C20 148 54 172 92 172C112 172 114 158 106 148C96 134 106 122 124 124C152 128 172 118 172 92C172 58 138 38 96 38Z" fill="#fff6dc"/><g stroke-width="5"><circle cx="58" cy="84" r="14" fill="#e8402f"/><circle cx="98" cy="66" r="14" fill="#2f8fe8"/><circle cx="138" cy="84" r="14" fill="#6cc544"/><circle cx="54" cy="124" r="14" fill="#a765d8"/></g><path d="M178 22L190 34L132 112L116 98Z" fill="#ff8a3c"/><path d="M116 98L132 112C130 134 108 142 92 138C104 130 98 108 116 98Z" fill="#ff5fa2"/></svg><span>Paint</span></a>
 <a href="splash/"><svg viewBox="0 0 200 200" aria-hidden="true" style="background:#ff9f5a" stroke="#2b1a2e" stroke-width="7" stroke-linejoin="round"><g fill="#8fe3f7" stroke-width="5"><path d="M38 40C52 60 54 74 40 78C26 80 24 64 38 40Z"/><path d="M160 30C176 50 180 66 164 70C148 72 146 54 160 30Z"/><path d="M100 14C110 28 112 40 101 42C90 42 90 30 100 14Z"/></g><path d="M52 100C46 152 146 158 154 100C130 90 112 92 98 92C80 92 66 92 46 74Z" fill="#ffd93b"/><circle cx="128" cy="76" r="29" fill="#ffd93b"/><path d="M150 68C168 64 182 72 180 80C176 90 160 90 150 86Z" fill="#ff8a1f" stroke-width="6"/><circle cx="134" cy="68" r="5" fill="#2b1a2e" stroke="none"/><path d="M-10 132Q16 104 42 130T94 130T146 130T210 122V210H-10Z" fill="#2f9fe0"/><path d="M-10 164Q20 146 50 164T110 164T170 164T230 164V210H-10Z" fill="#1f7cc4" stroke="none"/></svg><span>Splash</span></a>
+<a href="adventures/"><svg viewBox="0 0 200 200" aria-hidden="true" style="background:#8fe0d2" stroke="#2b1a2e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><path d="M-10 118Q60 92 110 108T210 100V210H-10Z" fill="#4fae5c"/><path d="M66 210Q96 160 92 112H122Q136 160 176 210Z" fill="#e9c987"/><path d="M34 150Q44 100 30 62L46 58Q62 104 54 152Z" fill="#b5793f"/><path d="M38 58Q8 34 -8 62Q12 56 20 72Q26 62 38 62Q56 60 62 82Q78 74 90 84Q84 48 38 58Q60 22 88 32Q56 4 38 42Q16 8 -4 22Q26 24 38 58Z" fill="#2f9448" stroke-width="6"/><circle cx="100" cy="98" r="13" fill="#ff9f2e" stroke-width="6"/><circle cx="156" cy="98" r="13" fill="#ff9f2e" stroke-width="6"/><circle cx="128" cy="124" r="38" fill="#ff9f2e"/><path d="M128 88V100M115 90L118 100M141 90L138 100M93 120L103 122M163 120L153 122" stroke="#7a3d10" stroke-width="6"/><ellipse cx="128" cy="138" rx="19" ry="14" fill="#fff6dc" stroke="none"/><g fill="#2b1a2e" stroke="none"><ellipse cx="114" cy="118" rx="5.5" ry="7"/><ellipse cx="142" cy="118" rx="5.5" ry="7"/><path d="M121 130H135L128 137Z"/></g><path d="M117 140Q128 156 139 140" fill="#d9405a" stroke-width="4"/></svg><span>Adventures</span></a>
 </nav>
 </main>
 <script>
