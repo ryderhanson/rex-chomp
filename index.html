@@ -31,9 +31,9 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 #update{flex:none;display:flex;align-items:center;gap:16px;white-space:nowrap;padding:12px 12px 12px 26px;font:inherit;font-size:clamp(22px,3.6vmin,32px);color:var(--ink);background:#ffd23c;border:5px solid var(--ink);border-radius:99px;box-shadow:0 7px 0 var(--ink);cursor:pointer;animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
 #update[hidden],#update:not([hidden])+h1{display:none}#update b{font-weight:400;padding:.35em .8em;color:var(--cream);background:#e8402f;border:4px solid var(--ink);border-radius:99px}
 @keyframes pop{from{transform:scale(.3)}}@media(prefers-reduced-motion:reduce){#update{animation:none}}
-#bubble{position:fixed;z-index:4;left:0;top:0;width:max-content;max-width:min(260px,70vw);padding:.55em .95em;font-size:clamp(20px,3vmin,28px);line-height:1.15;text-align:center;color:#5a4a63;background:#fffdf8;border-radius:1.3em;box-shadow:0 6px 18px rgba(43,26,46,.22);opacity:0;transform:translateY(12px) scale(.85);transition:opacity .6s,transform .6s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
-#bubble::after{content:"";position:absolute;left:var(--tail,50%);bottom:-9px;width:20px;height:20px;margin-left:-10px;background:inherit;border-radius:0 0 6px 0;transform:rotate(45deg)}
-#bubble.on{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){#bubble{transform:none;transition:opacity .6s}}
+#bubble{position:fixed;z-index:4;left:0;top:0;width:max-content;font-size:clamp(17px,2.5vmin,24px);line-height:1.15;text-align:center;text-wrap:balance;color:#5a4a63;opacity:0;transform:translateX(var(--from,-40px));transition:opacity .9s,transform 6s ease-out;pointer-events:none}
+#bubble svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#bubble p{position:relative;margin:0;padding:30px 28px}
+#bubble.on{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){#bubble{transform:none;transition:opacity .9s}}
 </style>
 </head>
 <body>
@@ -53,15 +53,33 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 </main>
 <div id="bubble" aria-hidden="true"></div>
 <script>
-// Little word bubbles: one of the icons says something kind every few seconds. Taps go straight through them.
-const SAY = ['I love you!','Dad is proud of you','Have fun, kiddo!','Wooo!','You\'re awesome!','High five!'];
-const bubble = document.getElementById('bubble'), other = (n,not) => { let i; do i = Math.random()*n|0; while(n>1 && i===not); return i; };
-let line = -1, who = -1;
+// Little clouds drift in at the edges of the screen and say something kind. Taps go straight through them.
+const SAY = ['I love you!','Dad is proud of you','Have fun, kiddo!','Wooo!','You\'re awesome!','High five!','Have a great day today kid','I love you to the sun, the moon, and the stars','Drink some water :)','We can always add more fun things!'];
+const bubble = document.getElementById('bubble'), rnd = (a,b) => a+Math.random()*(b-a);
+let queue = []; // every line once in a random order, then again
+function cloud(w,h){ // puffs around an oval, with a soft shadow underneath
+  const n = Math.max(8,Math.round((w+h)/27)), r = Math.min(w,h)*.2+6; let puffs = `<rect x="${r}" y="${r}" width="${w-r*2}" height="${h-r*2}" rx="${r}"/>`;
+  for(let i=0;i<n;i++){ const t = i/n*6.283, q = r*(i%2 ? .84 : 1.08), c = Math.cos(t), s = Math.sin(t), e = v => Math.sign(v)*Math.abs(v)**.7; puffs += `<circle cx="${w/2+e(c)*(w/2-r)}" cy="${h/2+e(s)*(h/2-r)}" r="${q}"/>`; }
+  return `<svg aria-hidden="true"><g fill="#2b1a2e" opacity=".14" transform="translate(0 7)">${puffs}</g><g fill="#fffdf8">${puffs}</g></svg>`;
+}
+function place(text){ // try a few cloud widths all along the edges, and keep a spot that covers the least of the menu
+  const busy = [...document.querySelectorAll('nav a>*,h1,#update')].map(e => e.getBoundingClientRect()).filter(r => r.width), W = innerWidth, H = innerHeight; let best = null;
+  for(const max of [150,190,240,300]){
+    bubble.style.maxWidth = max+'px'; bubble.innerHTML = '<p></p>'; bubble.firstChild.textContent = text; const w = bubble.offsetWidth, h = bubble.offsetHeight;
+    for(let i=0;i<40;i++){
+      const side = i%4, x = side===0 ? 4 : side===1 ? W-w-4 : rnd(4,W-w-4), y = side<2 ? rnd(8,H-h-12) : side===2 ? 8 : H-h-12;
+      const cover = busy.reduce((sum,r) => sum+Math.max(0,Math.min(x+w,r.right)-Math.max(x,r.left))*Math.max(0,Math.min(y+h,r.bottom)-Math.max(y,r.top)),0), score = cover+Math.random()*50;
+      if(!best || score<best.score) best = {score,x,y,w,h,max};
+    }
+  }
+  return best;
+}
 function talk(){
-  const icons = document.querySelectorAll('nav a>:first-child'); line = other(SAY.length,line); who = other(icons.length,who); bubble.textContent = SAY[line];
-  const i = icons[who].getBoundingClientRect(), w = bubble.offsetWidth, mid = i.left+i.width/2, x = Math.max(12,Math.min(innerWidth-w-12,mid-w/2));
-  bubble.style.left = x+'px'; bubble.style.top = Math.max(12,i.top+i.height*.16-bubble.offsetHeight)+'px'; bubble.style.setProperty('--tail',mid-x+'px');
-  bubble.classList.add('on'); setTimeout(() => bubble.classList.remove('on'),3800); setTimeout(talk,6500);
+  if(!queue.length) queue = SAY.map((_,i) => i).sort(() => Math.random()-.5);
+  const text = SAY[queue.pop()], b = place(text), stay = 3500+text.length*60;
+  bubble.style.maxWidth = b.max+'px'; bubble.innerHTML = cloud(b.w,b.h)+'<p></p>'; bubble.lastChild.textContent = text;
+  bubble.style.left = b.x+'px'; bubble.style.top = b.y+'px'; bubble.style.setProperty('--from',b.x+b.w/2<innerWidth/2 ? '-40px' : '40px');
+  bubble.offsetWidth; bubble.classList.add('on'); setTimeout(() => bubble.classList.remove('on'),stay); setTimeout(talk,stay+2600);
 }
 setTimeout(talk,1200);
 addEventListener('resize',() => bubble.classList.remove('on'));
