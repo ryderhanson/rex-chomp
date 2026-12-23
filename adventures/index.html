@@ -26,11 +26,17 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #hud #race.stop{background:var(--cream);font-size:22px;height:54px;padding:0 20px}
 svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 #snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off,#two[aria-pressed=false] .duo{display:none}
+#pick{position:fixed;inset:0;display:none;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:clamp(24px,6vmin,64px);background:rgba(43,26,46,.45)}
+.choosing #pick{display:flex}.choosing #race,.choosing #right{visibility:hidden}
+#pick button{display:grid;justify-items:center;gap:8px;width:clamp(150px,42vmin,360px);padding:4vmin 2vmin 3vmin;border:7px solid var(--ink);border-radius:40px;background:#ffd23c;box-shadow:0 10px 0 var(--ink);color:inherit;font:clamp(28px,6.4vmin,54px)/1.1 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif;cursor:pointer;touch-action:manipulation}
+#pick button:active{transform:translateY(8px);box-shadow:0 2px 0 var(--ink)}
+#pick canvas{position:static;width:100%;height:auto;pointer-events:none}
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 </style>
 </head>
-<body>
+<body class="choosing">
 <canvas id="c" aria-label="A jungle to run around in. Slide a finger to run, press Jump to jump."></canvas>
+<div id="pick"><button data-n="1"><canvas width="600" height="420"></canvas>1 player</button><button data-n="2"><canvas width="600" height="420"></canvas>2 players</button></div>
 <div id="hud">
   <a id="back" class="round" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
   <button id="race">Race!</button>
@@ -308,7 +314,7 @@ function drawView(v,p,i){
   const f = v.face; dot(g,f.x,f.y,f.r,p.col,4); g.save(); g.translate(f.x-2,f.y+4); g.scale(.72,.72); head(g,p.k,false,p.joy>0); g.restore(); if(p.wins){ const w = p.wins; g.save(); g.translate(f.x-14,f.y+58); shape(g,'M-12 -13H12Q12 6 3 8V13H8V18H-8V13H-3V8Q-12 6 -12 -13ZM-12 -9Q-22 -8 -12 2M12 -9Q22 -8 12 2','#ffd23c',3.5); g.restore(); label(String(w),f.x+20,f.y+60,30,CREAM); }
   if(state==='count' && clock<=3){ const n = Math.ceil(clock), k = n-clock; label(String(Math.max(1,n)),v.x+v.w/2,v.y+v.h*.74,170*(1.25-.25*Math.min(1,k*6)),'#ffd23c'); }
   else if(p.msg){ const m = p.msg, k = Math.min(1,m.t*8); g.globalAlpha = Math.min(1,(m.life-m.t)*5); label(m.text,v.x+v.w/2,v.y+v.h*.3,m.size*(k<1?k*1.15:1),m.col,v.w-30); g.globalAlpha = 1; }
-  else if(!p.touched && state!=='count' && !s){ const t = time*2.2, x = v.x+v.w/2, y = v.y+v.h*.74; g.globalAlpha = .9; dot(g,x,y,48,'rgba(255,246,220,.5)',4); dot(g,x+Math.cos(t)*28,y+Math.sin(t)*28,23,p.col,4); g.globalAlpha = 1; label('Slide to run!',x,y-84,40,CREAM,v.w-30); }
+  else if(!p.touched && !document.body.classList.contains('choosing') && state!=='count' && !s){ const t = time*2.2, x = v.x+v.w/2, y = v.y+v.h*.74; g.globalAlpha = .9; dot(g,x,y,48,'rgba(255,246,220,.5)',4); dot(g,x+Math.cos(t)*28,y+Math.sin(t)*28,23,p.col,4); g.globalAlpha = 1; label('Slide to run!',x,y-84,40,CREAM,v.w-30); }
   g.restore();
 }
 const pathBits = [LEFT,RIGHT].flatMap(l => { const runs = []; let r = null; [...l,l[0]].forEach(q => { if(!wet(q[0],q[1],0)){ if(!r) runs.push(r = []); r.push(q); } else r = null; }); return runs.map(linePath); });
@@ -330,11 +336,15 @@ cv.addEventListener('pointerdown', e => { e.preventDefault(); const x = e.client
 cv.addEventListener('pointermove', e => { for(const p of players){ const s = p.stick; if(!s || s.id!==e.pointerId) continue; s.x = e.clientX; s.y = e.clientY; const d = Math.hypot(s.x-s.ox,s.y-s.oy); s.far = Math.max(s.far,d); if(d>64){ s.ox = s.x-(s.x-s.ox)/d*64; s.oy = s.y-(s.y-s.oy)/d*64; } } });
 for(const n of ['pointerup','pointercancel']) addEventListener(n, e => { for(const p of players) if(p.stick && p.stick.id===e.pointerId){ if(n==='pointerup' && p.stick.far<12 && performance.now()-p.stick.t<260) jump(p); p.stick = null; } if(n==='pointerup') audio(); });
 for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('button,a')) e.preventDefault(); }, {passive:false});
-addEventListener('keydown', e => { keys[e.code] = true; if(e.repeat || e.target.closest?.('button,a')) return; if(e.code==='Space'){ audio(); jump(players[0]); } if(e.code==='Enter'){ audio(); jump(players[solo?0:1]); } });
+addEventListener('keydown', e => { if(document.body.classList.contains('choosing')) return; keys[e.code] = true; if(e.repeat || e.target.closest?.('button,a')) return; if(e.code==='Space'){ audio(); jump(players[0]); } if(e.code==='Enter'){ audio(); jump(players[solo?0:1]); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for(const k in keys) keys[k] = false; });
 $('race').addEventListener('click', () => { audio(); $('race').blur(); state==='free' ? startRace() : endRace(false); });
-$('two').addEventListener('click', () => { solo = !solo; $('two').setAttribute('aria-pressed',!solo); $('two').blur(); for(const p of players){ p.stick = null; p.auto = false; } players[1].wander = 0; resize(); });
+function setPlayers(n){ solo = n===1; $('two').setAttribute('aria-pressed',!solo); $('two').blur(); for(const p of players){ p.stick = null; p.auto = false; } players[1].wander = 0; resize(); }
+$('two').addEventListener('click', () => setPlayers(solo?2:1));
+for(const b of document.querySelectorAll('#pick button')){ // the first thing you see: one or two players
+  const n = +b.dataset.n, c = b.querySelector('canvas').getContext('2d'); c.scale(3,3); (n===1?[['tiger',104]]:[['tiger',58],['monkey',142]]).forEach(([k,x],i) => { c.save(); c.translate(x,132); c.scale(i?-1:1,1); hero(c,k,0,0,false,true,false); c.restore(); });
+  b.addEventListener('click', () => { audio(); setPlayers(n); document.body.classList.remove('choosing'); tone(0,.15,500,800,.3,'triangle'); }); }
 $('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').setAttribute('aria-pressed',soundOn); $('snd').blur(); audio(); tone(0,.15,500,800,.3,'triangle'); });
 document.addEventListener('visibilitychange', () => { for(const p of players) p.stick = null; if(ac) document.hidden ? ac.suspend() : ac.resume().catch(()=>{}); });
 addEventListener('resize',() => { for(const p of players) p.stick = null; resize(); });
