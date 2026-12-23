@@ -8,6 +8,7 @@ A small website of games for a child's iPad. No build step.
 - `sing/`: Critter choir. Drag creatures into one of five places and each sings its own part of that place's looping song; tapping the friend in the sky switches to a sleepy version. The tunes are plain text at the top of its script, and all sound is made in code. The heart saves a band to the gallery. Bands are kept in the browser's storage on that device only.
 - `paint/`: a simple paint app. Saved pictures go to its gallery, which is kept in the browser's database on that device only.
 - `adventures/`: a jungle to run around in and race through, for two players on a split screen or one player against the computer. Settings are at the top of its script.
+- `fling/`: Dino fling, a slingshot game with 20 levels. The levels are plain text at the top of its script, with the letters explained above them. The player never runs out of dinosaurs. Stars are kept in the browser's storage on that device only. The physics come from Planck.js (MIT license), kept in the same folder.
 
 The portal shows a "New version!" button in place of its title when the portal or any game linked from it has changed since the device last updated.
 
