@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Paint</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--b:clamp(44px,7.2vmin,60px)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#fff}
+canvas{position:fixed;touch-action:none;cursor:crosshair}
+#back,#tools button{width:var(--b);height:var(--b);padding:6px;background:var(--cream);border:4px solid var(--ink);border-radius:50%;flex:none;cursor:pointer}
+#back{position:fixed;z-index:2;width:60px;height:60px;padding:11px;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#tools{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#59c3e0;border-top:4px solid var(--ink)}
+#tools div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#tools button:active,#back:active{transform:scale(.9)}
+#tools [aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink);transform:scale(.88)}
+#sizes button{display:grid;place-items:center;padding:0}#sizes i{display:block;border-radius:50%;background:var(--ink)}
+:focus-visible{outline:4px solid #ffd23c;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Drawing paper"></canvas>
+<a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+<div id="tools">
+  <div id="colors"></div>
+  <div id="sizes"></div>
+  <div>
+    <button id="eraser" aria-label="Eraser" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M4 20L17 7l9 9-11 11H9z" fill="#ff9cc0"/><path d="M11 13l9 9M15 27h13"/></svg></button>
+    <button id="undo" aria-label="Undo"><svg viewBox="0 0 32 32" style="stroke-width:4"><path d="M12 6L5 13l7 7M6 13h13a7 7 0 010 14h-6"/></svg></button>
+    <button id="clear" aria-label="New page"><svg viewBox="0 0 32 32"><path d="M7 3h12l7 7v19H7z" fill="#fff"/><path d="M19 3v7h7M16.5 15v9M12 19.5h9"/></svg></button>
+  </div>
+</div>
+<script>
+const COLORS = [['Red','#e8402f'],['Orange','#ff8a1f'],['Yellow','#ffd21f'],['Green','#3fae3c'],['Light blue','#39b8ee'],['Blue','#2456c9'],['Purple','#8b48c9'],['Pink','#ff6fae'],['Brown','#8a5530'],['Black','#1d1a20'],['Rainbow','rainbow']];
+const SIZES = [['Thin',8,10],['Medium',20,20],['Fat',46,34]]; // name, brush width, dot shown on the button
+const KEEP = 40, KEY = 'paint-picture';   // undo steps kept, and where the picture is saved
+
+// The paper is one square, big enough for the iPad held either way, so turning it loses nothing.
+const N = 1800, $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
+const base = document.createElement('canvas'), bg = base.getContext('2d');
+cv.width = cv.height = base.width = base.height = N;
+for(const c of [g,bg]){ c.fillStyle = '#fff'; c.fillRect(0,0,N,N); c.lineCap = c.lineJoin = 'round'; }
+let color = COLORS[0][1], size = SIZES[1][1], erasing = false, strokes = [], live = new Map(), scale = 1, ox = 0, oy = 0, dirty = false, timer;
+
+function place(){ const L = Math.max(innerWidth,innerHeight); if(!L) return; scale = N/L; ox = (innerWidth-L)/2; oy = (innerHeight-L)/2; Object.assign(cv.style,{width:L+'px',height:L+'px',left:ox+'px',top:oy+'px'}); }
+const mid = (a,b) => [(a[0]+b[0])/2,(a[1]+b[1])/2];
+function seg(c,s,i){ // draw the piece of a stroke that ends at point i
+  const p = s.pts; c.lineWidth = s.size; c.strokeStyle = s.color==='rainbow' ? `hsl(${(s.hue+i*4)%360} 90% 55%)` : s.color; c.beginPath();
+  if(i===0){ c.moveTo(p[0][0],p[0][1]); c.lineTo(p[0][0]+.01,p[0][1]); }
+  else { const a = i>1 ? mid(p[i-2],p[i-1]) : p[0], b = mid(p[i-1],p[i]); c.moveTo(a[0],a[1]); c.quadraticCurveTo(p[i-1][0],p[i-1][1],b[0],b[1]); }
+  c.stroke();
+}
+function paint(c,s){ if(s.clear){ c.fillStyle = '#fff'; c.fillRect(0,0,N,N); } else for(let i=0;i<s.pts.length;i++) seg(c,s,i); }
+function redraw(){ g.drawImage(base,0,0); strokes.forEach(s => paint(g,s)); }
+function changed(){ dirty = true; while(strokes.length>KEEP && !live.size) paint(bg,strokes.shift()); clearTimeout(timer); timer = setTimeout(save,1500); }
+function save(){ if(!dirty || live.size) return; dirty = false; try{ localStorage.setItem(KEY,cv.toDataURL()); }catch(e){ try{ localStorage.setItem(KEY,cv.toDataURL('image/jpeg',.8)); }catch(e){} } }
+function load(){ let d; try{ d = localStorage.getItem(KEY); }catch(e){} if(!d) return; const im = new Image(); im.onload = () => { bg.drawImage(im,0,0); redraw(); }; im.src = d; }
+
+const at = e => [(e.clientX-ox)*scale,(e.clientY-oy)*scale];
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); if(e.button>0 || (e.pointerType==='touch' && [...live.values()].some(s => s.pen))) return;
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  const s = {color:erasing?'#fff':color,size:(erasing?Math.max(size*1.8,40):size)*scale,hue:Math.random()*360,pts:[at(e)],pen:e.pointerType==='pen'}; live.set(e.pointerId,s); strokes.push(s); seg(g,s,0);
+});
+cv.addEventListener('pointermove', e => { const s = live.get(e.pointerId); if(!s) return; const ev = e.getCoalescedEvents?.() || []; for(const x of ev.length?ev:[e]){ const p = at(x), q = s.pts[s.pts.length-1]; if(Math.hypot(p[0]-q[0],p[1]-q[1])<3) continue; s.pts.push(p); seg(g,s,s.pts.length-1); } });
+const end = e => { if(live.delete(e.pointerId)) changed(); };
+cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+
+const press = (box,b) => box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed',x===b));
+function pen(on){ erasing = on; $('eraser').setAttribute('aria-pressed',on); }
+COLORS.forEach(([name,c],i) => { const b = document.createElement('button'); b.setAttribute('aria-label',name); b.style.background = c==='rainbow' ? 'conic-gradient(#f33,#fa0,#fe0,#3c3,#0bf,#53f,#f3b,#f33)' : c; b.onclick = () => { color = c; pen(false); press($('colors'),b); }; $('colors').append(b); if(!i) press($('colors'),b); });
+SIZES.forEach(([name,w,d],i) => { const b = document.createElement('button'), o = document.createElement('i'); b.setAttribute('aria-label',name+' brush'); o.style.width = o.style.height = d+'px'; b.append(o); b.onclick = () => { size = w; press($('sizes'),b); }; $('sizes').append(b); if(i===1) press($('sizes'),b); });
+$('eraser').onclick = () => pen(!erasing);
+$('undo').onclick = () => { if(live.size || !strokes.length) return; strokes.pop(); redraw(); changed(); };
+$('clear').onclick = () => { if(live.size) return; const s = {clear:true}; strokes.push(s); paint(g,s); pen(false); changed(); }; // undo brings the picture back
+
+for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('button,a')) e.preventDefault(); }, {passive:false});
+addEventListener('resize',place); addEventListener('pagehide',save); document.addEventListener('visibilitychange',() => { if(document.hidden) save(); });
+place(); load();
+</script>
+</body>
+</html>

@@ -1,5 +1,11 @@
-# Rex chomp
+# My games
 
-A tap game: a giant T. rex head chomps the food that flies past. Everything is in `index.html`; there is no build step. Settings such as speed and spawn rate are at the top of its script.
+A small website of games for a child's iPad. No build step.
 
-It loads nothing from other sites. It has no service worker on purpose: Apple's Screen Time website limits have been reported to blank out Home Screen web apps that use one. The font is Lilita One (SIL Open Font License).
+- `index.html`: the portal, with one big icon per game
+- `rex/`: Rex chomp, a giant T. rex that chomps flying food. Speed and similar settings are at the top of its script.
+- `paint/`: a simple paint app. The picture is kept on the device.
+
+To add a game, make a folder with its own `index.html`, link back to `../`, and add an icon link in the portal.
+
+The site loads nothing from other websites. It has no service worker on purpose: Apple's Screen Time website limits have been reported to blank out Home Screen web apps that use one. The font is Lilita One (SIL Open Font License).
