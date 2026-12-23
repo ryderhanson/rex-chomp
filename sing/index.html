@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Critter choir</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#2f9fe0}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#back{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:60px;height:60px;padding:10px;border-radius:50%;border:4px solid var(--ink);background:var(--cream)}
+#back:active{transform:scale(.92)}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="An island. Drag creatures onto it and each one sings its own part of the song."></canvas>
+<a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+<script>
+// ---------- The songs ----------
+// Eight bars each, looping. Every creature sings its own part of the same song, so any mix fits together.
+// ch: the chord of each bar. Tunes are written as note/length, in eighth notes, eight to a bar; "-" is a rest.
+const SONGS = [
+  { bpm:108, swing:.14, ch:['F','Dm','Bb','C','F','Dm','Gm','C'],
+    lead:'A4/2 C5/2 C5/1 D5/1 C5/2|A4/2 F4/1 G4/1 A4/4|D5/2 D5/1 C5/1 D5/2 F5/2|E5/1 D5/1 C5/4 -/2|A4/2 C5/2 C5/1 D5/1 F5/2|D5/3 C5/1 A4/4|Bb4/2 Bb4/1 A4/1 G4/2 Bb4/2|C5/3 G4/1 C5/2 -/2',
+    bird:'-/8|-/4 A5/1 C6/1 A5/2|-/8|-/2 G5/1 C6/1 E6/1 D6/1 C6/2|-/8|-/4 A5/1 C6/1 D6/2|D6/4 Bb5/4|C6/4 E6/2 C6/2',
+    yeti:'C4/1 A4/3 -/4|-/4 A4/1 F4/3|D4/1 Bb4/3 -/4|-/4 G4/1 E4/3|C4/1 A4/3 -/4|-/4 A4/1 F4/3|D4/1 G4/3 -/4|-/2 C4/1 G4/1 E4/4',
+    bass:[[0,0,3],[6,0,2],[8,2,3],[12,0,2],[14,2,2]], bop:[[0,0,2],[3,1,2],[6,2,2],[10,1,2],[12,0,3]], wub:[[2,2],[6,2],[10,2],[14,2]],
+    plink:[0,2,1,3,2,4,3,1], drum:'k...s..kk.k.s...', drum2:'..t...t.....t.tt', shake:'h.hhh.hhh.hhh.hh', shake2:'....c.......c.c.' },
+  { bpm:78, swing:0, ch:['Am','F','C','G','Am','F','Dm','G'],
+    lead:'E5/3 D5/1 C5/4|A4/2 C5/2 C5/4|G4/2 C5/2 E5/4|D5/6 -/2|E5/3 D5/1 C5/2 E5/2|A5/3 G5/1 F5/4|F5/3 E5/1 D5/4|B4/4 D5/2 -/2',
+    bird:'-/8|-/4 F5/2 A5/2|G5/6 -/2|-/4 B5/2 D6/2|C6/6 -/2|-/8|A5/4 D6/4|B5/6 -/2',
+    yeti:'A3/2 E4/6|-/8|G3/2 E4/6|-/8|C4/2 E4/6|-/8|A3/2 D4/6|-/4 B3/4',
+    bass:[[0,0,6],[8,2,6]], bop:[[4,1,2],[6,2,3],[12,1,2],[14,0,2]], wub:[[4,4],[12,4]],
+    plink:[0,1,2,3,4,3,2,1], drum:'k.......s.....k.', drum2:'......t.....t...', shake:'h...h.h.h...h.h.', shake2:'........c.......' },
+];
+const NOTE = {C:0,D:2,E:4,F:5,G:7,A:9,B:11}, STEPS = 128;
+const midi = s => NOTE[s[0]]+(s[1]==='b'?-1:0)+12*(+s.slice(-1)+1);
+const chord = name => { const r = NOTE[name[0]]+(name[1]==='b'?-1:0); return [r%12,(r+(name.endsWith('m')?3:4))%12,(r+7)%12]; };
+function tone(song,bar,base,i){ const c = chord(song.ch[bar]); let n = base-1; for(let k=-1;k<i;){ n++; if(c.includes(n%12)) k++; } return n; } // the i-th chord note at or above base
+function under(song,bar,n){ const c = chord(song.ch[bar]); n -= 3; while(!c.includes(n%12)) n--; return n; } // a harmony note below a tune note
+// Part of one creature: a list of notes for each of the 128 steps. two = the second creature of a kind, which sings a harmony.
+function part(song,kind,two){
+  const out = Array.from({length:STEPS},()=>[]), put = (bar,s,n,l,more) => out[bar*16+s].push({n,l,...more});
+  if(song[kind] && typeof song[kind]==='string' && song[kind].includes('|')){
+    song[kind].split('|').forEach((b,bar) => { let s = 0; for(const w of b.split(' ')){ const [n,l] = w.split('/'); if(n!=='-') put(bar,s,two?under(song,bar,midi(n)):midi(n),l*2); s += l*2; } });
+    return out;
+  }
+  for(let bar=0;bar<8;bar++){
+    const low = 33+(chord(song.ch[bar])[0]+3)%12; // lowest root at or above A1
+    if(kind==='bass') for(const [s,i,l] of song.bass) put(bar,s,low+(i?7:0)+(two?12:0),l);
+    if(kind==='bop') for(const [s,i,l] of song.bop) put(bar,s,tone(song,bar,57,i+(two?2:0)),l,{w:i%2});
+    if(kind==='wub') for(const [s,l] of song.wub) put(bar,s,tone(song,bar,two?60:53,s%8===6?1:0),l);
+    if(kind==='trio') for(let h=0;h<3;h++) put(bar,0,tone(song,bar,two?53:60,h),15,{h});
+    if(kind==='plink') song.plink.forEach((i,k) => put(bar,k*2,tone(song,bar,two?77:65,i),3,{i}));
+    if(kind==='drum'||kind==='shake') [...song[kind+(two?2:'')]].forEach((x,s) => { if(x!=='.') put(bar,s,x,1); });
+  }
+  return out;
+}
+
+// ---------- Canvas helpers ----------
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'), INK = '#2b1a2e', CREAM = '#fff6dc', TAU = Math.PI*2;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a,b) => a+Math.random()*(b-a), pick = a => a[Math.random()*a.length|0], clamp = (v,a,b) => Math.max(a,Math.min(b,v)), mix = (a,b,k) => a+(b-a)*k;
+const P = {}, path = d => P[d] || (P[d] = new Path2D(d));
+function shape(c,d,fill,line = 6){ const p = path(d); if(fill){c.fillStyle = fill; c.fill(p);} if(line){c.lineWidth = line; c.strokeStyle = INK; c.stroke(p);} }
+function dot(c,x,y,r,fill,line = 0,ry = r){ c.beginPath(); c.ellipse(x,y,r,ry,0,0,TAU); if(fill){c.fillStyle = fill; c.fill();} if(line){c.lineWidth = line; c.strokeStyle = INK; c.stroke();} }
+function tube(c,d,w,fill){ c.lineCap = 'round'; const p = typeof d==='string'?path(d):d; c.lineWidth = w+11; c.strokeStyle = INK; c.stroke(p); c.lineWidth = w; c.strokeStyle = fill; c.stroke(p); }
+function curve(x1,y1,cx,cy,x2,y2){ const p = new Path2D(); p.moveTo(x1,y1); p.quadraticCurveTo(cx,cy,x2,y2); return p; }
+function eye(c,x,y,r,o){
+  if(o.joy>0||o.blink){ c.lineCap = 'round'; c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); if(o.joy>0) c.arc(x,y+r*.4,r*.8,Math.PI*1.1,Math.PI*1.9); else c.arc(x,y-r*.3,r*.8,Math.PI*.15,Math.PI*.85); c.stroke(); return; }
+  dot(c,x,y,r,'#fff',4); dot(c,x+o.look*r*.3,y+r*.08,r*.56,INK); dot(c,x+o.look*r*.3+r*.18,y-r*.2,r*.2,'#fff');
+}
+function mouth(c,x,y,w,h,m){ // m: 0 closed smile, 1 wide open
+  if(m<.08){ c.lineCap = 'round'; c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); c.moveTo(x-w*.55,y-3); c.quadraticCurveTo(x,y+w*.4,x+w*.55,y-3); c.stroke(); return; }
+  const rx = w*(.72+.12*m), ry = Math.max(4,h*m); c.save(); c.beginPath(); c.ellipse(x,y+ry*.3,rx,ry,0,0,TAU); c.fillStyle = '#7a1f3d'; c.fill(); c.clip(); dot(c,x,y+ry*1.15,rx*.75,'#ff7e8f',0,ry*.55); c.restore(); dot(c,x,y+ry*.3,rx,0,5,ry);
+}
+const flip = (c,f) => { for(const s of [-1,1]){ c.save(); c.scale(s,1); f(s); c.restore(); } };
+
+// ---------- The creatures (feet at 0,0) ----------
+// o.m = how open each mouth is, o.hit = drum hit left and right, o.lit = glowing bells, o.t = time.
+// col: colors of the first and the second one of that kind. h = height.
+const KINDS = {
+  bass:{h:176, col:[['#6f5bd0','#a794f0','#8fe08a'],['#2f8f86','#7fd3c0','#ffd23c']], draw(c,o,[a,b,d]){
+    flip(c,() => { shape(c,'M24 -136C34 -148 44 -160 46 -178C64 -170 66 -146 48 -124Z',CREAM); dot(c,44,-4,30,a,6,14); });
+    shape(c,'M-84 -8C-102 -66 -84 -148 0 -148C84 -148 102 -66 84 -8C60 4 -60 4 -84 -8Z',a);
+    shape(c,'M-58 -124C-40 -146 -16 -148 0 -148C24 -148 44 -140 58 -124C48 -112 40 -126 28 -122C18 -108 8 -128 -6 -122C-18 -110 -26 -128 -36 -120C-46 -112 -52 -116 -58 -124Z',d,5);
+    dot(c,-70,-44,8,b); dot(c,68,-52,10,b); dot(c,-60,-24,5,b); dot(c,62,-28,5,b);
+    eye(c,-26,-100,13,o); eye(c,26,-100,13,o); const m = o.m[0]; mouth(c,0,-60,58,38,m);
+    const y = -60+(m<.08?8:Math.max(4,38*m)*1.05); flip(c,() => { c.save(); c.translate(24,y-3); shape(c,'M-9 4L0 -16L9 4Z','#fff',4); c.restore(); });}},
+  drum:{h:142, col:[['#ff8a3c','#fff0c8','#e8402f'],['#5aa8f0','#fff0c8','#3c4fc0']], draw(c,o,[a,b,d]){
+    flip(c,() => { dot(c,42,-128,15,a,6); dot(c,28,-3,22,d,6,11); });
+    shape(c,'M-64 -30C-76 -156 76 -156 64 -30C54 4 -54 4 -64 -30Z',a); eye(c,-22,-108,13,o); eye(c,22,-108,13,o); mouth(c,0,-86,17,11,o.m[0]);
+    const r = 36+o.hit[0]*4; dot(c,0,-40,r,d,6,r*.92); dot(c,0,-40,r*.76,b,4,r*.7);
+    [-1,1].forEach((s,i) => { c.save(); c.scale(s,1); c.translate(60,-74); c.rotate(-.75+o.hit[i]*1.15); tube(c,'M0 0L18 14',12,a); c.translate(18,14); c.rotate(.35); tube(c,'M0 0L-34 26',4,'#e3b968'); dot(c,-36,28,8,CREAM,4); dot(c,0,0,9,a,5); c.restore(); });}},
+  shake:{h:140, col:[['#6cc544','#c9f08a','#ff5fa2'],['#e85fb0','#ffc0e2','#6cc544']], draw(c,o,[a,b,d]){
+    flip(c,() => dot(c,17,-3,16,a,6,9)); shape(c,'M-2 -104C-34 -120 -36 -138 -26 -146C-8 -142 0 -124 2 -106C6 -126 18 -138 34 -134C38 -122 24 -108 4 -102Z',d,5);
+    shape(c,'M0 -112C44 -106 50 -24 30 -8C16 2 -16 2 -30 -8C-50 -24 -44 -106 0 -112Z',a); for(const [x,y] of [[-24,-26],[0,-16],[24,-26],[-14,-38],[14,-38]]) dot(c,x,y,4,b);
+    eye(c,-16,-80,12,o); eye(c,16,-80,12,o); const m = o.m[0]; c.beginPath(); c.roundRect(-18,-60,36,8+m*8,6); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.lineWidth = 3; c.stroke(path('M-8 -59V-52M2 -59V-52M11 -59V-52'));
+    [-1,1].forEach((s,i) => { const up = o.hit[i]; c.save(); c.scale(s,1); c.translate(38,-50); c.rotate(-.3-up*.5); tube(c,'M0 0L18 -8',8,a); c.translate(20,-10); c.rotate(.5+up*.8); tube(c,'M0 6L0 -12',4,'#e3b968'); dot(c,0,-27,16,d,5,19); dot(c,-5,-32,4,'#fff'); c.restore(); });}},
+  lead:{h:200, col:[['#ff5fa2','#ffd23c','#4fae7c'],['#a765d8','#ffb0d0','#2f9c98']], draw(c,o,[a,b,d]){
+    const x = Math.sin(o.t*1.6)*9, y = -148-o.m[0]*8;
+    shape(c,'M-10 -6C-30 -40 -74 -34 -80 -20C-64 0 -30 6 -10 -2Z',d,5); shape(c,'M10 -6C30 -40 74 -34 80 -20C64 0 30 6 10 -2Z',d,5); tube(c,curve(0,-8,-x*2,-70,x,y+20),17,d);
+    c.save(); c.translate(x,y); c.rotate(x*.012); for(let i=0;i<9;i++){ const q = i*TAU/9+Math.sin(o.t*1.6)*.1; dot(c,Math.cos(q)*36,Math.sin(q)*36,18+o.m[0]*2,a,5); }
+    dot(c,0,0,38,b,6); eye(c,-14,-11,10,o); eye(c,14,-11,10,o); dot(c,-25,6,6,'#ff8a8a'); dot(c,25,6,6,'#ff8a8a'); mouth(c,0,11,17,15,o.m[0]); c.restore();}},
+  trio:{h:180, col:[['#2fb8c0','#b8f2e6','#ffd23c'],['#f0705a','#ffd9b8','#5fd0c8']], draw(c,o,[a,b,d]){
+    flip(c,() => dot(c,38,-3,24,a,6,12)); const hs = [[-54,-104],[0,-140],[54,-104]].map(([x,y],i) => [x+Math.sin(o.t*1.5+i*.8)*5,y-o.m[i]*7]);
+    for(const [x,y] of hs) tube(c,curve(x*.35,-44,x*.9,-60,x,y+12),17,a);
+    shape(c,'M-66 -10C-82 -62 -46 -80 0 -80C46 -80 82 -62 66 -10C50 4 -50 4 -66 -10Z',a); shape(c,'M-38 -10C-48 -42 -24 -56 0 -56C24 -56 48 -42 38 -10C24 -2 -24 -2 -38 -10Z',b,0);
+    hs.forEach(([x,y],i) => { dot(c,x-10,y-31,6,d,4); dot(c,x+10,y-31,6,d,4); dot(c,x,y,29,a,6); eye(c,x-10,y-9,8.5,o); eye(c,x+10,y-9,8.5,o); mouth(c,x,y+10,13,11,o.m[i]); });}},
+  plink:{h:130, col:[['#8f7bf0','#d8ceff'],['#f5a83c','#ffe6b0']], draw(c,o,[a,b]){
+    ['#f0455a','#ff9f45','#ffe14d','#6cc544','#39b8ee'].forEach((k,i) => { const l = o.lit[i]; c.save(); c.translate(-20,-28); c.rotate(-1.15+i*.5); c.beginPath(); c.roundRect(-12,-84+i*5-l*13,24,80,11); c.fillStyle = k; c.fill(); if(l>.05){ c.globalAlpha = l*.75; c.fillStyle = '#fff'; c.fill(); c.globalAlpha = 1; } c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.restore(); });
+    tube(c,'M54 -58L48 -84',5,a); tube(c,'M74 -58L82 -82',5,a); dot(c,47,-87,7,b,4); dot(c,83,-85,7,b,4);
+    shape(c,'M-90 -2C-88 -46 -44 -56 -12 -52C20 -48 24 -26 36 -34C36 -78 94 -76 92 -34C90 -8 76 -2 52 -2Z',a); shape(c,'M-70 -10C-50 -22 -10 -16 30 -14',0,4);
+    eye(c,54,-42,10,o); eye(c,76,-42,10,o); mouth(c,66,-24,12,8,o.m[0]);}},
+  wub:{h:176, col:[['#ffd23c','#ff9f45','#e8402f'],['#8bd05a','#3fa86a','#ffe14d']], draw(c,o,[a,b,d]){
+    const gap = 15+o.m[0]*13; for(let i=0;i<5;i++) dot(c,Math.sin(o.t*2+i*.7)*3,-16-i*gap,46-Math.abs(i-1)*2.5,i%2?b:a,6,16); const y = -48-4*gap;
+    flip(c,() => { tube(c,curve(12,y-20,18,y-40,30,y-46),4,a); dot(c,31,y-48,8,d,4); }); dot(c,0,y,39,a,6,35); eye(c,-15,y-10,11,o); eye(c,15,y-10,11,o); mouth(c,0,y+11,20,15,o.m[0]);}},
+  bop:{h:160, col:[['#3f8ff0','#9fd0ff','#ffd23c'],['#e8503f','#ffb09a','#8fe3f7']], draw(c,o,[a,b,d]){
+    flip(c,() => { tube(c,'M18 -20L22 -4',9,a); dot(c,26,-3,15,d,5,8); tube(c,curve(14,-116,18,-134,30-o.m[0]*8,-140-o.m[0]*8),4,a); dot(c,31-o.m[0]*8,-143-o.m[0]*8,9,d,4); });
+    c.beginPath(); for(let i=0;i<44;i++){ const q = i*TAU/44, r = i%2?52:63+Math.sin(i*2.4)*3; c.lineTo(Math.cos(q)*r,-70+Math.sin(q)*r*.95); } c.closePath(); c.fillStyle = a; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke();
+    eye(c,0,-88,24,o); dot(c,-32,-62,7,b); dot(c,32,-62,7,b); mouth(c,0,-46,21,17,o.m[0]);}},
+  bird:{h:160, col:[['#e8402f','#ffd9a0','#ffb52e'],['#39b8ee','#e8fbff','#ff8a3c']], draw(c,o,[a,b,d]){
+    const m = o.m[0]; flip(c,() => { tube(c,'M14 -22L16 -4M8 -3L24 -3',3,d); }); shape(c,'M-40 -40C-70 -44 -84 -34 -88 -20C-70 -14 -50 -18 -36 -26Z',a,5);
+    c.save(); c.translate(24,-88); c.rotate(-.25-m*.6); c.beginPath(); c.moveTo(0,-13); c.lineTo(54,-8); c.lineTo(62,-14); c.lineTo(62,14); c.lineTo(54,8); c.lineTo(0,13); c.closePath(); c.fillStyle = d; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke(); dot(c,62,0,5+m*2,'#7a1f3d',5,14); c.restore();
+    shape(c,'M-12 -120C-36 -140 -30 -156 -20 -158C-10 -154 -8 -142 -6 -134C-4 -150 8 -158 18 -152C20 -138 10 -126 2 -118Z',d,5);
+    shape(c,'M-48 -50C-52 -138 38 -144 46 -70C50 -4 -44 -4 -48 -50Z',a); shape(c,'M-24 -34C-22 -66 28 -66 34 -46C32 -16 -18 -14 -24 -34Z',b,0); eye(c,12,-96,15,o);
+    c.save(); c.translate(-26,-66); c.rotate(m*1.1); shape(c,'M4 -8C-24 -8 -46 6 -48 22C-26 30 4 20 8 4Z',a,5); c.restore();}},
+  yeti:{h:205, col:[['#f4f7ff','#8fc8f0','#ff5fa2'],['#c9b8f5','#ffd0e4','#39b8ee']], draw(c,o,[a,b,d]){
+    const m = o.m[0]; flip(c,() => { dot(c,30,-4,26,b,6,12); c.save(); c.translate(54,-104); c.rotate(-m*1.9); shape(c,'M-10 -10C22 -8 34 26 28 62C22 74 6 74 2 60C4 34 -8 20 -14 8Z',a); dot(c,16,62,13,b,5); c.restore(); });
+    shape(c,'M-66 -18C-70 -80 -62 -172 0 -172C62 -172 70 -80 66 -18L52 -6L42 -20L28 -4L14 -18L0 -4L-14 -18L-28 -4L-42 -20L-52 -6Z',a); shape(c,'M-42 -110C-46 -158 46 -158 42 -110C40 -70 -40 -70 -42 -110Z',b,5);
+    eye(c,-16,-124,11,o); eye(c,16,-124,11,o); mouth(c,0,-100,20,20,m);
+    shape(c,'M-48 -156C-38 -196 38 -196 48 -156C30 -166 -30 -166 -48 -156Z',d); dot(c,0,-190,13,CREAM,5); c.lineCap = 'round'; c.lineWidth = 4; c.strokeStyle = INK; c.stroke(path('M-34 -50l8 8l8 -8M18 -46l8 8l8 -8M-8 -34l8 8l8 -8'));}},
+};
+const ORDER = ['bass','drum','lead','plink','bop','trio','shake','wub','bird','yeti'];
+const PARTS = SONGS.map(s => Object.fromEntries(ORDER.map(k => [k,[part(s,k,0),part(s,k,1)]])));
+
+// ---------- Voices (made in code, no files) ----------
+let ac, bus, wet, noise;
+// Vowels as mouth resonances. A voice slides from vowel a to vowel b, which gives "la", "wah", "doo", "yo".
+const V = {a:[800,1250,2800], o:[470,860,2700], u:[340,720,2500], e:[520,1800,2600], l:[360,1150,2600], m:[220,600,2200], y:[300,2100,2900]};
+const VOICE = {
+  bass:{a:'m',b:'o',g:.07,at:.012,sus:.45,rel:.07,vib:0,vol:.68,sub:.5},
+  lead:{a:'l',b:'a',g:.08,at:.03,sus:.75,rel:.09,vib:6,vol:.27,day:1.9},
+  trio:{a:'u',b:'a',g:.5,at:.16,sus:.85,rel:.25,vib:4,vol:.12,day:1.7,send:.5},
+  wub:{a:'u',b:'a',g:.13,at:.03,sus:.7,rel:.06,vib:0,vol:.4},
+  bop:{a:'u',b:'o',g:.05,at:.01,sus:.4,rel:.05,vib:0,vol:.6},
+  yeti:{a:'y',b:'o',g:.13,at:.05,sus:.8,rel:.14,vib:7,vol:.27,send:.45},
+};
+function graph(ctx){
+  ac = ctx; bus = ac.createGain(); bus.gain.value = .75; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.attack.value = .004; lim.release.value = .18;
+  const end = ac.createGain(); end.gain.value = .8; bus.connect(lim); lim.connect(end); const cap = ac.createWaveShaper(), cu = new Float32Array(2049); for(let i=0;i<2049;i++){ const x = i/1024-1, a = Math.abs(x); cu[i] = Math.sign(x)*(a<.6?a:.6+.36*Math.tanh((a-.6)/.36)); } cap.curve = cu; end.connect(cap); cap.connect(ac.destination); // never crackles, however many sing
+  const sr = ac.sampleRate; noise = ac.createBuffer(1,sr,sr); const n = noise.getChannelData(0); for(let i=0;i<sr;i++) n[i] = Math.random()*2-1;
+  const ir = ac.createBuffer(2,sr*1.5|0,sr); for(let k=0;k<2;k++){ const d = ir.getChannelData(k); let y = 0; for(let i=0;i<d.length;i++){ y += (Math.random()*2-1-y)*.45; d[i] = y*Math.pow(1-i/d.length,3); } }
+  wet = ac.createConvolver(); wet.buffer = ir; const w = ac.createGain(); w.gain.value = .55; wet.connect(w); w.connect(bus);
+}
+function audio(){
+  if(!ac){ const A = window.AudioContext||window.webkitAudioContext; if(!A) return; try{ if(navigator.audioSession) navigator.audioSession.type = 'playback'; }catch(e){} graph(new A()); restart(); for(const r of band) plug(r); }
+  if(ac.state!=='running') ac.resume().catch(()=>{});
+}
+function plug(r){ if(!ac||r.out) return; r.out = ac.createGain(); r.pan = ac.createStereoPanner(); r.out.connect(r.pan); r.pan.connect(bus); const s = ac.createGain(); s.gain.value = VOICE[r.k]?.send||.25; r.pan.connect(s); s.connect(wet); r.send = s; r.gain = 1; }
+function unplug(r){ if(!r.out) return; const {out,pan,send} = r; out.gain.setTargetAtTime(0,ac.currentTime,.04); r.out = null; setTimeout(() => { out.disconnect(); pan.disconnect(); send.disconnect(); },900); }
+const hz = n => 440*Math.pow(2,(n-69)/12);
+function env(t,len,vol,at,sus,rel,to){ const v = ac.createGain(), p = v.gain, e = t+Math.max(len,at+.01); p.setValueAtTime(0,t); p.linearRampToValueAtTime(vol,t+at); p.setTargetAtTime(vol*sus,t+at,.12); p.setTargetAtTime(0,e,rel/2.5); v.connect(to); return [v,e+rel*2.5]; }
+function osc(type,f,t,end,to,after){ const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f,t); o.connect(to); o.start(t); o.stop(end); if(after) o.onended = () => after.disconnect(); return o; }
+function vox(k,t,n,len,vel,to,word){
+  const c = VOICE[k], f = hz(n), [v,end] = env(t,len,c.vol*vel*(songNo?1:c.day||1),c.at,c.sus,c.rel,to), src = ac.createGain(), o = osc('sawtooth',f,t,end,src,v), o2 = c.vib||k==='wub' ? osc('sawtooth',f,t,end,src) : null;
+  o.detune.setValueAtTime(-60,t); o.detune.linearRampToValueAtTime(-4,t+.05); if(o2){ o2.detune.setValueAtTime(-50,t); o2.detune.linearRampToValueAtTime(7,t+.06); }
+  if(c.vib && len>.3){ const d = ac.createGain(); d.gain.setValueAtTime(0,t+.15); d.gain.linearRampToValueAtTime(c.vib*3,t+.45); const l = osc('sine',5.3,t,end,d); d.connect(o.detune); if(o2) d.connect(o2.detune); }
+  const from = V[c.a], to2 = V[word&&k==='bop'?'a':songNo&&(k==='trio'||k==='lead')?(k==='trio'?'u':'o'):c.b];
+  for(let i=0;i<3;i++){ const b = ac.createBiquadFilter(), a = ac.createGain(), F = x => i?x:Math.max(x,f*1.05); b.type = 'bandpass'; b.Q.value = [5,8,11][i]; b.frequency.setValueAtTime(F(from[i]),t); b.frequency.linearRampToValueAtTime(F(to2[i]),t+c.g); a.gain.value = [1.3,1,.5][i]; src.connect(b); b.connect(a); a.connect(v); }
+  const lp = ac.createBiquadFilter(), body = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = f*1.6; body.gain.value = .3; src.connect(lp); lp.connect(body); body.connect(v);
+  if(c.sub){ const s = ac.createGain(); s.gain.value = c.sub; osc('triangle',f,t,end,s); s.connect(v); }
+}
+function hiss(t,len,type,f,q,vol,to){ const s = ac.createBufferSource(), b = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.setValueAtTime(vol,t); v.gain.exponentialRampToValueAtTime(.001,t+len); s.connect(b); b.connect(v); v.connect(to); s.start(t,Math.random()*.6); s.stop(t+len); s.onended = () => v.disconnect(); }
+function thump(t,len,a,b,vol,to){ const v = ac.createGain(); v.gain.setValueAtTime(vol,t); v.gain.exponentialRampToValueAtTime(.001,t+len); v.connect(to); osc('triangle',a,t,t+len,v,v).frequency.exponentialRampToValueAtTime(b,t+len*.5); }
+function pluck(t,n,vol,to){ const f = hz(n); for(const [m,a,d] of [[1,1,.9],[2,.18,.5],[4,.3,.16]]){ const v = ac.createGain(); v.gain.setValueAtTime(0,t); v.gain.linearRampToValueAtTime(vol*a,t+.004); v.gain.exponentialRampToValueAtTime(.0005,t+d); v.connect(to); osc('sine',f*m,t,t+d,v,v); } }
+function whistle(t,n,len,vol,to){
+  const f = hz(n), [v,end] = env(t,len*.92,vol,.04,.8,.08,to), o = osc('sine',f,t,end,v,v); o.detune.setValueAtTime(-180,t); o.detune.linearRampToValueAtTime(0,t+.07);
+  if(len>.35){ const d = ac.createGain(); d.gain.setValueAtTime(0,t+.12); d.gain.linearRampToValueAtTime(28,t+.4); osc('sine',6,t,end,d); d.connect(o.detune); } const h = ac.createGain(); h.gain.value = .1; osc('sine',f*2,t,end,h); h.connect(v); hiss(t,.07,'bandpass',f,3,vol*.5,to);
+}
+function sing(r,ev,t,len,vel = 1){
+  const to = r.out; if(!to) return; const k = r.k;
+  if(k==='drum'||k==='shake') ({k:() => { thump(t,.3,170,52,.95,to); hiss(t,.03,'lowpass',900,1,.5,to); }, s:() => { hiss(t,.16,'bandpass',1900,.8,.75,to); thump(t,.11,260,150,.4,to); }, t:() => thump(t,.24,300,150,.6,to), h:() => hiss(t,.07,'highpass',6500,1,.36,to), c:() => { for(const d of [0,.012,.026]) hiss(t+d,d?.13:.02,'bandpass',1300,1.4,.5,to); }})[ev.n]();
+  else if(k==='plink') pluck(t,ev.n,.3*vel,to); else if(k==='bird') whistle(t,ev.n,len,.21*vel,to); else vox(k,t,ev.n,len*.94,vel,to,ev.w);
+  if(!r.test) seen.push({r,ev,t,len});
+}
+
+// ---------- The clock: every creature follows the same one ----------
+let songNo = 0, t0 = 0, next = 0, seen = [];
+const stepLen = () => 60/SONGS[songNo].bpm/4, at = i => t0+(i+(i%2?SONGS[songNo].swing*2:0))*stepLen();
+const now = () => ac ? ac.currentTime-Math.min(.3,ac.outputLatency||0) : 0;
+function restart(){ if(!ac) return; t0 = ac.currentTime+.08; next = 0; }
+function schedule(){
+  if(!ac || ac.state!=='running' || document.hidden) return;
+  if(at(next)<ac.currentTime-.05) next = Math.ceil((ac.currentTime-t0)/stepLen());
+  while(at(next)<ac.currentTime+.16){ const s = next%STEPS; for(const r of band) for(const ev of PARTS[songNo][r.k][r.two][s]) sing(r,ev,at(next),ev.l*stepLen()); next++; }
+}
+setInterval(schedule,40);
+const soon = () => { const i = Math.max(0,Math.ceil((ac.currentTime+.02-t0)/stepLen())); return i; }; // the next step, so taps land in time with the music
+const barAt = i => (i/16|0)%8;
+
+// ---------- Layout and scenery ----------
+let crowd = 1; // everyone shrinks a little as the island fills up
+let S = 1, W = 1050, H = 760, D = 1, rows = 1, shelf = 630, top_ = 370, bot = 590, bgs = [];
+const SKY = [{sky:['#4cc3ec','#d6f5ee'],sea:['#3bbcf0','#1c7cc4'],hill:'#8ad0c0',grass:'#7ccf5a',lite:'#9be06f',dirt:'#b9774a',leaf:'#2c9c6a',trunk:'#8a5636',cap:'#ff6f91'},
+             {sky:['#17184a','#7a5cc0'],sea:['#2a4a9c','#16245c'],hill:'#3a3a86',grass:'#3a8a80',lite:'#4aa594',dirt:'#5c4270',leaf:'#236078',trunk:'#4a3560',cap:'#b06be0'}];
+const depth = y => mix(.8,1.1,clamp((y-top_)/(bot-top_),0,1))*(rows>1?1.2:1)*crowd;
+const sun = () => ({x:W*.84,y:rows>1?190:118});
+function island(c,o = 0){ const a = top_-26, b = bot+22; c.beginPath(); c.moveTo(W*.02+o,mix(a,b,.62)); c.bezierCurveTo(W*.02+o,a+20,W*.26,a+4,W*.42,a); c.bezierCurveTo(W*.62,a-5,W*.98-o,a,W*.98-o,mix(a,b,.55)); c.bezierCurveTo(W*.98-o,b+8,W*.7,b-2,W*.52,b+4); c.bezierCurveTo(W*.3,b+12,W*.02+o,b+6,W*.02+o,mix(a,b,.62)); c.closePath(); }
+function scenery(n){
+  const sc = SKY[n], q = cv.width/W, k = document.createElement('canvas'); k.width = cv.width; k.height = cv.height; const c = k.getContext('2d'); c.scale(q,q); c.lineJoin = c.lineCap = 'round'; let seed = 7; const r = () => (seed = (seed*16807)%2147483647)/2147483647;
+  const hz_ = top_-62; let f = c.createLinearGradient(0,0,0,hz_); f.addColorStop(0,sc.sky[0]); f.addColorStop(1,sc.sky[1]); c.fillStyle = f; c.fillRect(0,0,W,H);
+  if(n) for(let i=0;i<90;i++) dot(c,r()*W,r()*hz_*.92,1+r()*2.6,'#fff');
+  else { c.globalAlpha = .8; for(const [x,y,z] of [[.27,.3,1],[.56,.2,.75],[.95,.72,.8]]) for(const [a,b,d] of [[-46,6,26],[-12,-10,38],[32,2,30],[60,10,18]]) dot(c,W*x+a*z,hz_*y+b*z,d*z,'#fff',0,d*z*.72); c.globalAlpha = 1; }
+  c.fillStyle = sc.hill; c.beginPath(); c.moveTo(-20,hz_+5); c.quadraticCurveTo(W*.1,hz_-90,W*.2,hz_-34); c.quadraticCurveTo(W*.3,hz_-74,W*.42,hz_+5); c.moveTo(W*.62,hz_+5); c.quadraticCurveTo(W*.74,hz_-56,W*.84,hz_-20); c.quadraticCurveTo(W*.95,hz_-80,W+30,hz_+5); c.fill();
+  f = c.createLinearGradient(0,hz_,0,H); f.addColorStop(0,sc.sea[0]); f.addColorStop(1,sc.sea[1]); c.fillStyle = f; c.fillRect(0,hz_,W,H); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 4; for(let i=0;i<16;i++){ const x = r()*W, y = hz_+12+r()*30; c.beginPath(); c.moveTo(x,y); c.lineTo(x+20+r()*40,y); c.stroke(); }
+  c.lineWidth = 7; c.strokeStyle = INK; c.save(); c.translate(0,34); island(c); c.fillStyle = sc.dirt; c.fill(); c.stroke(); c.restore();
+  const tree = (x,y,z) => { c.save(); c.translate(x,y); c.scale(z,z); tube(c,'M0 0C-10 -40 12 -70 0 -110',20,sc.trunk); for(const [a,b,d] of [[-44,-120,34],[44,-120,34],[0,-160,44],[0,-118,38]]) dot(c,a,b,d+3,INK); for(const [a,b,d] of [[-44,-120,34],[44,-120,34],[0,-160,44],[0,-118,38]]) dot(c,a,b,d-3,sc.leaf); c.restore(); };
+  const shroom = (x,y,z) => { c.save(); c.translate(x,y); c.scale(z,z); shape(c,'M-12 0C-8 -20 -10 -34 -12 -44L12 -44C10 -34 8 -20 12 0Z',CREAM); shape(c,'M-46 -40C-44 -96 44 -96 46 -40C30 -32 -30 -32 -46 -40Z',sc.cap); dot(c,-16,-62,8,CREAM); dot(c,14,-70,6,CREAM); dot(c,24,-50,5,CREAM); c.restore(); };
+  c.lineWidth = 7; island(c); c.fillStyle = sc.grass; c.fill(); c.strokeStyle = INK; c.stroke(); c.save(); island(c); c.clip(); for(let i=0;i<9;i++) dot(c,r()*W,mix(top_,bot,r()),50+r()*90,sc.lite,0,14+r()*16); c.strokeStyle = sc.leaf; c.lineWidth = 4; for(let i=0;i<46;i++){ const x = r()*W, y = mix(top_-10,bot+10,r()); c.beginPath(); c.moveTo(x-7,y-9); c.lineTo(x-2,y); c.lineTo(x+2,y-12); c.lineTo(x+5,y); c.lineTo(x+11,y-8); c.stroke(); } c.restore();
+  tree(W*.1,top_+24,1); tree(W*.19,top_+2,.72); shroom(W*.93,top_+34,1); shroom(W*.87,top_+10,.7); return k;
+}
+function resize(){
+  const w = innerWidth, h = innerHeight; if(!w||!h) return; D = Math.min(devicePixelRatio||1,2); S = Math.min(w/1050,h/760); W = w/S; H = h/S; rows = W<H?2:1;
+  shelf = H-(rows>1?296:132); bot = shelf-52; top_ = rows>1?H*.4:372; cv.width = Math.round(w*D); cv.height = Math.round(h*D); bgs = [scenery(0),scenery(1)]; for(const r of band) if(!r.held && !r.gone){ [r.x,r.y] = land(r.fx*W,mix(top_,bot,r.fy)); r.hop = null; }
+}
+function land(x,y){ const cx = W/2, cy = (top_+bot)/2, a = (x-cx)/(W*.43), b = (y-cy)/((bot-top_)/2), d = Math.hypot(a,b); if(d<=1) return [x,y]; const by = clamp(b,-.96,.96), lim = Math.sqrt(1-by*by*.8); return [cx+clamp(a,-lim,lim)*W*.43,cy+by*(bot-top_)/2]; }
+function slot(i){ const n = ORDER.length/rows, z = Math.min(W-40,1180)/n; return {x:W/2+(i%n-(n-1)/2)*z,y:shelf+(i/n|0)*142+112,w:z}; }
+
+// ---------- State ----------
+let band = [], bits = [], flowers = [], time = 0, nightK = 0, solo = null, played = false, sunJoy = 0;
+const free = k => [0,1].find(two => !band.some(r => r.k===k && r.two===two && !r.gone));
+function make(k,two,x,y){ const r = {k,two,x,y,fx:.5,fy:.5,held:false,m:[null,null,null],hit:[0,0],side:0,lit:[0,0,0,0,0],joy:0,wob:0,sq:0,look:0,lookTo:0,nap:rnd(1,5),seed:rnd(0,9),size:0}; if(!band.some(b=>!b.gone)) restart(); band.push(r); plug(r); return r; }
+function remove(r){ r.gone = true; unplug(r); if(solo?.r===r) solo = null; band.splice(band.indexOf(r),1); puff(r.x,r.y-50,14); if(ac&&ac.state==='running') pluck(ac.currentTime+.01,53,.25,bus); }
+function puff(x,y,n){ for(let i=0;i<n;i++){ const q = rnd(0,TAU), v = rnd(60,240); bits.push({x,y,vx:Math.cos(q)*v,vy:Math.sin(q)*v*.7-40,t:0,life:.6,r:rnd(7,16),col:'#fff'}); } }
+function spot(){ // the emptiest place on the island, near the middle if there is a choice
+  let best, top = -1e9; for(let i=0;i<50;i++){ const p = land(rnd(W*.1,W*.9),rnd(top_+20,bot)), d = Math.min(400,...band.map(r => Math.hypot((r.tx??r.x)-p[0],((r.ty??r.y)-p[1])*1.8))), v = d-Math.abs(p[0]-W/2)*.15; if(v>top){ top = v; best = p; } } return best; }
+function hopTo(r,x,y,arc){ r.hop = {x0:r.x,y0:r.y,t:0,arc,d:arc?.55:clamp(Math.sqrt(Math.max(0,y-r.y))/42,.08,.5)}; r.tx = x; r.ty = y; r.fx = x/W; r.fy = (y-top_)/(bot-top_); save(); }
+function save(){ try{ localStorage.setItem('choir',JSON.stringify({n:songNo,c:band.filter(r=>!r.gone).map(r => [r.k,r.two,+r.fx.toFixed(3),+r.fy.toFixed(3)])})); }catch(e){} }
+function load(){ try{ const d = JSON.parse(localStorage.getItem('choir')); if(!d) return; songNo = nightK = d.n?1:0; for(const [k,two,fx,fy] of d.c) if(KINDS[k] && free(k)!==undefined && !band.some(r=>r.k===k&&r.two===two)){ const r = make(k,two?1:0,0,0); r.fx = +fx||.5; r.fy = +fy||.5; } if(band.length) played = true; }catch(e){} }
+function poke(r){ // sings a little something of its own, and everyone else goes quiet for a moment
+  r.joy = 1; r.wob = 1; if(!ac||ac.state!=='running') return; const i = soon(), song = SONGS[songNo], bar = barAt(i), ln = stepLen(); solo = {r,until:at(i+16)};
+  if(r.k==='drum'||r.k==='shake') [...(r.k==='drum'?'ststks':'hhchhc')].forEach((n,j) => sing(r,{n},at(i+j),ln));
+  else { const base = {bass:36,bop:57,wub:55,yeti:60,trio:60,lead:67,plink:72,bird:77}[r.k]+(r.two&&r.k!=='bird'?3:0); if(r.k==='trio') [0,1,2].forEach(h => sing(r,{n:tone(song,barAt(i+h*2),base,h),h},at(i+h*2),ln*(8-h*2))); else [0,1,2].forEach(j => sing(r,{n:tone(song,barAt(i+j*2),base,j),i:j+1,w:j%2},at(i+j*2),ln*(j<2?2:4))); }
+}
+function flower(x,y){ flowers.push({x,y,t:0,col:pick(['#ff5fa2','#ffd23c','#fff','#ff8a3c','#b58cff']),r:rnd(.8,1.15),a:rnd(-.2,.2)}); if(flowers.length>16) flowers.shift(); if(ac&&ac.state==='running'){ const i = soon(); pluck(at(i),tone(SONGS[songNo],barAt(i),60,clamp((x/W)*8|0,0,7)),.3,bus); } }
+function toggleNight(){ songNo = 1-songNo; sunJoy = 1; if(ac){ const t = ac.currentTime; seen = []; for(const r of band) if(r.out){ const old = {out:r.out,pan:r.pan,send:r.send}; unplug({...old}); r.out = null; plug(r); r.m = [null,null,null]; } solo = null; t0 = t+.25; next = 0; pluck(t+.02,songNo?69:72,.25,bus); pluck(t+.12,songNo?64:77,.25,bus); } save(); }
+
+// ---------- Update ----------
+const openness = (m,t) => { if(!m) return 0; const a = t-m.t; if(a<0) return 0; return a<.05 ? a/.05 : a<m.l ? 1-.25*Math.min(1,a/.4)+Math.sin(a*33)*.05 : Math.max(0,.75-(a-m.l)*8); };
+function update(dt){
+  time += dt; schedule(); const t = now(); crowd += (1-clamp((band.length-7)/13,0,1)*.24-crowd)*Math.min(1,dt*4); nightK += clamp(songNo-nightK,-dt*1.6,dt*1.6); sunJoy = Math.max(0,sunJoy-dt);
+  if(solo && t>solo.until) solo = null;
+  seen = seen.filter(e => { if(e.t>t) return true; const r = e.r; if(r.gone) return false; r.m[e.ev.h||0] = {t:e.t,l:Math.min(e.len*.85,3)}; r.sq = 1; if(r.k==='drum'||r.k==='shake'){ r.side = 1-r.side; r.hit[r.side] = 1; r.m[0].l = .07; } if(e.ev.i!==undefined) r.lit[e.ev.i%5] = 1;
+    if(!calm && !e.ev.h && e.len>stepLen()*1.5 && bits.length<70 && Math.random()<(r.k==='trio'?1:.6)){ const z = r.size*depth(r.y); bits.push({note:1,x:r.x+rnd(-20,20)*z,y:r.y-KINDS[r.k].h*z,vx:rnd(-26,26),vy:rnd(-95,-60),t:0,life:1.4,r:z,col:KINDS[r.k].col[r.two][r.k==='yeti'?2:0]}); } return false; });
+  for(const r of band){
+    r.size += (1-r.size)*(1-Math.exp(-dt*12)); r.joy = Math.max(0,r.joy-dt); r.wob = Math.max(0,r.wob-dt*1.6); r.sq = Math.max(0,r.sq-dt*6); for(const i of [0,1]) r.hit[i] = Math.max(0,r.hit[i]-dt*7); for(let i=0;i<5;i++) r.lit[i] = Math.max(0,r.lit[i]-dt*3.5);
+    if((r.nap -= dt)<-.13){ r.nap = rnd(1.6,5); r.lookTo = pick([-1,0,0,1]); } r.look += (r.lookTo-r.look)*dt*7;
+    if(r.hop){ const h = r.hop; h.t += dt/h.d; const k = Math.min(1,h.t); r.x = mix(h.x0,r.tx,k); r.y = h.arc ? mix(h.y0,r.ty,k)-Math.sin(k*Math.PI)*170 : mix(h.y0,r.ty,k*k); if(k>=1){ r.hop = null; r.wob = Math.max(r.wob,.6); r.sq = 1.6; puff(r.x,r.y,5); } }
+    if(r.out){ const v = solo ? (solo.r===r?1.35:.28) : 1; if(v!==r.gain){ r.gain = v; r.out.gain.setTargetAtTime(v,ac.currentTime,.07); } r.pan.pan.value = clamp((r.x/W-.5)*1.3,-.7,.7); }
+  }
+  const still = band.filter(r => !r.held && !r.hop); // shuffle apart so nobody is hidden
+  for(const a of still) for(const b of still) if(a!==b){ const dx = a.x-b.x||.1, dy = (a.y-b.y||.1)*2, d = Math.hypot(dx,dy), want = 104*depth(a.y); if(d<want){ const f = (want-d)*dt*2.5; [a.x,a.y] = land(a.x+dx/d*f,a.y+dy/d*f*.5); a.fx = a.x/W; a.fy = (a.y-top_)/(bot-top_); } }
+  for(const b of bits){ b.t += dt; b.x += b.vx*dt; b.y += b.vy*dt; if(!b.note){ b.vx *= .95; b.vy *= .95; } } bits = bits.filter(b => b.t<b.life);
+  for(const f of flowers) f.t += dt;
+}
+
+// ---------- Drawing ----------
+const beat = () => ac && ac.state==='running' ? (now()-t0)/stepLen()/4 : time*1.2;
+function critter(c,r,x,y,z,idle){
+  const K = KINDS[r.k], t = now(), bt = beat()+(idle?r.seed:0), bob = calm?0:Math.cos(bt*TAU)*(idle?.012:.03), sq = 1-bob-r.sq*.045+(r.held?.05:0), o = {m:r.m.map(m => idle?0:openness(m,t)),hit:r.hit,lit:r.lit,joy:r.joy,blink:r.nap<0,look:r.look,t:time+r.seed};
+  c.save(); c.translate(x,y); c.rotate((r.held?Math.sin(time*9)*.07:Math.sin(bt*Math.PI)*(calm||idle?0:.035))+Math.sin(r.wob*22)*r.wob*.13); c.scale(z*(2-sq),z*sq); K.draw(c,o,K.col[r.two]); c.restore();
+}
+const pals = Object.fromEntries(ORDER.map((k,i) => [k,{k,two:0,m:[],hit:[0,0],lit:[0,0,0,0,0],joy:0,wob:0,sq:0,look:0,lookTo:0,nap:rnd(0,5),seed:i*.37}]));
+for(const p of Object.values(pals)) p.m = [null,null,null];
+function drawFlower(f){ const k = Math.min(1,f.t*5), z = (k<1?k*1.15:1)*f.r*depth(f.y); g.save(); g.translate(f.x,f.y); g.rotate(f.a+(calm?0:Math.sin(beat()*Math.PI+f.x)*.12)); g.scale(z,z); tube(g,'M0 0L0 -26',3,'#2c9c6a'); for(let i=0;i<5;i++){ const q = i*TAU/5-1.57; dot(g,Math.cos(q)*11,-34+Math.sin(q)*11,8.5,f.col,4); } dot(g,0,-34,7,f.col==='#ffd23c'?'#ff8a3c':'#ffd23c',3); g.restore(); }
+function drawSun(){
+  const {x,y} = sun(), k = nightK, p = calm?0:Math.cos(beat()*TAU)*.03; g.save(); g.translate(x,y); g.scale(1+p+sunJoy*.12,1+p+sunJoy*.12); const o = {joy:sunJoy,blink:false,look:-.6};
+  if(k<1){ g.globalAlpha = 1-k; g.save(); g.rotate(calm?0:time*.12); for(let i=0;i<12;i++){ g.rotate(TAU/12); shape(g,'M-13 -66L0 -92L13 -66Z','#ffb52e',5); } g.restore(); dot(g,0,0,60,'#ffe36b',6); eye(g,-19,-10,12,o); eye(g,19,-10,12,o); dot(g,-36,12,8,'#ffb07a'); dot(g,36,12,8,'#ffb07a'); mouth(g,0,14,24,14,sunJoy*.8); }
+  if(k>0){ g.globalAlpha = k; g.fillStyle = 'rgba(253,246,216,.16)'; g.beginPath(); g.arc(0,0,92,0,TAU); g.fill(); dot(g,0,0,60,'#fdf6d8',6); for(const [a,b,d] of [[-32,-30,9],[34,24,11],[30,-36,6],[-38,22,6]]) dot(g,a,b,d,'#e6d9b4'); eye(g,-19,-6,11,{...o,blink:true}); eye(g,19,-6,11,{...o,blink:true}); mouth(g,0,16,14,9,sunJoy*.8+.1); }
+  g.restore(); g.globalAlpha = 1;
+}
+function draw(){
+  const q = cv.width/W; g.setTransform(1,0,0,1,0,0); g.drawImage(bgs[nightK>=1?1:0],0,0); if(nightK>0&&nightK<1){ g.globalAlpha = nightK; g.drawImage(bgs[1],0,0); g.globalAlpha = 1; } g.setTransform(q,0,0,q,0,0); g.lineJoin = g.lineCap = 'round'; drawSun();
+  if(nightK>.5 && !calm) for(let i=0;i<14;i++){ const x = W*(.06+((i*.37)%1)*.88)+Math.sin(time*.7+i)*34, y = mix(top_-90,bot,(i*.61)%1)+Math.cos(time*.9+i*2)*20; g.globalAlpha = (nightK-.5)*(.6+.4*Math.sin(time*3+i)); dot(g,x,y,11,'rgba(255,240,130,.3)'); dot(g,x,y,4,'#fff3a0'); g.globalAlpha = 1; }
+  const things = [...flowers.map(f => ({y:f.y,f})),...band.map(r => ({y:r.held?1e4:r.hop?r.ty:r.y,r}))].sort((a,b) => a.y-b.y);
+  for(const {r} of things) if(r && !r.held){ const z = depth(r.hop?r.ty:r.y); g.globalAlpha = .2; dot(g,r.x,r.hop?r.ty:r.y,74*z*r.size,INK,0,17*z); g.globalAlpha = 1; }
+  if(solo && !calm){ const r = solo.r, z = depth(r.y); g.globalAlpha = .28; g.fillStyle = '#fff6b0'; g.beginPath(); g.moveTo(r.x-34,-10); g.lineTo(r.x+34,-10); g.lineTo(r.x+112*z,r.y); g.ellipse(r.x,r.y,112*z,30*z,0,0,Math.PI); g.closePath(); g.fill(); g.globalAlpha = 1; }
+  for(const {r,f} of things) if(f) drawFlower(f); else if(!r.held) critter(g,r,r.x,r.y,depth(r.y)*r.size);
+  // the shelf
+  const sw = Math.min(W-20,1210); g.beginPath(); g.roundRect(W/2-sw/2,shelf,sw,H-shelf+60,34); g.fillStyle = nightK>.5?'#e9dcff':CREAM; g.fill(); g.lineWidth = 7; g.strokeStyle = INK; g.stroke();
+  ORDER.forEach((k,i) => { const s = slot(i), two = free(k), p = pals[k], z = Math.min(.6,86/KINDS[k].h,s.w*.92/190); dot(g,s.x,s.y,s.w*.4,nightK>.5?'#c9b4f0':'#f1d9a4',0,9);
+    if(two===undefined) return; p.two = two; const j = played||calm ? 0 : Math.max(0,Math.sin((time*1.1-i*.22)*Math.PI))**6*22; critter(g,p,s.x,s.y-j,z,true); });
+  for(const b of bits){ const k = b.t/b.life; g.globalAlpha = Math.min(1,(1-k)*2); if(b.note){ g.save(); g.translate(b.x+Math.sin(b.t*5)*10,b.y); g.scale(b.r,b.r); shape(g,'M6 -4L6 -40C12 -30 24 -32 22 -18',0,11); g.lineWidth = 4; g.strokeStyle = b.col; g.stroke(path('M6 -4L6 -40C12 -30 24 -32 22 -18')); dot(g,-3,-2,11,b.col,4,8); g.restore(); } else dot(g,b.x,b.y,b.r*(1-k*.6),b.col,3); } g.globalAlpha = 1;
+  for(const r of band) if(r.held) critter(g,r,r.x,r.y,depth(clamp(r.y,top_,bot))*r.size*1.08);
+}
+
+// ---------- Fingers: each one can hold its own creature ----------
+const fingers = new Map();
+function grab(x,y){ const list = band.filter(r => !r.held && !r.hop).sort((a,b) => b.y-a.y); return list.find(r => { const z = depth(r.y), h = KINDS[r.k].h*z; return Math.hypot((x-r.x)/(76*z),(y-r.y+h/2)/(h*.58))<1; }); }
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault(); const x = e.clientX/S, y = e.clientY/S, f = {x0:x,y0:y,moved:false}; fingers.set(e.pointerId,f); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  if(y>shelf){ const i = ORDER.findIndex((k,i) => { const s = slot(i); return Math.abs(x-s.x)<s.w/2 && y>s.y-118 && y<s.y+30; }); if(i<0) return; const k = ORDER[i], two = free(k); if(two===undefined){ for(const r of band) if(r.k===k){ r.wob = 1; r.joy = .8; } return; } f.new = {k,two,s:slot(i)}; pals[k].sq = 1; return; }
+  const r = grab(x,y); if(r){ f.r = r; f.dx = r.x-x; f.dy = r.y-y; return; }
+  const s = sun(); if(Math.hypot(x-s.x,y-s.y)<96){ toggleNight(); return; } if(y>top_-14 && y<bot+20) f.grass = true;
+});
+cv.addEventListener('pointermove', e => {
+  const f = fingers.get(e.pointerId); if(!f) return; const x = e.clientX/S, y = e.clientY/S; if(!f.moved && Math.hypot(x-f.x0,y-f.y0)<14) return; f.moved = true;
+  if(f.new){ const two = free(f.new.k); if(two===undefined){ f.new = null; return; } f.r = make(f.new.k,two,x,y+60); f.dx = 0; f.dy = 60; f.new = null; played = true; }
+  if(f.r && !f.r.gone){ f.r.held = true; f.r.hop = null; f.r.x = x+f.dx; f.r.y = y+f.dy; }
+});
+function up(e){
+  const f = fingers.get(e.pointerId); if(!f) return; fingers.delete(e.pointerId); if(e.type==='pointerup') audio(); const r = f.r;
+  if(f.new && e.type==='pointerup'){ const two = free(f.new.k); if(two!==undefined){ const n = make(f.new.k,two,f.new.s.x,f.new.s.y), p = spot(); played = true; hopTo(n,p[0],p[1],true); } }
+  else if(r && !r.gone){ if(r.held){ r.held = false; const y = e.clientY/S; if(y>shelf-6){ remove(r); save(); } else { const p = land(r.x,r.y); hopTo(r,p[0],p[1],false); } } else if(e.type==='pointerup') poke(r); }
+  else if(f.grass && !f.moved) flower(f.x0,f.y0);
+}
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('a')) e.preventDefault(); }, {passive:false});
+document.addEventListener('visibilitychange', () => { if(ac) document.hidden ? ac.suspend() : ac.resume().catch(()=>{}); });
+addEventListener('resize',resize);
+let last = 0;
+function frame(t){ const dt = Math.min(.034,(t-last)/1000||0); last = t; if(!document.hidden){ for(const p of Object.values(pals)){ if((p.nap -= dt)<-.13) p.nap = rnd(1.6,6); p.sq = Math.max(0,p.sq-dt*5); } update(dt); draw(); } requestAnimationFrame(frame); }
+load(); resize(); requestAnimationFrame(frame); // sound begins with the first tap, as iPads require
+</script>
+</body>
+</html>
