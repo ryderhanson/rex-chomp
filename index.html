@@ -43,10 +43,20 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 </nav>
 </main>
 <script>
-// When the app comes back to this page, load the newest version if there is one.
-const get = () => fetch('./',{cache:'no-store'}).then(r => r.ok ? r.text() : null).catch(() => null);
-let seen = get();
-async function check(){ const old = await seen, now = await get(); if(!now) return; if(old && now!==old) location.reload(); else seen = now; }
+// The browser may show a copy of this page saved up to 10 minutes ago. So on every open, and when
+// the app comes back to this page, compare it with the live one and reload if they differ.
+const parts = d => ['style','main','script'].map(t => d.querySelector(t)?.textContent + (d.querySelector(t)?.innerHTML ?? '')).join();
+const mine = parts(document);
+async function check(){
+  try{
+    for(const a of document.querySelectorAll('nav a')) fetch(a.href,{cache:'no-cache'}).catch(() => {}); // refresh the saved copies of the games too
+    const r = await fetch('./',{cache:'reload'}); if(!r.ok) return;
+    if(parts(new DOMParser().parseFromString(await r.text(),'text/html'))===mine) return;
+    if(Date.now()-(sessionStorage.getItem('reloaded')||0)<30000) return; // never loop
+    sessionStorage.setItem('reloaded',Date.now()); location.reload();
+  }catch(e){} // offline: keep what we have
+}
+addEventListener('load',check);
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>
