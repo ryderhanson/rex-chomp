@@ -21,16 +21,18 @@ html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-ac
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;pointer-events:none;
  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 calc(max(16px,env(safe-area-inset-left)) + 76px)}
-#count{min-width:86px;height:60px;padding:0 18px;display:grid;place-items:center;background:var(--cream);border:4px solid var(--ink);border-radius:30px;font-size:36px;line-height:1}
-#belly{flex:1;max-width:520px;margin:0 auto;height:38px;background:var(--cream);border:4px solid var(--ink);border-radius:19px;overflow:hidden;position:relative}
-#fill{height:100%;width:100%;transform-origin:0 0;transform:scaleX(0);background:var(--red);transition:transform .25s}
-#belly span{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
+.count{min-width:86px;height:60px;padding:0 18px;display:grid;place-items:center;background:var(--cream);border:4px solid var(--ink);border-radius:30px;font-size:36px;line-height:1}
+.belly{flex:1;max-width:520px;margin:0 auto;height:38px;background:var(--cream);border:4px solid var(--ink);border-radius:19px;overflow:hidden;position:relative}
+.fill{height:100%;width:100%;transform-origin:0 0;transform:scaleX(0);background:var(--red);transition:transform .25s}
+.belly span{position:absolute;inset:0;display:grid;place-items:center;font-size:18px}
 #back{position:fixed;z-index:2;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:60px;height:60px;padding:11px;background:#fff6dc;border:4px solid var(--ink);border-radius:50%}
 #back svg{display:block;width:100%;height:100%}
 #back:active{transform:scale(.92)}
 #snd{pointer-events:auto;width:60px;height:60px;padding:10px;background:var(--cream);border:4px solid var(--ink);border-radius:50%;cursor:pointer}
 #snd svg{display:block;width:100%;height:100%}
 #snd[aria-pressed=false] .on{display:none}#snd[aria-pressed=true] .off{display:none}
+.two{display:none}.duo .two{display:grid}.duo .belly.two{display:block}.duo .belly.two .fill{transform-origin:100% 0}
+@media(max-width:600px){.duo #hud{gap:6px}.duo .count{min-width:44px;padding:0 6px;font-size:26px}}
 button:focus-visible,a:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 @media(orientation:portrait){#start{align-items:center;justify-content:space-between;padding-block:9vh 11vh}#play{margin:0}}
 </style>
@@ -39,8 +41,10 @@ button:focus-visible,a:focus-visible{outline:5px solid #ffd23c;outline-offset:3p
 <canvas id="c" aria-label="A giant T. rex. Tap the flying food to chomp it."></canvas>
 <a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" fill="none" stroke="#2b1a2e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
 <div id="hud">
-  <div id="count" aria-label="Food eaten">0</div>
-  <div id="belly"><div id="fill"></div><span>Belly</span></div>
+  <div class="count" aria-label="Food eaten">0</div>
+  <div class="belly"><div class="fill"></div><span>Belly</span></div>
+  <div class="belly two"><div class="fill"></div><span>Orange</span></div>
+  <div class="count two">0</div>
   <button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32" fill="none" stroke="#2b1a2e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
 </div>
 
@@ -51,6 +55,11 @@ const SPEED = 190;        // how fast food flies at the start
 const SPAWN = 1.05;       // seconds between foods at the start
 const PARTY = 7;          // seconds of food party after a roar
 const REACH = 170;        // how close a tap must be to food (bigger = easier)
+
+// ---------- One or two players ----------
+// index.html is the one player game; index.html?2 is the two player race.
+const DUO = location.search==='?2', WIDE = DUO ? 1500 : 1050;  // WIDE = how much world fits across the screen
+const TEAMS = [{name:'Green',skin:'#6cbf3c',dark:'#3f8f35',belly:'#f3e7a1'},{name:'Orange',skin:'#ff8a3c',dark:'#d2562a',belly:'#ffe9b5'}];
 
 const INK = '#2b1a2e';
 const SCENES = [ // each full belly moves to the next scene, and Rex changes colour
@@ -150,8 +159,8 @@ function makeBg(){
 
 function resize(){
   const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio||1,2); if(!w||!h) return;
-  S = Math.min(w/1050,h/760); W = w/S; H = h/S; cv.width = Math.round(w*d); cv.height = Math.round(h*d);
-  makeSprites(); makeBg(); if(rex.mode==='idle'){ rex.x = restX(); rex.y = restY(); }
+  S = Math.min(w/WIDE,h/760); W = w/S; H = h/S; cv.width = Math.round(w*d); cv.height = Math.round(h*d);
+  makeSprites(); makeBg(); for(const r of rexes) if(r.mode==='idle'){ r.x = restX(); r.y = restY(); }
 }
 
 // ---------- Sound (made in code, no files) ----------
@@ -175,11 +184,22 @@ const sfx = {
 };
 
 // ---------- Game state ----------
-let count = 0, belly = 0, level = 0, foods = [], bits = [], words = [], spawnT = 0, party = 0, shake = 0, time = 0, queued = null, tasted = 0;
+let count = 0, level = 0, foods = [], bits = [], words = [], spawnT = 0, party = 0, shake = 0, time = 0, tasted = 0;
 const restX = () => 175, restY = () => H*.56, HS = .86; // HS = size of the head
-const rex = {x:175,y:430,tilt:0,open:.2,mode:'idle',t:0,sick:0,joy:0,blink:3,fx:0,fy:0,ft:0,tx:0,ty:0,food:null};
+const newRex = side => ({side,belly:0,wins:0,crown:false,queued:null,x:175,y:430,tilt:0,open:.2,mode:'idle',t:0,sick:0,joy:0,blink:3+side,fx:0,fy:0,ft:0,tx:0,ty:0,food:null});
+const rexes = DUO ? [newRex(0),newRex(1)] : [newRex(0)];
+let rex = rexes[0]; // the one being worked on right now
 
-function hud(){ $('count').textContent = count; $('fill').style.transform = `scaleX(${belly/FULL})`; }
+// All the Rex code is written for a head on the left, facing right. To run it for the
+// player on the right, mirror the world, run the same code, and mirror it back.
+function mirror(){ for(const o of [...foods,...bits,...words]){ o.x = W-o.x; if(o.vx) o.vx = -o.vx; } }
+function as(r,f){ rex = r; if(r.side) mirror(); f(r); if(r.side) mirror(); }
+const roaring = () => rexes.some(r => r.mode==='roar');
+
+function hud(){
+  const n = document.querySelectorAll('.count'), f = document.querySelectorAll('.fill');
+  rexes.forEach((r,i) => { n[i].textContent = DUO ? r.wins : count; f[i].style.transform = `scaleX(${Math.min(1,r.belly/FULL)})`; if(DUO){ f[i].style.background = TEAMS[i].skin; n[i].setAttribute('aria-label',TEAMS[i].name+' wins'); } });
+}
 function say(text,x,y,size=70,col='#fff6dc'){ words.push({text,x:clamp(x,150,W-150),y:Math.max(130,y),size,col,t:0,a:rnd(-.16,.16)}); }
 function crumbs(x,y,cols,n=16){ for(let i=0;i<n;i++){ const a = rnd(0,6.3), v = rnd(120,480); bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-160,r:rnd(5,14),c:pick(cols),t:0,life:rnd(.5,.9)}); } if(bits.length>240) bits.splice(0,bits.length-240); }
 
@@ -191,10 +211,16 @@ function spawn(){
   if(arc){ const T = (W+90)/v; f.y = H*.85; const up = rnd(H*.45,H*.62); f.ay = 8*up/(T*T); f.vy = -4*up/T; }
   foods.push(f);
 }
+function spawnDuo(){ // food is thrown up from the bottom, in matching pairs so it stays fair, plus some in the middle to race for
+  const near = foods.slice(-4).map(f=>f.k); let k; do k = pick(TASTY); while(near.includes(k));
+  tasted++; if(!party){ if(tasted%9===7) k = 'pepper'; else if(tasted%7===4) k = 'boot'; }
+  const T = Math.max(2.6,4.2-level*.2)*rnd(.9,1.1), up = H*rnd(.55,.85), out = tasted%3===0 ? 0 : rnd(90,360), va = rnd(-1.3,1.3), z = rnd(.95,1.15);
+  for(const d of out ? [-1,1] : [0]) foods.push({k,x:W/2+d*60,y:H+90,vx:d*out/T*1.6,vy:-4*up/T,ay:8*up/(T*T),a:0,va:va*(d||1),bob:0,z});
+}
 
 function tap(x,y){
-  if(rex.mode==='roar'||rex.mode==='fire') return;
-  if(rex.mode==='lunge'){ queued = [x,y]; return; }
+  if(roaring()||rex.mode==='fire') return;
+  if(rex.mode==='lunge'){ rex.queued = [x,y]; return; }
   let best = null, bd = REACH; for(const f of foods){ const d = Math.hypot(f.x-x,f.y-y); if(d<bd && !f.spat){ bd = d; best = f; } }
   Object.assign(rex,{mode:'lunge',t:0,fx:rex.x,fy:rex.y,ft:rex.tilt,tx:x,ty:y,food:best});
 }
@@ -203,34 +229,41 @@ const mouthAt = () => { const [a,b] = rot(MOUTH[0]*HS,MOUTH[1]*HS,rex.tilt); ret
 
 function eat(f){
   foods.splice(foods.indexOf(f),1); crumbs(f.x,f.y,FOOD[f.k].bits); rex.joy = .7;
-  count++; if(!party) belly++; hud();
+  count++; if(!party && !roaring()) rex.belly++; hud();
 }
 function snap(){
+  if(!foods.includes(rex.food)) rex.food = null; // the other player got it first
   const [mx,my] = mouthAt(), got = foods.filter(f => f===rex.food || Math.hypot(f.x-mx,f.y-my)<115); shake = got.length ? 7 : 3;
   if(rex.food && !got.length) got.push(rex.food);
   if(!got.length){ sfx.snap(); say('Snap!',mx+60,my-120,50); return; }
   for(const f of got){
     if(f.k==='boot'){ if(got.length>1 && f!==rex.food) continue; f.spat = 1; f.vx = 620; f.vy = -520; f.ay = 1100; f.va = 9; rex.sick = 1.4; sfx.yuck(); say('Yuck!',mx+90,my-140,84,'#b7e35a'); continue; }
     eat(f);
-    if(f.k==='pepper'){ rex.mode = 'fire'; rex.t = 0; queued = null; sfx.fire(); say('Hot hot hot!',W*.6,H*.25,90,'#ffb01f'); }
+    if(f.k==='pepper'){ rex.mode = 'fire'; rex.t = 0; rex.queued = null; sfx.fire(); say('Hot hot hot!',W*.6,H*.25,90,'#ffb01f'); }
     else { sfx.chomp(); say(got.length>1 ? 'Mega chomp!' : pick(['Chomp!','Yum!','Crunch!','Munch!','Gulp!']),mx+40,my-140,got.length>1?92:rnd(64,82)); }
   }
 }
 function roar(){
-  belly = 0; Object.assign(rex,{mode:'roar',t:0,fx:rex.x,fy:rex.y,ft:rex.tilt,sick:0,food:null}); queued = null; foods = foods.filter(f=>f.spat); sfx.roar(); shake = 22; say('Roar!',W*.68,H*.42,190,'#ffd23c');
+  for(const r of rexes) Object.assign(r,{belly:0,queued:null,food:null,sick:0});
+  Object.assign(rex,{mode:'roar',t:0,fx:rex.x,fy:rex.y,ft:rex.tilt,bit:0}); foods = foods.filter(f=>f.spat); party = 0; words = []; sfx.roar(); shake = 22;
+  if(DUO){ rexes.forEach(r => r.crown = r===rex); rex.wins++; say(TEAMS[rex.side].name+' wins!',W/2,H*.3,190,TEAMS[rex.side].skin); } else say('Roar!',W*.68,H*.42,190,'#ffd23c');
 }
 
 function update(dt){
-  time += dt; shake = Math.max(0,shake-dt*26); rex.sick = Math.max(0,rex.sick-dt); rex.joy = Math.max(0,rex.joy-dt);
-  if((rex.blink-=dt)<-.13) rex.blink = rnd(2,4.5);
-  if(party && !(party = Math.max(0,party-dt))) sfx.burp(), say('Burp!',W*.6,H*.35,90,'#b7e35a');
-  if(rex.mode!=='roar' && (spawnT-=dt)<=0){ spawn(); spawnT = party ? .26 : SPAWN*rnd(.75,1.2)*Math.pow(.94,Math.min(level,6)); }
+  time += dt; shake = Math.max(0,shake-dt*26);
+  if(party && !(party = Math.max(0,party-dt))) sfx.burp(), say('Burp!',DUO?W/2:W*.6,H*.35,90,'#b7e35a');
+  if(!roaring() && (spawnT-=dt)<=0){ DUO ? spawnDuo() : spawn(); spawnT = party ? (DUO?.4:.26) : (DUO?1.15:1)* SPAWN*rnd(.75,1.2)*Math.pow(.94,Math.min(level,6)); }
   for(const f of foods){ f.vy += f.ay*dt; f.x += f.vx*dt; f.y += f.vy*dt + (f.ay?0:Math.cos(time*3+f.bob)*34*dt); f.a += f.va*dt; }
-  foods = foods.filter(f => f===rex.food || (f.x>-110 && f.y<H+260 && f.x<W+260));
+  foods = foods.filter(f => rexes.some(r=>r.food===f) || (f.x>-110 && f.y<H+260 && f.x<W+260));
   for(const b of bits){ b.t += dt; b.vy += 1100*dt; b.x += b.vx*dt; b.y += b.vy*dt; } bits = bits.filter(b=>b.t<b.life);
   for(const w of words) w.t += dt; words = words.filter(w=>w.t<(w.size>150?1.5:.85));
 
-  rex.t += dt; const r = rex;
+  for(const r of Math.random()<.5 ? rexes : [...rexes].reverse()) as(r,() => updateRex(r,dt)); // random order, so nobody wins every tie
+}
+function updateRex(r,dt){
+  r.sick = Math.max(0,r.sick-dt); r.joy = Math.max(0,r.joy-dt); if((r.blink-=dt)<-.13) r.blink = rnd(2,4.5);
+  if(r.food && !foods.includes(r.food)) r.food = null; // the other player got it first
+  r.t += dt;
   if(r.mode==='lunge'){
     const T = .15, k = Math.min(1,r.t/T), e = k*k*(3-2*k);
     if(r.food){ r.tx = r.food.x; r.ty = r.food.y; }
@@ -240,16 +273,16 @@ function update(dt){
       if(k>=1){ r.bit = 1; snap(); r.food = null; if(r.mode!=='lunge') r.bit = 0; }
     } else {
       r.open = lerp(r.open,0,Math.min(1,dt*34));
-      if(r.t>.27){ r.bit = 0; r.mode = 'idle'; r.t = 0; if(belly>=FULL){ roar(); party = 0; } else if(queued){ const q = queued; queued = null; tap(...q); } }
+      if(r.t>.27){ r.bit = 0; r.mode = 'idle'; r.t = 0; if(r.belly>=FULL && !roaring()) roar(); else if(r.queued){ const q = r.queued; r.queued = null; tap(...q); } }
     }
   } else if(r.mode==='fire'){
     r.x = lerp(r.x,restX(),dt*6); r.y = lerp(r.y,restY(),dt*6); r.tilt = Math.sin(r.t*9)*.24; r.open = .8; shake = Math.max(shake,4);
     const [mx,my] = mouthAt(); for(let i=0;i<4;i++){ const a = r.tilt+rnd(-.2,.2), v = rnd(700,1200); bits.push({x:mx-30,y:my,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:rnd(20,46),c:pick(['#ff3b1f','#ff8a1f','#ffd23c','#fff3a8']),t:0,life:rnd(.4,.8),fire:1}); }
     for(const f of [...foods]) if(!f.spat && f.x<mx+r.t*1100 && f.x>mx-60 && r.t>.15) f.k==='boot' ? (f.spat=1,f.vy=-500,f.ay=1100,f.vx=400) : eat(f);
-    if(r.t>1.6){ r.mode = 'idle'; r.t = 0; if(belly>=FULL) roar(); }
+    if(r.t>1.6){ r.mode = 'idle'; r.t = 0; if(r.belly>=FULL && !roaring()) roar(); }
   } else if(r.mode==='roar'){
     const k = Math.min(1,r.t*4); r.x = lerp(r.fx,restX()+20,k); r.y = lerp(r.fy,restY()-10,k); r.tilt = lerp(r.ft,-.34,k)+Math.sin(r.t*48)*.02; r.open = lerp(r.open,1.05,dt*16); if(r.t<1.2) shake = Math.max(shake,12);
-    if(r.t>1.7){ r.mode = 'idle'; r.t = 0; level++; party = PARTY; spawnT = 0; makeBg(); hud(); say('Food party!',W*.62,H*.3,110,'#ffd23c'); }
+    if(r.t>1.7){ r.mode = 'idle'; r.t = 0; level++; party = PARTY; spawnT = 0; makeBg(); hud(); say('Food party!',DUO?W/2:W*.62,H*.3,110,'#ffd23c'); }
   } else {
     const e = 1-Math.exp(-dt*7); r.x = lerp(r.x,restX(),e); r.y = lerp(r.y,restY()+Math.sin(time*2.2)*9,e); r.tilt = lerp(r.tilt,Math.sin(time*1.6)*.03,e);
     const close = foods.some(f=>!f.spat&&f.x>r.x+150&&f.x<W*.8); let want = r.sick?.35:close?.42+Math.sin(time*5)*.06:.14;
@@ -261,7 +294,7 @@ function update(dt){
 const SKULL = 'M-150 70C-195 -60 -150 -186 -46 -202C-14 -242 74 -240 98 -194C150 -178 220 -172 276 -166C298 -190 346 -184 362 -150C394 -118 394 -48 372 -8C334 14 300 -8 258 6C212 20 170 -4 122 8C82 18 42 14 0 24C-50 66 -100 88 -150 70Z';
 const JAW = 'M-84 6C-30 -4 20 2 60 8C150 14 250 8 334 2C364 8 362 46 335 64C270 100 120 118 0 110C-66 104 -104 60 -84 6Z';
 function drawRex(){
-  const sc = SCENES[level%SCENES.length], r = rex, sick = r.sick>0, skin = sick?'#b5cf4e':sc.skin, dark = sick?'#7f9a35':sc.dark, U = -r.open*.42, J = r.open*.58;
+  const sc = DUO ? TEAMS[rex.side] : SCENES[level%SCENES.length], r = rex, sick = r.sick>0, skin = sick?'#b5cf4e':sc.skin, dark = sick?'#7f9a35':sc.dark, U = -r.open*.42, J = r.open*.58;
   const at = (x,y) => { const [a,b] = rot(x*HS,y*HS,r.tilt); return [r.x+a,r.y+b]; };
   // neck and body
   const [ax,ay] = at(-140,-110), [bx,by] = at(0,70), base = H+60, m = lerp(ay,base,.5);
@@ -287,6 +320,7 @@ function drawRex(){
   for(const [x,y,q] of [[170,-150,13],[208,-138,9],[190,-118,7],[240,-150,7]]) dot(g,x,y,q,dark,0,q*.75);
   g.globalAlpha=.28; g.fill(path('M-160 90C-60 30 40 -14 160 -30C240 -40 330 -30 400 -60L400 60L-160 110Z')); g.globalAlpha=1; g.restore(); shape(g,SKULL,0,8);
   dot(g,336,-138,11,INK,0,8);
+  if(r.crown){ shape(g,'M-62 -206L-84 -300L-40 -262L-8 -322L24 -266L68 -308L56 -212C20 -228 -30 -226 -62 -206Z','#ffd23c',8); dot(g,-8,-250,10,'#e8402f',4); }
   // eye
   const ex = 34, ey = -142; dot(g,ex,ey,44,'#fff',8);
   if(r.joy>0 && r.mode!=='fire'){ dot(g,ex,ey,44,skin,8); g.lineWidth = 9; g.lineCap = 'round'; g.stroke(path('M10 -134C20 -160 48 -160 58 -134')); }
@@ -296,14 +330,16 @@ function drawRex(){
   g.lineWidth = 15; g.lineCap = 'round'; g.strokeStyle = INK; g.stroke(path(sick||r.mode==='fire'?'M-22 -190C10 -216 50 -214 84 -196':'M-18 -200C20 -206 62 -192 88 -172'));
   g.restore(); g.restore();
 }
-function drawFood(f){ const s = f.k==='boot'||f.k==='pepper' ? 1.08 : f.z; g.save(); g.translate(f.x,f.y); g.rotate(f.a); g.scale(s,s); g.drawImage(sprites[f.k],-95,-95,190,190); g.restore(); }
+let flipped = false; // true while drawing the player on the right
+function drawFood(f){ const s = f.k==='boot'||f.k==='pepper' ? 1.08 : f.z; g.save(); g.translate(f.x,f.y); if(flipped) g.scale(-1,1); g.rotate(f.a); g.scale(s,s); g.drawImage(sprites[f.k],-95,-95,190,190); g.restore(); }
 
 function draw(){
   const q = cv.width/W; g.setTransform(1,0,0,1,0,0); g.drawImage(bg,0,0); g.setTransform(q,0,0,q,0,0); g.lineJoin = 'round';
   if(shake && !calm) g.translate(rnd(-shake,shake),rnd(-shake,shake));
-  if(rex.mode==='roar'){ g.globalAlpha=.35; g.fillStyle='#fff6dc'; const [x,y] = mouthAt(); for(let i=0;i<9;i++){ const a = -1.15+i*.26+Math.sin(time*9)*.03; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a-.05)*1800,y+Math.sin(a-.05)*1800); g.lineTo(x+Math.cos(a+.05)*1800,y+Math.sin(a+.05)*1800); g.fill(); } g.globalAlpha=1; }
-  drawRex();
-  for(const f of foods) if(f!==rex.food) drawFood(f);
+  for(const r of rexes) as(r,() => { g.save(); if(flipped = !!r.side){ g.translate(W,0); g.scale(-1,1); }
+    if(rex.mode==='roar'){ g.globalAlpha=.35; g.fillStyle='#fff6dc'; const [x,y] = mouthAt(); for(let i=0;i<9;i++){ const a = -1.15+i*.26+Math.sin(time*9)*.03; g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a-.05)*1800,y+Math.sin(a-.05)*1800); g.lineTo(x+Math.cos(a+.05)*1800,y+Math.sin(a+.05)*1800); g.fill(); } g.globalAlpha=1; }
+    drawRex(); g.restore(); flipped = false; });
+  for(const f of foods) if(!rexes.some(r=>r.food===f)) drawFood(f);
   for(const b of bits){ const k = 1-b.t/b.life; b.fire ? dot(g,b.x,b.y,b.r*(1.6-k*.8)*Math.min(1,k*2),b.c) : dot(g,b.x,b.y,b.r*Math.min(1,k*2),b.c,3); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   for(const w of words){ const p = Math.min(1,w.t*9), z = p<1 ? p*1.2 : 1+.2*Math.max(0,1-(w.t-.11)*8); let size = w.size; g.font = `${size}px "Lilita One","Arial Rounded MT Bold",sans-serif`; const wide = g.measureText(w.text).width+40, fit = Math.min(1,(W-40)/wide), half = wide*fit/2;
@@ -311,7 +347,7 @@ function draw(){
 }
 
 // ---------- Input and loop ----------
-cv.addEventListener('pointerdown', e => { e.preventDefault(); tap(e.clientX/S,e.clientY/S); });
+cv.addEventListener('pointerdown', e => { e.preventDefault(); const x = e.clientX/S, y = e.clientY/S, p2 = DUO && x>W/2; as(rexes[p2?1:0],() => tap(p2?W-x:x,y)); }); // each player taps their own half
 addEventListener('pointerup', audio);
 for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('button,a')) e.preventDefault(); }, {passive:false});
 $('snd').addEventListener('click', () => { soundOn = !soundOn; $('snd').setAttribute('aria-pressed',soundOn); if(soundOn){ audio(); sfx.snap(); } });
@@ -319,6 +355,7 @@ document.addEventListener('visibilitychange', () => { if(ac) document.hidden ? a
 addEventListener('resize', resize);
 let last = 0;
 function frame(t){ const dt = Math.min(.04,(t-last)/1000||0); last = t; if(!document.hidden){ update(dt); draw(); } requestAnimationFrame(frame); }
+if(DUO){ document.title = 'Rex for two'; document.documentElement.className = 'duo'; document.querySelector('.belly span').textContent = 'Green'; }
 resize(); hud(); requestAnimationFrame(frame); // starts straight away; sound begins with the first tap, as iPads require
 </script>
 </body>

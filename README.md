@@ -3,7 +3,7 @@
 A small website of games for a child's iPad. No build step.
 
 - `index.html`: the portal, with one big icon per game
-- `rex/`: Rex chomp, a giant T. rex that chomps flying food. Speed and similar settings are at the top of its script.
+- `rex/`: Rex chomp, a giant T. rex that chomps flying food. Speed and similar settings are at the top of its script. `rex/?2` is the two player race: each player taps their own half, and the first full belly wins the round.
 - `splash/`: tap the water to splash floating animals into the air. Settings are at the top of its script.
 - `paint/`: a simple paint app. Saved pictures go to its gallery, which is kept in the browser's database on that device only.
 
