@@ -9,7 +9,7 @@ A small website of games for a child's iPad. No build step.
 - `paint/`: a simple paint app. Saved pictures go to its gallery, which is kept in the browser's database on that device only.
 - `adventures/`: a jungle to run around in and race through, for two players on a split screen or one player against the computer. Settings are at the top of its script.
 - `fling/`: Dino fling, a slingshot game with 20 levels. The levels are plain text at the top of its script, with the letters explained above them. The player never runs out of dinosaurs. Stars are kept in the browser's storage on that device only. The physics come from Planck.js (MIT license), kept in the same folder.
-- `pals/`: Wild pals. Creatures wander a map of six places; drag to explore, tap one to battle it with your buddy using three moves, and every creature you beat goes in the backpack. Tap a backpack creature twice to make it your buddy. Health, hit strength and the creature, move and place lists are at the top of its script. Progress is kept in the browser's storage on that device only.
+- `pals/`: Wild pals. Creatures wander a map of six places; drag to explore, tap one to battle it with your buddy using three moves, and every creature you beat goes in the backpack. Tap a backpack creature twice to make it your buddy. The buddy gains a level per win and evolves into a Big form at level 3 and a Mega form at level 6; dots show the wins still needed. Health, hit strength and the creature, move and place lists are at the top of its script. Progress is kept in the browser's storage on that device only.
 
 The portal shows a "New version!" button in place of its title when the portal or any game linked from it has changed since the device last updated.
 

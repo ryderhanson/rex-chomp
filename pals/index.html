@@ -40,13 +40,15 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 </div>
 <script>
 // ---------- Things to tweak ----------
-const PER_PLACE = 5;     // wild creatures walking around in each place
+const PER_PLACE = 6;     // wild creatures walking around in each place
 const COME_BACK = 7;     // seconds until a new wild creature appears after a battle
 const TOP_LEVEL = 10;    // highest level a creature can reach
 const hpFor = lv => 40+10*lv;                 // health at a level
 const myHit = lv => 16+4*lv;                  // how hard your buddy hits
 const wildHit = lv => 4+1.2*lv;               // how hard wild creatures hit (small, so losing is rare)
 const SUPER = .2;                             // chance of a "Super!" hit
+const EVOLVE = [3,6];    // levels where a creature evolves: first into its Big form, then its Mega form (one level per win)
+const GROW = [1,1.18,1.36], FORM = ['','Big ','Mega ']; // how much bigger each form is, and what it is called
 
 const INK = '#2b1a2e', CREAM = '#fff6dc', SIL = '#6b5a70';
 // The moves. fx = which show to play (see FX below), ic/col = the little picture on the button.
@@ -87,7 +89,21 @@ const KINDS = [
   {n:'Cinder',  p:2,c:'#4a3a4e',c2:'#8a6f84',w:38,h:36,top:'flame',cheek:1,m:['fire','spin','tickle']},
   {n:'Magmutt', p:2,c:'#e8503a',c2:'#ffb86b',w:44,h:38,ear:'point',top:'horns',tail:'flame',m:['ring','roar','stomp']},
   {n:'Flarewing',p:2,c:'#a05fd0',c2:'#ffd98a',w:40,h:42,top:'horns',wing:'#ff8a3c',tail:'flame',belly:1,m:['fire','ring','zap']},
+  // new creatures go at the end, so saved backpacks keep working
+  {n:'Mooshi',  p:4,c:'#ffffff',c2:'#ffd9e0',w:42,h:38,ear:'round',top:'horns',ext:'spots',sp:'#5a4a63',m:['stomp','flower','roar']},
+  {n:'Flutter', p:4,c:'#b79bff',c2:'#efe6ff',w:30,h:36,ear:'ant',wing:'#ff9fd0',bigwing:1,cheek:1,m:['stars','leaf','tickle']},
+  {n:'Foxfire', p:1,c:'#ff9a4a',c2:'#fff1d6',w:38,h:38,ear:'point',tail:'bushy',belly:1,cheek:1,m:['spin','bugs','zap']},
+  {n:'Stumpy',  p:1,c:'#a8754a',c2:'#e9c99a',w:36,h:42,top:'leaf',ext:'bands',m:['leaf','stomp','rock']},
+  {n:'Lavalump',p:2,c:'#5a3a4a',c2:'#ff8a3c',w:44,h:34,ext:'spots',sp:'#ffb13c',top:'ice',icec:'#ff8a3c',m:['rock','fire','stomp']},
+  {n:'Pyrrup',  p:2,c:'#ffc23c',c2:'#fff1b0',w:36,h:38,top:'flame',wing:'#ff8a3c',beak:1,belly:1,m:['ring','spin','stars']},
+  {n:'Froggle', p:3,c:'#6fd06a',c2:'#f1ffc2',w:42,h:32,stalk:1,cheek:1,belly:1,m:['bub','stomp','tickle']},
+  {n:'Jellybop',p:3,c:'#ffb3e0',c2:'#fff',w:32,h:32,top:'cap',capc:'#ff7ec8',cheek:1,m:['zap','wave','bub']},
+  {n:'Fennie',  p:5,c:'#f3c98a',c2:'#fff6dc',w:36,h:36,ear:'long',tail:'bushy',belly:1,m:['twist','spin','tickle']},
+  {n:'Scorpo',  p:5,c:'#e0704a',c2:'#ffd0a8',w:40,h:32,ext:'claws',top:'horn',tail:'glow',m:['rock','bonk','zap']},
+  {n:'Yetiny',  p:0,c:'#f4f8ff',c2:'#a8dcf5',w:46,h:44,top:'horns',belly:1,big:1,m:['stomp','snow','roar']},
+  {n:'Snowl',   p:0,c:'#f4f8ff',c2:'#dbe8f7',w:40,h:40,ear:'tuft',wing:'#dbe8f7',beak:1,big:1,ext:'spots',sp:'#b8c8dc',m:['freeze','stars','spin']},
 ];
+const stg = lv => lv>=EVOLVE[1] ? 3 : lv>=EVOLVE[0] ? 2 : 1, formName = (k,st) => FORM[st-1]+KINDS[k].n, nm = (k,lv) => formName(k,stg(lv)), ORBIT = ['snow','leaf','flame','bubble','flower','spark'];
 const BW = 1500, BH = 1100, WW = BW*3, WH = BH*2;
 
 // ---------- Canvas and helpers ----------
@@ -118,17 +134,19 @@ const snd = {
 };
 
 // ---------- Drawing a creature ----------
-// o: t (wiggle clock), flip, rot, sil (shadow shape only), joy, faint, sy (squash)
+// o: t (wiggle clock), flip, rot, sil (shadow shape only), joy, faint, sy (squash), st (1 small, 2 Big form, 3 Mega form)
 function critter(k,x,y,s,o = {}){
-  const K = KINDS[k], t = o.t||0, sil = o.sil, C = v => sil ? SIL : v, w = K.w, h = K.h, br = Math.sin(t*3)*1.2;
+  const K = KINDS[k], t = o.t||0, sil = o.sil, SC = o.silc||SIL, st = o.st||1, C = v => sil ? SC : v, w = K.w, h = K.h, br = Math.sin(t*3)*1.2;
   g.save(); g.translate(x,y);
   if(!o.noshadow) el(0,2,w*s*.95,11*s,'rgba(43,26,46,.2)',0);
   g.scale(s*(o.flip ? -1 : 1),s*(o.sy||1));
   if(o.rot){ g.translate(0,-h); g.rotate(o.rot); g.translate(0,h); }
-  STROKE = sil ? SIL : INK;
+  STROKE = sil ? SC : INK;
   const dk = C(shade(K.c,.78)), flap = Math.sin(t*14)*.35;
   // behind the body
-  if(K.wing){ for(const d of [-1,1]){ g.save(); g.translate(d*w*.8,-h*1.15); g.rotate(d*(.5+flap)); el(d*20,-6,26,14,C(K.wing),4); g.restore(); } }
+  if(K.wing){ for(const d of [-1,1]){ g.save(); g.translate(d*w*.8,-h*1.15); g.rotate(d*(.5+flap)); el(d*20,-6,26,14,C(K.wing),4); if(K.bigwing){ el(d*30,-26,30,22,C(K.wing),4); el(d*24,14,20,15,C(K.c),4); } g.restore(); } }
+  if(st>=2) for(const d of [-1,1]) for(const yy of st>2 ? [-1.45,-1,-.55] : [-1.25,-.75]) poly([d*w*.82,yy*h-10,d*(w+20),yy*h-4,d*w*.82,yy*h+10],dk,4);
+  if(K.tail==='bushy'){ el(-w-10,-h*.8,22,30,C(K.c),4,-.5); el(-w-20,-h*.8-22,11,13,C('#fff'),0,-.5); }
   if(K.tail==='pom') el(-w*.85,-14,12,12,C('#fff'),4);
   if(K.tail==='stub') poly([-w*.8,-18,-w-18,-8,-w*.7,-4],C(K.c),4);
   if(K.tail==='fish') poly([-w*.8,-h,-w-30,-h-24,-w-20,-h,-w-30,-h+24],C(K.c),4);
@@ -149,7 +167,8 @@ function critter(k,x,y,s,o = {}){
   el(0,-h,w,h+br,C(K.c),5);
   if(!sil){
     g.save(); g.beginPath(); g.ellipse(0,-h,w-2,h+br-2,0,0,7); g.clip();
-    if(K.belly) el(0,-h*.75,w*.68,h*.85,K.c2,0); else if(K.ext!=='stripes'&&K.ext!=='shell'&&K.ext!=='bands') el(0,-h*.45,w*.6,h*.5,K.c2,0);
+    if(K.belly) el(0,-h*.75,w*.68,h*.85,K.c2,0); else if(K.ext!=='spots'&&K.ext!=='stripes'&&K.ext!=='shell'&&K.ext!=='bands') el(0,-h*.45,w*.6,h*.5,K.c2,0);
+    if(K.ext==='spots'){ for(const [a,b,r] of [[-.6,-1.5,.26],[.55,-1.7,.2],[.7,-.9,.24],[-.75,-.7,.18],[.1,-1.95,.15]]) el(a*w,b*h,r*w,r*w,K.sp,0); }
     if(K.ext==='stripes'){ g.fillStyle = INK; for(const yy of [-h*.95,-h*.45]) g.fillRect(-w,yy,w*2,h*.26); }
     if(K.ext==='bands'){ g.strokeStyle = shade(K.c,.72); g.lineWidth = 5; for(const xx of [-.5,0,.5]){ g.beginPath(); g.ellipse(xx*w*2.2,-h,w,h*1.4,0,0,7); g.stroke(); } el(0,-h*.3,w*.5,h*.35,K.c2,0); }
     if(K.ext==='shell'){ el(0,-h*.2,w*1.2,h*.75,K.c2,0); }
@@ -157,15 +176,16 @@ function critter(k,x,y,s,o = {}){
     if(K.ext==='shell'){ g.save(); g.beginPath(); g.ellipse(0,-h,w-2,h+br-2,0,0,7); g.clip(); g.strokeStyle = shade(K.c,.7); g.lineWidth = 4; g.beginPath(); g.moveTo(-w,-h*1.55); g.lineTo(-w*.3,-h*1.75); g.lineTo(0,-h*2.1); g.moveTo(w,-h*1.55); g.lineTo(w*.3,-h*1.75); g.lineTo(0,-h*2.1); g.stroke(); g.restore(); }
     if(K.ext==='spines'){ g.strokeStyle = INK; g.lineWidth = 3; for(const [a,b] of [[-.9,-1.5],[.9,-1.5],[-1,-.8],[1,-.8],[-.75,-1.85],[.75,-1.85]]){ g.beginPath(); g.moveTo(a*w,b*h); g.lineTo(a*w*1.22,b*h-4); g.stroke(); } }
   }
+  if(st>=2){ for(const xx of st>2 ? [-22,-8,8,22] : [-13,0,13]) el(xx,-h*.34+Math.abs(xx)*.12,9,8,C('#fff'),sil ? 0 : 3); }
   // top of the head, in front
   const ty = -h*2-br;
   if(K.top==='leaf'){ g.save(); g.translate(0,ty+3); g.rotate(Math.sin(t*2.5)*.15); g.lineWidth = 4; g.strokeStyle = STROKE; g.beginPath(); g.moveTo(0,0); g.lineTo(0,-12); g.stroke(); g.beginPath(); g.moveTo(0,-10); g.quadraticCurveTo(26,-34,38,-12); g.quadraticCurveTo(18,-2,0,-10); g.closePath(); g.fillStyle = C('#4fb84a'); g.fill(); g.stroke(); g.beginPath(); g.moveTo(0,-10); g.quadraticCurveTo(-18,-30,-28,-14); g.quadraticCurveTo(-14,-4,0,-10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
-  if(K.top==='cap'){ g.beginPath(); g.moveTo(-w-16,-h*1.35); g.quadraticCurveTo(-w-10,-h*2.75,0,-h*2.75); g.quadraticCurveTo(w+10,-h*2.75,w+16,-h*1.35); g.quadraticCurveTo(0,-h*1.6,-w-16,-h*1.35); g.closePath(); g.fillStyle = C('#e8402f'); g.fill(); g.lineWidth = 5; g.strokeStyle = STROKE; g.stroke(); if(!sil){ el(-w*.5,-h*2.05,9,8,'#fff',0); el(w*.45,-h*2.2,11,9,'#fff',0); el(w*.1,-h*1.8,6,5,'#fff',0); } }
+  if(K.top==='cap'){ g.beginPath(); g.moveTo(-w-16,-h*1.35); g.quadraticCurveTo(-w-10,-h*2.75,0,-h*2.75); g.quadraticCurveTo(w+10,-h*2.75,w+16,-h*1.35); g.quadraticCurveTo(0,-h*1.6,-w-16,-h*1.35); g.closePath(); g.fillStyle = C(K.capc||'#e8402f'); g.fill(); g.lineWidth = 5; g.strokeStyle = STROKE; g.stroke(); if(!sil){ el(-w*.5,-h*2.05,9,8,'#fff',0); el(w*.45,-h*2.2,11,9,'#fff',0); el(w*.1,-h*1.8,6,5,'#fff',0); } }
   if(K.top==='flame'){ g.save(); g.translate(0,ty+12); g.scale(1+Math.sin(t*12)*.07,1+Math.sin(t*9)*.12); poly([-22,0,-28,-22,-14,-16,-10,-44,2,-24,10,-38,16,-16,28,-24,22,0],C('#ff8a3c'),4); if(!sil) poly([-10,0,-8,-16,0,-10,6,-20,10,0],'#ffe14d',0); g.restore(); }
   if(K.top==='pom'){ el(0,ty-4,15,14,C('#fff'),4); }
   if(K.top==='flower'){ g.save(); g.translate(8,ty); for(let i=0;i<5;i++) el(Math.cos(i*1.257)*9,Math.sin(i*1.257)*9-4,7,7,C('#ff7eb0'),3); el(0,-4,5,5,C('#ffe14d'),0); g.restore(); }
   if(K.top==='horn'){ poly([-9,ty+8,2,ty-34,10,ty+8],C('#fff1d6'),4); }
-  if(K.top==='ice'){ for(const xx of [-14,0,14]) poly([xx-7,ty+6,xx,ty-18-(xx ? 0 : 8),xx+7,ty+6],C('#dff6ff'),3); }
+  if(K.top==='ice'){ for(const xx of [-14,0,14]) poly([xx-7,ty+6,xx,ty-18-(xx ? 0 : 8),xx+7,ty+6],C(K.icec||'#dff6ff'),3); }
   // face
   if(!sil){
     const ey = -h*(K.top==='cap' ? .95 : 1.15), ex = w*(K.big ? .42 : .38), er = K.big ? 11 : 8; let top = ey;
@@ -186,6 +206,7 @@ function critter(k,x,y,s,o = {}){
     else if(o.joy){ g.beginPath(); g.arc(0,my-2,10,0,Math.PI); g.closePath(); g.fillStyle = '#d9405a'; g.fill(); g.lineWidth = 4; g.stroke(); }
     else { g.lineWidth = 4; g.beginPath(); g.arc(0,my-5,8,Math.PI*.15,Math.PI*.85); g.stroke(); }
   }
+  if(st>2 && !sil){ bit('star',0,-h*(K.top==='cap' ? 1.25 : 1.62),.85,'#ffd23c'); for(let i=0;i<3;i++){ const a = t*2.2+i*2.094; bit(ORBIT[K.p],Math.cos(a)*(w+26),-h+Math.sin(a)*(h*.5)-6,.75,undefined,a); } }
   STROKE = INK; g.restore();
 }
 
@@ -283,7 +304,7 @@ function spawn(b,k,near){
   do { x = (b%3)*BW+rnd(110,BW-110); y = (b/3|0)*BH+rnd(130,BH-90); } while(++n<30 && (!near && x>cam.x-60 && x<cam.x+VW+60 && y>cam.y-60 && y<cam.y+VH+120 || wild.some(w => Math.hypot(w.x-x,w.y-y)<170) || Math.hypot(buddy.x-x,buddy.y-y)<200));
   wild.push({k:k ?? pick(ks),b,x,y,tx:x,ty:y,wait:rnd(0,3),face:1,walk:0,lv:L[0]+(Math.random()*(L[1]-L[0]+1)|0),ph:rnd(0,9),pop:near ? 1 : 0});
 }
-for(let b=0;b<6;b++){ const ks = KINDS.map((K,i) => i).filter(i => KINDS[i].p===b); for(let i=0;i<PER_PLACE;i++) spawn(b,ks[i%3],true); }
+for(let b=0;b<6;b++){ const ks = KINDS.map((K,i) => i).filter(i => KINDS[i].p===b); for(let i=0;i<PER_PLACE;i++) spawn(b,ks[i%ks.length],true); }
 function roam(o,dt,speed,home){
   const dx = o.tx-o.x, dy = o.ty-o.y, d = Math.hypot(dx,dy);
   if(d>6){ const st = Math.min(d,speed*dt); o.x += dx/d*st; o.y += dy/d*st; if(Math.abs(dx)>4) o.face = dx>0 ? 1 : -1; o.walk += dt; }
@@ -334,11 +355,11 @@ function drawWorld(){
   for(const o of list){
     if(o.d) deco(o.d,o.d.x-x0,o.d.y-y0);
     else if(o.w){ const w = o.w, hop = w.walk ? Math.abs(Math.sin(w.walk*9))*9 : 0, inWater = w.b===3; if(inWater){ g.globalAlpha = .5; el(w.x-x0,w.y-y0,52+Math.sin(T*3+w.ph)*5,15,null,0); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); g.globalAlpha = 1; }
-      critter(w.k,w.x-x0,w.y-y0-hop,eBack(w.pop),{t:T+w.ph,flip:w.face<0}); if(meet && meet.w===w) txt('!',w.x-x0,w.y-y0-KINDS[w.k].h*2-58+Math.sin(T*20)*3,60,'#ffd23c',10); }
-    else { const K = KINDS[save.buddy], x = buddy.x-x0, y = buddy.y-y0, hop = (buddy.walk ? Math.abs(Math.sin(buddy.walk*10))*10 : 0)+(buddy.jump>0 ? Math.sin(buddy.jump*6.28)*40 : 0);
-      g.globalAlpha = .55+.2*Math.sin(T*4); el(x,y+2,K.w+20,19,'rgba(255,210,60,.5)',0); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = '#ffd23c'; g.beginPath(); g.ellipse(x,y+2,K.w+20,19,0,0,7); g.stroke();
-      critter(save.buddy,x,y-hop,eBack(buddy.pop),{t:T,flip:buddy.face<0,joy:buddy.jump>0,noshadow:1});
-      const fy = y-hop-K.h*2-62+Math.sin(T*3)*4; el(x,fy,22,22,CREAM,4); bit('heart',x,fy+1,1.05,'#ff3f6f'); poly([x-7,fy+20,x,fy+31,x+7,fy+20],CREAM,0);
+      const ws = stg(w.lv); critter(w.k,w.x-x0,w.y-y0-hop,eBack(w.pop)*GROW[ws-1],{t:T+w.ph,flip:w.face<0,st:ws}); if(meet && meet.w===w) txt('!',w.x-x0,w.y-y0-KINDS[w.k].h*2*GROW[ws-1]-58+Math.sin(T*20)*3,60,'#ffd23c',10); }
+    else { const K = KINDS[save.buddy], bs = stg(save.own[save.buddy].lv), G = GROW[bs-1], x = buddy.x-x0, y = buddy.y-y0, hop = (buddy.walk ? Math.abs(Math.sin(buddy.walk*10))*10 : 0)+(buddy.jump>0 ? Math.sin(buddy.jump*6.28)*40 : 0);
+      g.globalAlpha = .55+.2*Math.sin(T*4); el(x,y+2,K.w*G+20,19,'rgba(255,210,60,.5)',0); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = '#ffd23c'; g.beginPath(); g.ellipse(x,y+2,K.w*G+20,19,0,0,7); g.stroke();
+      critter(save.buddy,x,y-hop,eBack(buddy.pop)*G,{t:T,flip:buddy.face<0,joy:buddy.jump>0,noshadow:1,st:bs});
+      const fy = y-hop-K.h*2*G-62+Math.sin(T*3)*4; el(x,fy,22,22,CREAM,4); bit('heart',x,fy+1,1.05,'#ff3f6f'); poly([x-7,fy+20,x,fy+31,x+7,fy+20],CREAM,0);
     }
   }
   // gentle arrows where there is more land to see
@@ -353,11 +374,11 @@ function drawWorld(){
 }
 
 // ---------- Battles ----------
-function actor(k,lv,me){ const max = hpFor(lv); return {k,lv,me,hp:max,shown:max,max,x:me ? VW*.27 : VW*.73,y:me ? VH*.68 : VH*.54,ox:0,oy:0,rot:0,sc:1,s:me ? 2.3 : 1.7,blink:0,joy:0,faint:0,ice:0}; }
+function actor(k,lv,me){ const max = hpFor(lv), st = stg(lv); return {k,lv,me,st,base:me ? 2.05 : 1.55,white:0,hp:max,shown:max,max,x:me ? VW*.27 : VW*.73,y:me ? VH*.68 : VH*.54,ox:0,oy:0,rot:0,sc:1,s:(me ? 2.05 : 1.55)*GROW[st-1],blink:0,joy:0,faint:0,ice:0}; }
 const mid = a => ({x:a.x+a.ox,y:a.y+a.oy-KINDS[a.k].h*a.s});
 function startBattle(w){
   meet = null; setMode('battle'); tweens = []; timers = [];
-  B = {w,me:actor(save.buddy,save.own[save.buddy].lv,true),foe:actor(w.k,w.lv,false),phase:'wait',msg:'A wild '+KINDS[w.k].n+'!',btn:0,press:-1,place:w.b,seed:w.b*31+5};
+  B = {w,me:actor(save.buddy,save.own[save.buddy].lv,true),foe:actor(w.k,w.lv,false),phase:'wait',msg:'A wild '+nm(w.k,w.lv)+'!',btn:0,press:-1,place:w.b,seed:w.b*31+5};
   B.foe.ox = 500; tw(B.foe,'ox',0,.5,.35,eBack); B.me.ox = -500; tw(B.me,'ox',0,.5,.35,eBack);
   at(.9,() => snd.cry(w.k)); at(1.3,() => { B.phase = 'choose'; B.msg = 'Pick a move!'; });
 }
@@ -367,7 +388,7 @@ function hurt(a,dmg,big){
 }
 function useMove(A,D,key,then){
   const M = MOVES[key], big = A.me && Math.random()<SUPER, dmg = A.me ? myHit(A.lv)*rnd(.9,1.15)*(big ? 1.5 : 1) : wildHit(A.lv)*rnd(.8,1.2);
-  B.msg = KINDS[A.k].n+' used '+M.n+'!'; B.phase = 'show';
+  B.msg = formName(A.k,A.st)+' used '+M.n+'!'; B.phase = 'show';
   const [h,e] = FX[key](A,D,mid(A),mid(D));
   at(h,() => hurt(D,dmg,big)); at(e+.45,then);
 }
@@ -381,14 +402,30 @@ function win(){
   f.faint = 1; tw(f,'rot',1.45,.35); tw(f,'oy',10,.35); snd.jingle([523,659,784,1047]); me.joy = 1; tw(me,'oy',-60,.2); tw(me,'oy',0,.25,.2,eIn); tw(me,'oy',-60,.2,.5); tw(me,'oy',0,.25,.7,eIn);
   at(.5,() => { const m = mid(f); burst(m.x,m.y-40,'star',8,'#ffd23c',260); });
   at(1.3,() => { f.faint = 0; f.joy = 1; tw(f,'rot',0,.3,0,eBack); tw(f,'oy',0,.2); const m = mid(f); for(let i=0;i<8;i++) P({type:'heart',x:m.x+rnd(-80,80),y:m.y+rnd(-40,40),vy:-150,vx:rnd(-30,30),life:1,delay:i*.06,s:1.4});
-    if(own[f.k]){ own[f.k].n++; own[f.k].lv = Math.max(own[f.k].lv,f.lv); B.msg = 'Another '+K.n+' joined you!'; } else { own[f.k] = {n:1,lv:f.lv}; B.msg = K.n+' is your friend now!'; }
+    if(own[f.k]){ const o = own[f.k], was = stg(o.lv); o.n++; o.lv = Math.min(TOP_LEVEL,Math.max(o.lv+1,f.lv)); B.msg = stg(o.lv)>was && f.k!==me.k ? 'Another one! Now it is '+nm(f.k,o.lv)+'!' : 'Another '+K.n+' joined you!'; } else { own[f.k] = {n:1,lv:f.lv}; B.msg = nm(f.k,f.lv)+' is your friend now!'; }
     save.wins++; keep(); snd.twinkle(6); snd.cry(f.k); });
   at(2.5,() => { tw(f,'x',VW-150/U*1,.5,0,eIn); tw(f,'y',70,.5,0,eIn); tw(f,'sc',0,.5,0,eIn); snd.whoosh(); });
-  at(3,() => { snd.pop(3); bagBounce = 1; const o = own[me.k]; if(o.lv<TOP_LEVEL){ o.lv++; keep(); B.msg = KINDS[me.k].n+' grew to level '+o.lv+'!'; me.lv = o.lv; const m = mid(me); burst(m.x,m.y,'star',14,'#ffd23c',420,1.5); say('Level up!',m.x,m.y-150,64); snd.jingle([659,784,988,1319],'square'); } });
-  at(4.2,() => leave(true));
+  at(3,() => { snd.pop(3); bagBounce = 1; const o = own[me.k]; if(o.lv<TOP_LEVEL || me.lv<o.lv){ if(me.lv===o.lv) o.lv++; keep(); B.msg = formName(me.k,me.st)+' grew to level '+o.lv+'!'; me.lv = o.lv; me.pip = T; const m = mid(me); burst(m.x,m.y,'star',14,'#ffd23c',420,1.5); say('Level up!',m.x,me.y+70,64); snd.jingle([659,784,988,1319],'square'); } });
+  at(4.2,() => stg(own[me.k].lv)>me.st ? evolve(me) : leave(true));
+}
+function evolve(me){ // the big moment: glow, shrink, pop out bigger
+  const old = formName(me.k,me.st), m = mid(me); B.msg = 'What? '+old+' is changing!'; me.white = 1; me.joy = 0; tw(me,'sc',.6,1.3,0,eIO); tone(300,1.3,'triangle',.12,1200);
+  for(let i=0;i<14;i++){ const a = i*.9, r0 = rnd(260,340); P({type:'spark',delay:i*.08,life:.5,s:1.4,col:'#fff',nofade:1,f(p,u){ p.x = m.x+Math.cos(a+u*2)*r0*(1-u); p.y = m.y+Math.sin(a+u*2)*r0*(1-u); }}); }
+  at(1.4,() => { me.st++; me.white = 0; me.s = me.base*GROW[me.st-1]; me.joy = 1; flashA = .9; shake(18); tw(me,'sc',1,.6,0,eBack); const c = mid(me); burst(c.x,c.y,'star',20,'#ffd23c',520,1.8); burst(c.x,c.y,ORBIT[KINDS[me.k].p],12,undefined,420,1.6); for(let i=0;i<3;i++) P({type:'ring',x:c.x,y:c.y,s:1,grow:18-i*4,life:.6,delay:i*.1,col:'#fff'});
+    B.msg = old+' evolved into '+formName(me.k,me.st)+'!'; snd.jingle([523,659,784,1047,1319,1568],'square'); snd.boom(); say('Evolved!',c.x,c.y-190,72); me.max = hpFor(me.lv); me.hp = me.shown = me.max; });
+  at(2,() => { tw(me,'oy',-70,.2); tw(me,'oy',0,.25,.2,eIn); snd.cry(me.k); });
+  at(4,() => leave(true));
+}
+// Dots that fill up, one per win, on the way to the next form. Three stars once it is a Mega.
+function evoMeter(x,y,k,lv,r,popT = -9,st = stg(lv)){
+  if(st===3){ for(let i=0;i<3;i++) bit('star',x+r+i*r*2.5,y,r/9); return; }
+  const from = st===1 ? 1 : EVOLVE[0], n = EVOLVE[st-1]-from, got = lv-from;
+  for(let i=0;i<n;i++){ const on = i<got, pop = on && i===got-1 ? 1+Math.max(0,.6-(T-popT))*1.5 : 1; el(x+r+i*r*2.6,y,r*pop,r*pop,on ? '#ffd23c' : '#5a4a63',r>9 ? 4 : 3); if(on) bit('star',x+r+i*r*2.6,y,r/20*pop,'#fff6dc'); }
+  const ax = x+n*r*2.6+r*.4; poly([ax,y-r*.6,ax+r*.9,y,ax,y+r*.6],CREAM,r>9 ? 4 : 3);
+  const cs = r/27*GROW[st]; critter(k,ax+r*1.6+KINDS[k].w*cs,y+KINDS[k].h*cs,cs,{sil:1,st:st+1,noshadow:1,silc:INK}); txt('?',ax+r*1.6+KINDS[k].w*cs,y,r*1.5,CREAM,0);
 }
 function lose(){
-  const me = B.me; B.phase = 'end'; B.msg = 'Oh no! '+KINDS[me.k].n+' needs a rest.'; me.faint = 1; tw(me,'rot',-1.45,.35); snd.jingle([392,330,262],'sine'); B.foe.joy = 1;
+  const me = B.me; B.phase = 'end'; B.msg = 'Oh no! '+formName(me.k,me.st)+' needs a rest.'; me.faint = 1; tw(me,'rot',-1.45,.35); snd.jingle([392,330,262],'sine'); B.foe.joy = 1;
   at(1.5,() => { me.faint = 0; me.joy = 1; tw(me,'rot',0,.35,0,eBack); me.hp = me.max; tw(me,'shown',me.max,.6); const m = mid(me); for(let i=0;i<12;i++) P({type:i%2 ? 'heart' : 'spark',x:m.x+rnd(-110,110),y:m.y+rnd(-60,80),vy:-170,life:1,delay:i*.05,s:1.3}); B.msg = 'All better!'; snd.twinkle(8); });
   at(3,() => leave(false));
 }
@@ -427,12 +464,12 @@ function drawBattle(){
   for(const a of [B.foe,B.me]){
     const K = KINDS[a.k], show = a.blink<=0 || Math.floor(a.blink*18)%2;
     if(a.blink>0) a.blink -= 1/60;
-    if(show && a.sc>.02){ g.save(); g.translate(a.x+a.ox,a.y+a.oy); g.scale(a.sc,a.sc*(a.sy??1)); critter(a.k,0,0,a.s,{t:T+(a.me ? 0 : 2),flip:a.me===(a.x<VW/2) ? false : true,rot:a.rot,joy:a.joy,faint:a.faint,noshadow:1}); g.restore(); }
+    if(show && a.sc>.02){ g.save(); g.translate(a.x+a.ox,a.y+a.oy); g.scale(a.sc,a.sc*(a.sy??1)); { const wh = a.white && Math.floor(T*14)%2; critter(a.k,0,0,a.s,{t:T+(a.me ? 0 : 2),flip:a.me===(a.x<VW/2) ? false : true,rot:a.rot,joy:a.joy,faint:a.faint,noshadow:1,st:a.st,sil:wh,silc:'#fff'}); } g.restore(); }
     if(a.ice>0){ const m = mid(a), s = a.ice*a.s*.5; g.save(); g.translate(m.x,m.y); g.scale(s,s); g.globalAlpha = .72; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],'#bfeaff',0); g.globalAlpha = 1; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],null,6); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.moveTo(-80,-40); g.lineTo(-50,-100); g.moveTo(-60,10); g.lineTo(-44,-20); g.stroke(); g.restore(); }
   }
   drawFx();
   for(const a of [B.foe,B.me]){ if(a.sc<.9) continue; const K = KINDS[a.k], x = a.x-130, y = a.y-(K.h*2+(K.ear==='long' ? 95 : 70))*a.s-26, f = clamp(a.shown/a.max,0,1);
-    txt(K.n,x,y-22,32,CREAM,8,'left'); txt('Lv '+a.lv,x+260,y-22,26,'#ffd23c',7,'right'); rr(x,y,260,26,13,'#5a4a63',5); if(f>0){ g.save(); g.beginPath(); g.rect(x,y,260*f,26); g.clip(); rr(x,y,260,26,13,f>.5 ? '#6cd24a' : f>.25 ? '#ffd23c' : '#f0604a',0); g.restore(); rr(x,y,260,26,13,null,5); } }
+    { const N = formName(a.k,a.st); txt(N,x,y-22,Math.min(32,360/N.length),CREAM,8,'left'); } if(a.me) evoMeter(x+4,y+50,a.k,a.lv,14,a.pip,a.st); txt('Lv '+a.lv,x+260,y-22,26,'#ffd23c',7,'right'); rr(x,y,260,26,13,'#5a4a63',5); if(f>0){ g.save(); g.beginPath(); g.rect(x,y,260*f,26); g.clip(); rr(x,y,260,26,13,f>.5 ? '#6cd24a' : f>.25 ? '#ffd23c' : '#f0604a',0); g.restore(); rr(x,y,260,26,13,null,5); } }
   const want = B.phase==='choose' ? 1 : 0; B.btn += (want-B.btn)*.2;
   if(B.msg){ const w = Math.min(VW-30,B.msg.length*21+70); g.font = '36px "Lilita One"'; rr(VW/2-w/2,VH-232+(1-B.btn)*150,w,62,31,CREAM,6); txt(B.msg,VW/2,VH-200+(1-B.btn)*150,Math.min(36,(w-40)/B.msg.length*2.05),INK,0); }
   if(B.btn>.02) KINDS[B.me.k].m.forEach((key,i) => { const M = MOVES[key], [x,y,w,h] = btnRect(i), dy = (1-B.btn)*200+(B.press===i ? 8 : 0)+Math.sin(T*3+i)*3*B.btn;
@@ -442,34 +479,34 @@ function drawBattle(){
 function tapBattle(x,y){ if(B.phase!=='choose' || B.btn<.8) return; for(let i=0;i<3;i++){ const [bx,by,w,h] = btnRect(i); if(x>bx-8&&x<bx+w+8&&y>by-12&&y<by+h+20) return myTurn(i); } }
 
 // ---------- Backpack ----------
-function bagGrid(){ const cols = 6, ts = Math.min((VW-40)/cols,(VH*(VW>VH ? .43 : .5))/3), gx = (VW-cols*ts)/2, gy = 150; return {cols,ts,gx,gy,bottom:gy+ts*3}; }
+function bagGrid(){ const cols = VW>VH ? 10 : 6, rows = Math.ceil(KINDS.length/cols), ts = Math.min((VW-40)/cols,(VH*(VW>VH ? .43 : .5))/rows), gx = (VW-cols*ts)/2, gy = 150; return {cols,rows,ts,gx,gy,bottom:gy+ts*rows}; }
 function buddyBtn(){ const G = bagGrid(), x = VW*.46, y = G.bottom+(VH-G.bottom)*.62; return [x,y,Math.min(340,VW-x-24),82]; }
 function setBuddy(k){ if(save.buddy===k) return; save.buddy = k; keep(); buddy.pop = 0; snd.jingle([523,784,1047]); snd.cry(k); const G = bagGrid(), cx = VW*.24, cy = G.bottom+(VH-G.bottom)*.5; burst(cx,cy,'heart',14,'#ff5f8a',420,1.6); say('Buddy!',cx,cy-150,64,'#ff9fd0'); }
 function tapBag(x,y){
   const G = bagGrid(), c = Math.floor((x-G.gx)/G.ts), r = Math.floor((y-G.gy)/G.ts);
-  if(c>=0&&c<6&&r>=0&&r<3){ const k = ORDER[r*6+c]; if(sel===k && save.own[k]) setBuddy(k); else { sel = k; save.own[k] ? snd.cry(k) : snd.tap(); selT = T; } return; }
+  if(c>=0&&c<G.cols&&r>=0&&r<G.rows&&r*G.cols+c<ORDER.length){ const k = ORDER[r*G.cols+c]; if(sel===k && save.own[k]) setBuddy(k); else { sel = k; save.own[k] ? snd.cry(k) : snd.tap(); selT = T; } return; }
   const [bx,by,bw,bh] = buddyBtn(); if(save.own[sel] && x>bx&&x<bx+bw&&y>by-10&&y<by+bh+16) return setBuddy(sel);
   if(save.own[sel] && Math.hypot(x-VW*.24,y-(G.bottom+(VH-G.bottom)*.5))<150){ selT = T; snd.cry(sel); }
 }
-const ORDER = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17].sort((a,b) => [1,2,5,3,0,4][KINDS[a].p]-[1,2,5,3,0,4][KINDS[b].p] || a-b); let selT = 0;
+const ORDER = KINDS.map((K,i) => i).sort((a,b) => [1,2,5,3,0,4][KINDS[a].p]-[1,2,5,3,0,4][KINDS[b].p] || a-b); let selT = 0;
 function drawBag(){
   g.fillStyle = '#ffe9a8'; g.fillRect(0,0,VW,VH); const G = bagGrid(), n = Object.keys(save.own).length;
   for(let i=0;i<14;i++) el((i*197)%VW,(i*331)%VH,60,60,'rgba(255,255,255,.25)',0);
-  txt('Backpack',VW/2,62,58,CREAM,14); txt(n+' of 18',VW/2,118,30,INK,0);
-  ORDER.forEach((k,i) => { const x = G.gx+(i%6)*G.ts, y = G.gy+(i/6|0)*G.ts, own = save.own[k], m = 7, s = G.ts-m*2, on = sel===k;
+  txt('Backpack',VW/2,62,58,CREAM,14); txt(n+' of '+KINDS.length,VW/2,118,30,INK,0);
+  ORDER.forEach((k,i) => { const x = G.gx+(i%G.cols)*G.ts, y = G.gy+(i/G.cols|0)*G.ts, own = save.own[k], m = 7, s = G.ts-m*2, on = sel===k;
     rr(x+m,y+m+5,s,s,22,INK,0); rr(x+m,y+m-(on ? 4 : 0),s,s,22,on ? '#ffd23c' : own ? PLACES[KINDS[k].p].g : '#e6d2a0',on ? 7 : 5);
-    const cs = s/135; critter(k,x+G.ts/2,y+m+s*.86-(on ? 4+Math.abs(Math.sin((T-selT)*6))*8*Math.max(0,1-(T-selT)) : 0),cs,{t:own ? T+k : 0,sil:!own,noshadow:!own});
+    const cs = s/135; critter(k,x+G.ts/2,y+m+s*.86-(on ? 4+Math.abs(Math.sin((T-selT)*6))*8*Math.max(0,1-(T-selT)) : 0),cs*(own ? [.86,.93,1][stg(own.lv)-1] : .86),{t:own ? T+k : 0,sil:!own,noshadow:!own,st:own ? stg(own.lv) : 1});
     if(!own) txt('?',x+G.ts/2,y+G.ts/2,s*.4,CREAM,0);
     if(save.buddy===k){ el(x+G.ts-m-18,y+m+18,17,17,CREAM,4); bit('heart',x+G.ts-m-18,y+m+19,.85,'#ff3f6f'); }
     if(own && own.n>1) txt('x'+own.n,x+m+12,y+G.ts-m-18,22,CREAM,6,'left');
   });
   const K = KINDS[sel], own = save.own[sel], top = G.bottom+14, ph = VH-top-16, cx = VW*.24, cy = top+ph*.5, ix = VW*.46;
   rr(16,top,VW-32,ph,34,CREAM,6);
-  const cs = Math.min(2.6,ph/175,VW*.4/110), j = Math.max(0,1-(T-selT)*1.6);
-  critter(sel,cx,cy+K.h*cs-Math.abs(Math.sin((T-selT)*8))*40*j,cs,{t:T,sil:!own,joy:own && j>0});
+  const sst = own ? stg(own.lv) : 1, cs = Math.min(2.6,ph/175,VW*.4/110)*[.8,.9,1][sst-1], j = Math.max(0,1-(T-selT)*1.6);
+  critter(sel,cx,cy+K.h*cs-Math.abs(Math.sin((T-selT)*8))*40*j,cs,{t:T,sil:!own,joy:own && j>0,st:sst});
   if(own){
-    txt(K.n,ix,top+ph*.17,Math.min(60,ph*.2),'#ffd23c',12,'left'); txt('Level '+own.lv,ix,top+ph*.36,Math.min(34,ph*.12),INK,0,'left');
-    const mw = Math.min(170,(VW-ix-30)/3-8); K.m.forEach((key,i) => { const M = MOVES[key], x = ix+i*(mw+8), y = top+ph*.44; rr(x,y,mw,40,20,M.col,4); txt(M.n,x+mw/2,y+21,Math.min(22,mw/M.n.length*1.9),INK,0); });
+    { const N = nm(sel,own.lv), fs = Math.min(34,ph*.12); txt(N,ix,top+ph*.15,Math.min(60,ph*.2,(VW-ix-30)/N.length*2),'#ffd23c',12,'left'); txt('Level '+own.lv,ix,top+ph*.33,fs,INK,0,'left'); evoMeter(ix+fs*4.6,top+ph*.33,sel,own.lv,Math.min(15,ph*.05)); }
+    const mw = Math.min(170,(VW-ix-30)/3-8); K.m.forEach((key,i) => { const M = MOVES[key], x = ix+i*(mw+8), y = top+ph*.45; rr(x,y,mw,40,20,M.col,4); txt(M.n,x+mw/2,y+21,Math.min(22,mw/M.n.length*1.9),INK,0); });
     const [bx,by,bw,bh] = buddyBtn(), is = save.buddy===sel; rr(bx,by+7,bw,bh,41,INK,0); rr(bx,by+(is ? 5 : 0),bw,bh,41,is ? '#ffd23c' : '#ff7eb0',6); bit('heart',bx+48,by+bh/2+(is ? 6 : 1),1.8,is ? '#ff3f6f' : '#fff'); txt(is ? 'My buddy!' : 'Be my buddy',bx+bw/2+28,by+bh/2+(is ? 6 : 1),Math.min(36,bw/8),is ? INK : CREAM,is ? 0 : 8);
   } else { txt('???',ix,top+ph*.25,Math.min(60,ph*.2),'#ffd23c',12,'left'); txt('Lives in the',ix,top+ph*.5,Math.min(32,ph*.11),INK,0,'left'); txt(PLACES[K.p].n,ix,top+ph*.68,Math.min(44,ph*.15),PLACES[K.p].g,10,'left'); }
   drawFx();
@@ -501,13 +538,13 @@ function frame(now){
   if(mode==='world'){ drawWorld(); drawFx(); } else if(mode==='battle') drawBattle(); else drawBag();
   g.restore();
   if(flashA>0){ g.globalAlpha = flashA; g.fillStyle = '#fff'; g.fillRect(0,0,VW,VH); g.globalAlpha = 1; }
-  if(trans){ const u = trans.t/trans.d, R = Math.hypot(VW,VH)*(trans.ph ? eIn(u) : 1-eOut(u)), x = trans.ph ? VW/2 : trans.x, y = trans.ph ? VH/2 : trans.y; g.beginPath(); g.rect(-50,-50,VW+100,VH+100); g.arc(x,y,Math.max(0,R),0,7,true); g.fillStyle = INK; g.fill('evenodd'); }
+  if(trans){ const u = trans.t/trans.d, R = Math.hypot(VW,VH)*(trans.ph ? eIn(u) : 1-eOut(u)), x = trans.ph ? VW/2 : trans.x, y = trans.ph ? VH/2 : trans.y; g.beginPath(); g.rect(-50,-50,VW+100,VH+100); g.moveTo(x+Math.max(0,R),y); g.arc(x,y,Math.max(0,R),0,7,true); g.fillStyle = INK; g.fill('evenodd'); }
   requestAnimationFrame(frame);
 }
 resize(); cam.x = BW*1.5-VW/2; cam.y = BH*1.5-VH/2; clampCam();
 if(document.fonts && document.fonts.load) document.fonts.load('30px "Lilita One"');
 requestAnimationFrame(frame);
-window.__t = {get B(){ return B; },fx:k => useMove(B.me,B.foe,k,() => { B.foe.hp = B.foe.max; B.phase = 'choose'; }),lose,get mode(){ return mode; },wild,cam,save,buddy}; // for testing
+window.__t = {get B(){ return B; },win,fx:k => useMove(B.me,B.foe,k,() => { B.foe.hp = B.foe.max; B.phase = 'choose'; }),lose,get mode(){ return mode; },wild,cam,save,buddy}; // for testing
 </script>
 </body>
 </html>
