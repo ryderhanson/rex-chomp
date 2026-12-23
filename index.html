@@ -28,12 +28,19 @@ nav a:active>:first-child{transform:translateY(8px);box-shadow:0 2px 0 var(--ink
 nav span{background:var(--cream);border:4px solid var(--ink);border-radius:99px;padding:.2em .8em}
 @media(orientation:portrait){nav{grid-template-columns:auto auto}nav a>:first-child{width:clamp(110px,min(32vmin,18.5vh),280px)}nav a{font-size:clamp(23px,4.4vmin,40px)}}
 a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
+#update{flex:none;display:flex;align-items:center;gap:16px;white-space:nowrap;padding:12px 12px 12px 26px;font:inherit;font-size:clamp(22px,3.6vmin,32px);color:var(--ink);background:#ffd23c;border:5px solid var(--ink);border-radius:99px;box-shadow:0 7px 0 var(--ink);cursor:pointer;animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
+#update[hidden],#update:not([hidden])+h1{display:none}#update b{font-weight:400;padding:.35em .8em;color:var(--cream);background:#e8402f;border:4px solid var(--ink);border-radius:99px}
+@keyframes pop{from{transform:scale(.3)}}@media(prefers-reduced-motion:reduce){#update{animation:none}}
+#bubble{position:fixed;z-index:4;left:0;top:0;width:max-content;max-width:min(260px,70vw);padding:.55em .95em;font-size:clamp(20px,3vmin,28px);line-height:1.15;text-align:center;color:#5a4a63;background:#fffdf8;border-radius:1.3em;box-shadow:0 6px 18px rgba(43,26,46,.22);opacity:0;transform:translateY(12px) scale(.85);transition:opacity .6s,transform .6s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
+#bubble::after{content:"";position:absolute;left:var(--tail,50%);bottom:-9px;width:20px;height:20px;margin-left:-10px;background:inherit;border-radius:0 0 6px 0;transform:rotate(45deg)}
+#bubble.on{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){#bubble{transform:none;transition:opacity .6s}}
 </style>
 </head>
 <body>
 <div id="sun"></div>
 <svg id="bg" viewBox="0 0 1200 380" preserveAspectRatio="none" aria-hidden="true"><path d="M0 170Q150 20 330 140Q470 20 640 130Q820 10 960 130Q1090 50 1200 120V380H0z" fill="#4fae7c"/><path d="M0 240Q120 150 260 220Q420 130 560 215Q720 140 880 220Q1040 150 1200 225V380H0z" fill="#2c8a5a"/><path d="M0 310Q600 230 1200 310V380H0z" fill="#e3b968"/></svg>
 <main>
+<button id="update" hidden>New version! <b>Get it</b></button>
 <h1>My games</h1>
 <nav>
 <a href="rex/"><img src="icon-512.png" alt="" draggable="false"><span>Rex chomp</span></a>
@@ -44,21 +51,42 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="sing/"><svg viewBox="0 0 200 200" aria-hidden="true" style="background:#7a5cc0" stroke="#2b1a2e" stroke-width="7" stroke-linejoin="round"><path d="M52 64C40 48 40 30 46 16C62 24 72 38 74 54ZM148 64C160 48 160 30 154 16C138 24 128 38 126 54Z" fill="#fff6dc"/><path d="M22 214C10 96 40 48 100 48C160 48 190 96 178 214Z" fill="#2fb8c0"/><circle cx="72" cy="92" r="19" fill="#fff" stroke-width="6"/><circle cx="128" cy="92" r="19" fill="#fff" stroke-width="6"/><g fill="#2b1a2e" stroke="none"><circle cx="76" cy="92" r="10"/><circle cx="132" cy="92" r="10"/></g><ellipse cx="100" cy="146" rx="42" ry="30" fill="#7a1f3d"/><path d="M72 163C80 148 120 148 128 163C114 178 86 178 72 163Z" fill="#ff7e8f" stroke="none"/><path d="M84 119L92 134L100 118ZM102 118L110 134L118 119Z" fill="#fff" stroke-width="4"/></svg><span>Critter choir</span></a>
 </nav>
 </main>
+<div id="bubble" aria-hidden="true"></div>
 <script>
-// The browser may show a copy of this page saved up to 10 minutes ago. So on every open, and when
-// the app comes back to this page, compare it with the live one and reload if they differ.
-const parts = d => ['style','main','script'].map(t => d.querySelector(t)?.textContent + (d.querySelector(t)?.innerHTML ?? '')).join();
-const mine = parts(document);
-async function check(){
-  try{
-    for(const a of document.querySelectorAll('nav a')) fetch(a.href,{cache:'no-cache'}).catch(() => {}); // refresh the saved copies of the games too
-    const r = await fetch('./',{cache:'reload'}); if(!r.ok) return;
-    if(parts(new DOMParser().parseFromString(await r.text(),'text/html'))===mine) return;
-    if(Date.now()-(sessionStorage.getItem('reloaded')||0)<30000) return; // never loop
-    sessionStorage.setItem('reloaded',Date.now()); location.reload();
-  }catch(e){} // offline: keep what we have
+// Little word bubbles: one of the icons says something kind every few seconds. Taps go straight through them.
+const SAY = ['I love you!','Dad is proud of you','Have fun, kiddo!','Wooo!','You\'re awesome!','High five!'];
+const bubble = document.getElementById('bubble'), other = (n,not) => { let i; do i = Math.random()*n|0; while(n>1 && i===not); return i; };
+let line = -1, who = -1;
+function talk(){
+  const icons = document.querySelectorAll('nav a>:first-child'); line = other(SAY.length,line); who = other(icons.length,who); bubble.textContent = SAY[line];
+  const i = icons[who].getBoundingClientRect(), w = bubble.offsetWidth, mid = i.left+i.width/2, x = Math.max(12,Math.min(innerWidth-w-12,mid-w/2));
+  bubble.style.left = x+'px'; bubble.style.top = Math.max(12,i.top+i.height*.16-bubble.offsetHeight)+'px'; bubble.style.setProperty('--tail',mid-x+'px');
+  bubble.classList.add('on'); setTimeout(() => bubble.classList.remove('on'),3800); setTimeout(talk,6500);
 }
-addEventListener('load',check);
+setTimeout(talk,1200);
+addEventListener('resize',() => bubble.classList.remove('on'));
+
+// Tell the player when something new is live, here or in any game. The browser may show a copy of a
+// page saved up to 10 minutes ago, so compare live pages with the ones this device last updated to.
+const bar = document.getElementById('update'), parts = d => ['style','main'].map(t => d.querySelector(t)?.innerHTML ?? '').join();
+const mine = parts(document);
+const mark = t => { let h = 2166136261; for(let i=0;i<t.length;i++) h = Math.imul(h^t.charCodeAt(i),16777619); return (h>>>0).toString(36); };
+const page = async u => { const r = await fetch(u,{cache:'no-cache'}); if(!r.ok) throw r.status; return r.text(); }; // this also refreshes the saved copy
+const got = () => { try{ return localStorage.getItem('version'); }catch(e){ return null; } }, keep = v => { try{ localStorage.setItem('version',v); }catch(e){} };
+let live = null, busy = false;
+async function check(){
+  if(busy) return; busy = true;
+  try{
+    const home = await page('./'), doc = new DOMParser().parseFromString(home,'text/html');
+    const games = await Promise.all([...doc.querySelectorAll('nav a')].map(a => page(a.getAttribute('href'))));
+    live = mark([home,...games].join('\n'));
+    const old = parts(doc)!==mine; if(!old && !got()) keep(live); // first visit: nothing to compare with yet
+    bar.hidden = !old && (got() ?? live)===live;
+  }catch(e){} // offline, or halfway through an update: try again next time
+  busy = false;
+}
+bar.onclick = () => { keep(live); location.reload(); };
+addEventListener('load',check); setInterval(() => { if(!document.hidden) check(); },120000);
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>

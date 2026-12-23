@@ -9,6 +9,8 @@ A small website of games for a child's iPad. No build step.
 - `paint/`: a simple paint app. Saved pictures go to its gallery, which is kept in the browser's database on that device only.
 - `adventures/`: a jungle to run around in and race through, for two players on a split screen or one player against the computer. Settings are at the top of its script.
 
+The portal shows a "New version!" button in place of its title when the portal or any game linked from it has changed since the device last updated.
+
 To add a game, make a folder with its own `index.html`, link back to `../`, and add an icon link in the portal.
 
 The site loads nothing from other websites. It has no service worker on purpose: Apple's Screen Time website limits have been reported to blank out Home Screen web apps that use one. The font is Lilita One (SIL Open Font License).
