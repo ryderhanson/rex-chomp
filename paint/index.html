@@ -12,9 +12,10 @@
 <link rel="icon" type="image/png" href="../icon-512.png">
 <link rel="manifest" href="../manifest.webmanifest">
 <style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
 :root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--b:clamp(44px,7.2vmin,60px)}
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#fff}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#fff;color:var(--ink);font:24px/1.1 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
 canvas{position:fixed;touch-action:none;cursor:crosshair}
 #back,#tools button{width:var(--b);height:var(--b);padding:6px;background:var(--cream);border:4px solid var(--ink);border-radius:50%;flex:none;cursor:pointer}
 #back{position:fixed;z-index:2;width:60px;height:60px;padding:11px;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top))}
@@ -24,12 +25,46 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 #tools button:active,#back:active{transform:scale(.9)}
 #tools [aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink);transform:scale(.88)}
 #sizes button{display:grid;place-items:center;padding:0}#sizes i{display:block;border-radius:50%;background:var(--ink)}
+[hidden]{display:none!important}
+.pill{display:flex;align-items:center;gap:8px;height:60px;padding:0 20px 0 14px;font:inherit;color:var(--ink);background:var(--cream);border:4px solid var(--ink);border-radius:30px;cursor:pointer}
+.pill svg{width:32px;height:32px;flex:none}.pill:active{transform:scale(.94)}
+@media(max-width:480px){.pill{padding:0 14px 0 8px;gap:5px;font-size:20px}}
+.go{background:#7ed957}.stop{background:#ff8b7d}
+#top{position:fixed;z-index:2;display:flex;gap:10px;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top))}
+#toast{position:fixed;z-index:9;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-3deg);padding:.35em .8em;font-size:clamp(34px,7vmin,64px);text-align:center;background:#ffd23c;border:6px solid var(--ink);border-radius:30px;pointer-events:none}
+#gallery,#viewer{position:fixed;inset:0;z-index:5;background:#59c3e0;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#gallery{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:20px}h1{margin:0;font-size:34px;font-weight:400}
+.round{width:60px;height:60px;padding:11px;flex:none;background:var(--cream);border:4px solid var(--ink);border-radius:50%;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(150px,28vw,300px)),1fr));gap:18px}
+#grid button{aspect-ratio:4/3;padding:8px;background:#fff;border:5px solid var(--ink);border-radius:18px;cursor:pointer;overflow:hidden}
+#grid button:active{transform:scale(.96)}
+#grid img,#viewer img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#empty{font-size:30px;text-align:center;margin:22vh auto 0;max-width:14em}
+#viewer{z-index:6;display:flex;flex-direction:column}#viewer header{justify-content:space-between}#viewer header div{display:flex;flex-wrap:wrap;gap:10px}
+#stage{flex:1;min-height:0;display:flex;align-items:center;gap:14px}#stage div{flex:1;min-width:0;height:100%;background:#fff;border:6px solid var(--ink);border-radius:22px;overflow:hidden}
+#ask{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(43,26,46,.6)}#ask>div{display:grid;gap:22px;justify-items:center;margin:16px;padding:30px;background:var(--cream);border:6px solid var(--ink);border-radius:30px;font-size:30px;text-align:center}#ask p{margin:0}#ask span{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
 :focus-visible{outline:4px solid #ffd23c;outline-offset:3px}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Drawing paper"></canvas>
 <a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+<div id="top">
+  <button id="save" class="pill go"><svg viewBox="0 0 32 32"><path d="M16 4v15M9 13l7 7 7-7M5 22v6h22v-6" stroke-width="4"/></svg>Save</button>
+  <button id="open" class="pill"><svg viewBox="0 0 32 32"><path d="M3 5h26v22H3z" fill="#fff"/><path d="M4 26l8-10 6 7 4-4 6 7z" fill="#6cc544"/><circle cx="22" cy="11" r="2.5" fill="#ffd23c"/></svg>Gallery</button>
+</div>
+<div id="toast" role="status" hidden></div>
+<section id="gallery" aria-label="Gallery" hidden>
+  <header><button id="shut" class="round" aria-label="Back to painting"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button><h1>My pictures</h1></header>
+  <div id="grid"></div><p id="empty">No pictures yet. Tap Save to keep one here!</p>
+</section>
+<section id="viewer" aria-label="Picture" hidden>
+  <header><button id="leave" class="round" aria-label="Back to the gallery"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button>
+  <div><button id="edit" class="pill go"><svg viewBox="0 0 32 32"><path d="M5 27l2-8L21 5l6 6-14 14z" fill="#ffd23c"/><path d="M17 9l6 6"/></svg>Paint more</button><button id="trash" class="pill stop"><svg viewBox="0 0 32 32"><path d="M7 10h18l-2 18H9z" fill="#fff"/><path d="M4 10h24M12 9V4h8v5M13 15v8M19 15v8"/></svg>Delete</button></div></header>
+  <div id="stage"><button id="prev" class="round" aria-label="Previous picture"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M20 6L10 16l10 10"/></svg></button><div><img id="big" alt="Saved picture"></div><button id="next" class="round" aria-label="Next picture"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M12 6l10 10-10 10"/></svg></button></div>
+</section>
+<div id="ask" role="dialog" aria-label="Delete picture" hidden><div><p>Delete this picture forever?</p><span><button id="no" class="pill go" style="padding-inline:22px">Keep it</button><button id="yes" class="pill stop" style="padding-inline:22px">Delete</button></span></div></div>
 <div id="tools">
   <div id="colors"></div>
   <div id="sizes"></div>
@@ -50,6 +85,7 @@ const base = document.createElement('canvas'), bg = base.getContext('2d');
 cv.width = cv.height = base.width = base.height = N;
 for(const c of [g,bg]){ c.fillStyle = '#fff'; c.fillRect(0,0,N,N); c.lineCap = c.lineJoin = 'round'; }
 let color = COLORS[0][1], size = SIZES[1][1], erasing = false, strokes = [], live = new Map(), scale = 1, ox = 0, oy = 0, dirty = false, timer;
+let cur = null, unsaved = false; // which gallery picture is on the paper, and whether it has changed since
 
 function place(){ const L = Math.max(innerWidth,innerHeight); if(!L) return; scale = N/L; ox = (innerWidth-L)/2; oy = (innerHeight-L)/2; Object.assign(cv.style,{width:L+'px',height:L+'px',left:ox+'px',top:oy+'px'}); }
 const mid = (a,b) => [(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -61,9 +97,10 @@ function seg(c,s,i){ // draw the piece of a stroke that ends at point i
 }
 function paint(c,s){ if(s.clear){ c.fillStyle = '#fff'; c.fillRect(0,0,N,N); } else for(let i=0;i<s.pts.length;i++) seg(c,s,i); }
 function redraw(){ g.drawImage(base,0,0); strokes.forEach(s => paint(g,s)); }
-function changed(){ dirty = true; while(strokes.length>KEEP && !live.size) paint(bg,strokes.shift()); clearTimeout(timer); timer = setTimeout(save,1500); }
-function save(){ if(!dirty || live.size) return; dirty = false; try{ localStorage.setItem(KEY,cv.toDataURL()); }catch(e){ try{ localStorage.setItem(KEY,cv.toDataURL('image/jpeg',.8)); }catch(e){} } }
-function load(){ let d; try{ d = localStorage.getItem(KEY); }catch(e){} if(!d) return; const im = new Image(); im.onload = () => { bg.drawImage(im,0,0); redraw(); }; im.src = d; }
+function changed(){ dirty = unsaved = true; while(strokes.length>KEEP && !live.size) paint(bg,strokes.shift()); clearTimeout(timer); timer = setTimeout(save,1500); }
+function save(){ if(!dirty || live.size) return; dirty = false; note(); try{ localStorage.setItem(KEY,cv.toDataURL()); }catch(e){ try{ localStorage.setItem(KEY,cv.toDataURL('image/jpeg',.8)); }catch(e){} } }
+function note(){ try{ localStorage.setItem(KEY+'-info',JSON.stringify({cur,unsaved})); }catch(e){} }
+function load(){ let d; try{ d = localStorage.getItem(KEY); }catch(e){} if(!d) return; unsaved = true; try{ const i = JSON.parse(localStorage.getItem(KEY+'-info')); if(i){ cur = i.cur; unsaved = i.unsaved; } }catch(e){} const im = new Image(); im.onload = () => { bg.drawImage(im,0,0); redraw(); }; im.src = d; }
 
 const at = e => [(e.clientX-ox)*scale,(e.clientY-oy)*scale];
 cv.addEventListener('pointerdown', e => {
@@ -80,10 +117,59 @@ function pen(on){ erasing = on; $('eraser').setAttribute('aria-pressed',on); }
 COLORS.forEach(([name,c],i) => { const b = document.createElement('button'); b.setAttribute('aria-label',name); b.style.background = c==='rainbow' ? 'conic-gradient(#f33,#fa0,#fe0,#3c3,#0bf,#53f,#f3b,#f33)' : c; b.onclick = () => { color = c; pen(false); press($('colors'),b); }; $('colors').append(b); if(!i) press($('colors'),b); });
 SIZES.forEach(([name,w,d],i) => { const b = document.createElement('button'), o = document.createElement('i'); b.setAttribute('aria-label',name+' brush'); o.style.width = o.style.height = d+'px'; b.append(o); b.onclick = () => { size = w; press($('sizes'),b); }; $('sizes').append(b); if(i===1) press($('sizes'),b); });
 $('eraser').onclick = () => pen(!erasing);
-$('undo').onclick = () => { if(live.size || !strokes.length) return; strokes.pop(); redraw(); changed(); };
-$('clear').onclick = () => { if(live.size) return; const s = {clear:true}; strokes.push(s); paint(g,s); pen(false); changed(); }; // undo brings the picture back
+$('undo').onclick = () => { if(live.size || !strokes.length) return; const s = strokes.pop(); redraw(); changed(); if(s.clear){ cur = s.cur; unsaved = s.unsaved; } };
+$('clear').onclick = () => { if(live.size) return; const s = {clear:true,cur,unsaved}; strokes.push(s); paint(g,s); pen(false); cur = null; changed(); }; // undo brings the picture back
 
-for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('button,a')) e.preventDefault(); }, {passive:false});
+// ---------- Gallery: pictures live in this device's own database ----------
+let dbp, busy = false, list = [], urls = [], shown = 0, toastT;
+function db(){ return dbp ||= new Promise((ok,no) => { const q = indexedDB.open('paint-gallery',1); q.onupgradeneeded = () => q.result.createObjectStore('pictures',{keyPath:'id'}); q.onsuccess = () => ok(q.result); q.onerror = () => { dbp = null; no(q.error); }; }); }
+async function store(mode,f){ const d = await db(); return new Promise((ok,no) => { const t = d.transaction('pictures',mode), q = f(t.objectStore('pictures')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); }
+function toast(text){ const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true,1500); }
+const bytes = (c,type,q) => new Promise((ok,no) => c.toBlob(b => b ? b.arrayBuffer().then(ok,no) : no(new Error('no image')),type,q));
+function inked(){ // the part of the paper that has paint on it, or null for a blank page
+  const k = 180, c = document.createElement('canvas'); c.width = c.height = k; const x = c.getContext('2d'); x.drawImage(cv,0,0,k,k); const d = x.getImageData(0,0,k,k).data; let a = k, b = k, e = -1, f = -1;
+  for(let i=0;i<k*k;i++) if(Math.min(d[i*4],d[i*4+1],d[i*4+2])<250){ const u = i%k, v = i/k|0; a = Math.min(a,u); e = Math.max(e,u); b = Math.min(b,v); f = Math.max(f,v); }
+  return e<0 ? null : [a-1,b-1,e+2,f+2].map(v => clamp(v*N/k,0,N));
+}
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+async function keep(){ // true once the picture on the paper is safely in the gallery
+  if(busy) return false; const ink = inked(); if(!ink) return null; busy = true;
+  try{
+    const see = [-ox*scale,-oy*scale,(innerWidth-ox)*scale,($('tools').getBoundingClientRect().top-oy)*scale]; // paper on screen, widened to include all the paint
+    const x = Math.min(see[0],ink[0]), y = Math.min(see[1],ink[1]), w = Math.max(see[2],ink[2])-x, h = Math.max(see[3],ink[3])-y, z = Math.min(1,1400/Math.max(w,h));
+    const c = document.createElement('canvas'); c.width = Math.round(w*z); c.height = Math.round(h*z); const p = c.getContext('2d'); p.fillStyle = '#fff'; p.fillRect(0,0,c.width,c.height); p.drawImage(cv,x,y,w,h,0,0,c.width,c.height);
+    const id = cur || Date.now(), was = unsaved; unsaved = false; const jobs = [bytes(cv,'image/png'),bytes(c,'image/jpeg',.9)];
+    try{ const [full,view] = await Promise.all(jobs); await store('readwrite',o => o.put({id,saved:Date.now(),full,view})); }catch(e){ unsaved = was; throw e; }
+    cur = id; note(); navigator.storage?.persist?.().catch(() => {}); return true;
+  }catch(e){ console.error(e); return false; } finally{ busy = false; }
+}
+$('save').onclick = async () => { if(busy) return; const ok = await keep(); toast(ok ? 'Saved!' : ok===null ? 'Paint something first!' : "Oops, that didn't save"); };
+async function showGallery(){
+  try{ list = (await store('readonly',o => o.getAll())).sort((a,b) => b.saved-a.saved); }catch(e){ console.error(e); toast("Oops, the gallery won't open"); return; }
+  urls.forEach(u => URL.revokeObjectURL(u)); urls = list.map(p => URL.createObjectURL(new Blob([p.view],{type:'image/jpeg'})));
+  $('grid').replaceChildren(...list.map((p,i) => { const b = document.createElement('button'), im = new Image(); b.setAttribute('aria-label','Picture '+(i+1)); im.alt = ''; im.src = urls[i]; b.append(im); b.onclick = () => view(i); return b; }));
+  $('empty').hidden = list.length>0; $('gallery').hidden = false;
+}
+function view(i){ shown = i; $('big').src = urls[i]; $('prev').style.visibility = i>0 ? '' : 'hidden'; $('next').style.visibility = i<list.length-1 ? '' : 'hidden'; $('viewer').hidden = false; }
+$('open').onclick = () => { if(!live.size) showGallery(); };
+$('shut').onclick = () => $('gallery').hidden = true;
+$('leave').onclick = () => $('viewer').hidden = true;
+$('prev').onclick = () => view(shown-1); $('next').onclick = () => view(shown+1);
+$('edit').onclick = async () => {
+  if(busy) return; const p = list[shown];
+  if(p.id!==cur){
+    if(unsaved && await keep()===false){ toast("Oops, that didn't open"); return; } // keep the painting he was on before swapping
+    const u = URL.createObjectURL(new Blob([p.full],{type:'image/png'})), im = new Image(); im.src = u;
+    try{ await im.decode(); }catch(e){ toast("Oops, that didn't open"); return; } finally{ URL.revokeObjectURL(u); }
+    bg.fillStyle = '#fff'; bg.fillRect(0,0,N,N); bg.drawImage(im,0,0); strokes = []; redraw(); cur = p.id; unsaved = false; dirty = true; save();
+  }
+  $('viewer').hidden = $('gallery').hidden = true;
+};
+$('trash').onclick = () => $('ask').hidden = false;
+$('no').onclick = () => $('ask').hidden = true;
+$('yes').onclick = async () => { const id = list[shown].id; $('ask').hidden = true; try{ await store('readwrite',o => o.delete(id)); }catch(e){ toast("Oops, that didn't delete"); return; } if(id===cur){ cur = null; unsaved = false; note(); } for(const s of strokes) if(s.clear && s.cur===id) s.cur = null; $('viewer').hidden = true; showGallery(); };
+
+for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(!e.target.closest('button,a,#gallery')) e.preventDefault(); }, {passive:false});
 addEventListener('resize',place); addEventListener('pagehide',save); document.addEventListener('visibilitychange',() => { if(document.hidden) save(); });
 place(); load();
 </script>
