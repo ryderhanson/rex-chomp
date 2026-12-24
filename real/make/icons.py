@@ -19,7 +19,14 @@ def put(base, n, x, y, k=1., f=0, rot=0, flip=False, shadow=.45): # k = size of 
 def head(b, c, x, y, k, op, tilt=0, flip=False):
     U, J = -math.degrees(op*.42), math.degrees(op*.58); d = ImageDraw.Draw(b); s = -1 if flip else 1; T = lambda px, py, a: (x+s*k*(px*math.cos(a)-py*math.sin(a)), y+k*(px*math.sin(a)+py*math.cos(a))); u, w = math.radians(U+tilt), math.radians(J+tilt); d.polygon([T(-40, -40, u), T(270, -10, u), T(120, 20, math.radians(tilt)), T(270, 34, w), T(-20, 70, w)], fill=(52, 12, 18, 255)); put(b, f'rex_jaw{c}', x, y, k, 0, J+tilt, flip, 0); put(b, f'rex_up{c}', x, y, k, 0, U+tilt, flip, .3)
 def save(b, n): b.convert('RGB').save(f'{OUT}/{n}.webp', quality=86, method=6); json.dump(dict(w=Z, h=Z), open(f'{OUT}/{n}.json', 'w'))
+def ring(): # Belly bump: the panda and the T. rex on their ring
+    S = 2; b = back('g_water', k=1.4).resize((Z*S, Z*S)); sand = back('g_sand').resize((Z*S, Z*S)); d = ImageDraw.Draw(b)
+    for y, c in ((370, (92, 60, 28)), (322, (188, 142, 78))): d.ellipse([(220-246)*S, (y-146)*S, (220+246)*S, (y+146)*S], fill=c)
+    [d.arc([(220-240)*S, (322-140)*S, (220+240)*S, (322+140)*S], a, a+4, fill=(222, 182, 118), width=22*S) for a in range(0, 360, 8)]
+    m = Image.new('L', b.size); ImageDraw.Draw(m).ellipse([(220-212)*S, (322-120)*S, (220+212)*S, (322+120)*S], fill=255); b.paste(sand, (0, 0), m); b = b.resize((Z, Z), Image.LANCZOS)
+    put(b, 'sumo_panda1_0', 118, 345, 1.75, 5); put(b, 'sumo_dino1_1', 322, 345, 1.75, 5, 0, True); save(b, 'icon_sumo')
 def compose():
+    ring()
     b = back('r_0', .6, .6); put(b, 'rex_neck0', -10, 520, 1.15, 0, -78, shadow=0); head(b, 0, 98, 240, .84, .62, -4); put(b, 'food_drumstick', 372, 262, .95, 0, -20); save(b, 'icon_rex')
     b = back('r_1', .4, .6); [(put(b, f'rex_neck{c}', x, 500, .72, 0, -80, fl, 0), head(b, c, hx, 275, .46, .6, -6, fl)) for c, x, hx, fl in ((0, -14, 38, False), (2, 454, 402, True))]; put(b, 'food_burger', 220, 110, 1., 0, 10); save(b, 'icon_two')
     b = back('x_wood'); put(b, 'icon_palette', 212, 250, 1.42); save(b, 'icon_paint')

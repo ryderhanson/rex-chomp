@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Belly bump</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--p0:#ff8a1f;--p1:#3b9bf0}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#4fb4d8;color:var(--ink);font:20px/1.2 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#back,#snd{pointer-events:auto;flex:none;width:60px;height:60px;padding:10px;border-radius:50%;cursor:pointer;border:4px solid var(--ink);background:var(--cream)}
+#back:active,#snd:active{transform:scale(.92)}
+#hud i{flex:1}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
+.pill{flex:none;display:flex;align-items:center;gap:5px;height:64px;padding:0 14px 0 6px;border:4px solid var(--ink);border-radius:99px}
+.pill canvas{width:50px;height:50px;border-radius:50%;background:var(--cream)}
+.pill svg{width:36px;height:36px;fill:#0003;stroke-width:2.5}
+.pill svg.on{fill:#ffe14d;animation:pop .5s}
+#n0{background:var(--p0)!important}#n1{background:var(--p1)!important;flex-direction:row-reverse;padding:0 6px 0 14px}
+#say{position:fixed;z-index:2;left:0;right:0;top:14%;text-align:center;pointer-events:none;font-size:clamp(44px,11vmin,110px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.6vmin,15px) var(--ink);paint-order:stroke fill;opacity:0;transform:scale(.4);transition:opacity .2s,transform .35s cubic-bezier(.3,1.7,.5,1)}
+#say.on{opacity:1;transform:none}
+.push{position:fixed;z-index:2;bottom:max(22px,env(safe-area-inset-bottom));width:clamp(104px,21vmin,190px);aspect-ratio:1;display:grid;place-items:center;pointer-events:none;border:6px solid var(--ink);border-radius:50%;box-shadow:0 12px 0 var(--ink);color:#fff;font-size:clamp(26px,5.4vmin,48px);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+#b0{left:max(22px,env(safe-area-inset-left));background:var(--p0)}#b1{right:max(22px,env(safe-area-inset-right));background:var(--p1)}
+.push.hint{animation:hint .8s infinite alternate ease-in-out}
+.push.down{animation:none;transform:translateY(9px);box-shadow:0 3px 0 var(--ink);filter:brightness(1.15)}
+button.big{font:inherit;color:var(--ink);background:var(--cream);border:5px solid var(--ink);border-radius:30px;box-shadow:0 8px 0 var(--ink);cursor:pointer;font-size:clamp(24px,4.6vmin,42px);padding:14px 30px}
+button.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+.go{background:#ffd23c!important}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vmin,40px);padding-top:70px;background:#2b1a2e77}
+#start>div{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4vmin,44px)}
+.pick{position:relative;font:inherit;padding:0;border:6px solid var(--ink);border-radius:34px;box-shadow:0 8px 0 var(--ink);cursor:pointer;color:#fff;font-size:clamp(20px,3.6vmin,34px);width:clamp(150px,38vmin,340px)}
+.pick:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+#k0{background:var(--p0)}#k1{background:var(--p1)}
+.pick canvas{display:block;width:100%;aspect-ratio:1;border-radius:26px 26px 0 0;background:var(--cream)}
+.pick b{display:block;font-weight:400;padding:8px 0 12px;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+.pick svg{position:absolute;right:10px;top:10px;width:46px;height:46px;padding:7px;border:4px solid var(--ink);border-radius:50%;background:var(--cream);stroke-width:4}
+.real :is(.pick,.push){border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 10px 24px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.6),inset 0 -10px 20px rgba(0,0,0,.2)}.real :is(.pick b,.push,#say){-webkit-text-stroke:0;text-shadow:0 2px 4px rgba(0,0,0,.7),0 4px 18px rgba(0,0,0,.5)}
+#end{position:fixed;z-index:3;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:20px}
+[hidden]{display:none!important}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+@keyframes pop{40%{transform:scale(1.7) rotate(20deg)}}@keyframes hint{to{transform:scale(1.1)}}
+@media(max-width:700px),(max-height:480px){#hud{gap:6px;padding-left:8px;padding-right:8px}#back,#snd{width:44px;height:44px;padding:6px}.pill{height:46px;padding:0 8px 0 4px;gap:1px}.pill canvas{width:34px;height:34px}.pill svg{width:22px;height:22px}button.big{padding:10px 18px;font-size:20px}#start{padding-top:50px}.push{width:92px;font-size:24px}}
+@media(prefers-reduced-motion:reduce){.push.hint{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Two round animals on a ring. Hold your half of the screen to run and bump the other one off."></canvas>
+<div id="hud">
+  <a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+  <div class="pill" id="n0"><canvas width="150" height="150"></canvas></div><i></i><div class="pill" id="n1"><canvas width="150" height="150"></canvas></div>
+  <button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
+</div>
+<div id="say" aria-live="polite"></div>
+<div class="push" id="b0" hidden>Hold!</div><div class="push" id="b1" hidden>Hold!</div>
+<div id="start">
+  <div><button class="pick" id="k0" aria-label="Change the orange wrestler"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button><button class="pick" id="k1" aria-label="Change the blue wrestler"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button></div>
+  <div><button class="big go" id="p2">2 players</button><button class="big" id="p1">1 player</button></div>
+</div>
+<div id="end" hidden><button class="big" id="swap">Change animals</button><button class="big go" id="next">Play again</button></div>
+<script src="../real/real.js"></script>
+<script src="wrestlers.js"></script>
+<script src="../lunch/food.js"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
