@@ -268,6 +268,7 @@ function drawFx(){
 // ---------- Saved game ----------
 let save = {own:{0:{n:1,lv:1}},buddy:0,wins:0,dragged:0,bag:0};
 try{ const s = JSON.parse(localStorage.getItem('pals1')); if(s && s.own && s.own[s.buddy]) save = Object.assign(save,s); mute = localStorage.getItem('palsmute')==='1'; }catch(e){}
+for(const k in save.own){ const o = save.own[k]; if(typeof o.ev!=='string') o.ev = ''; } // creatures saved before there were forms to pick
 const keep = () => { try{ localStorage.setItem('pals1',JSON.stringify(save)); }catch(e){} };
 
 // ---------- The world ----------
@@ -531,7 +532,7 @@ function drawBag(){
     const mw = Math.min(170,(VW-ix-30)/3-8); K.m.forEach((key,i) => { const M = MOVES[key], x = ix+i*(mw+8), y = top+ph*.45; rr(x,y,mw,40,20,M.col,4); txt(M.n,x+mw/2,y+21,Math.min(22,mw/M.n.length*1.9),INK,0); });
     const [bx,by,bw,bh] = buddyBtn(), is = save.buddy===sel; rr(bx,by+7,bw,bh,41,INK,0); rr(bx,by+(is ? 5 : 0),bw,bh,41,is ? '#ffd23c' : '#ff7eb0',6); bit('heart',bx+48,by+bh/2+(is ? 6 : 1),1.8,is ? '#ff3f6f' : '#fff'); txt(is ? 'My buddy!' : 'Be my buddy',bx+bw/2+28,by+bh/2+(is ? 6 : 1),Math.min(36,bw/8),is ? INK : CREAM,is ? 0 : 8);
   } else { txt('???',ix,top+ph*.25,Math.min(60,ph*.2),'#ffd23c',12,'left'); txt('Lives in the',ix,top+ph*.5,Math.min(32,ph*.11),INK,0,'left'); txt(PLACES[K.p].n,ix,top+ph*.68,Math.min(44,ph*.15),PLACES[K.p].g,10,'left'); }
-  for(const f of FR){ const on = sst===f.st && (f.st===1 || (own.ev||'00')[f.st-2]===f.v || (!own.ev[f.st-2] && f.v==='0')), ev = f.st<2 ? '' : f.st<3 ? f.v : ((own.ev||'0')[0]||'0')+f.v; rr(f.x,f.y+4,f.z,f.z,14,INK,0); rr(f.x,f.y-(on ? 3 : 0),f.z,f.z,14,on ? '#ffd23c' : '#fff',on ? 6 : 4); critter(sel,f.x+f.z/2,f.y+f.z*.9-(on ? 3 : 0),f.z/150*GROW[f.st-1],{t:0,st:f.st,ev,noshadow:1}); }
+  for(const f of FR){ const on = sst===f.st && (f.st===1 || ((own.ev||'')[f.st-2]||'0')===f.v), ev = f.st<2 ? '' : f.st<3 ? f.v : ((own.ev||'0')[0]||'0')+f.v; rr(f.x,f.y+4,f.z,f.z,14,INK,0); rr(f.x,f.y-(on ? 3 : 0),f.z,f.z,14,on ? '#ffd23c' : '#fff',on ? 6 : 4); critter(sel,f.x+f.z/2,f.y+f.z*.9-(on ? 3 : 0),f.z/150*GROW[f.st-1],{t:0,st:f.st,ev,noshadow:1}); }
   drawFx();
 }
 // The row of small pictures under a backpack creature: every form it has reached so far. Tapping one changes it to that form.
@@ -545,7 +546,8 @@ function pickForm(f){ const o = save.own[sel]; o.as = f.st; if(f.st>1){ const e 
 // ---------- Touch ----------
 let drag = null;
 const pos = e => ({x:e.clientX/U,y:e.clientY/U});
-cv.addEventListener('pointerdown',e => { audio(); if(drag) return; const p = pos(e); drag = {id:e.pointerId,x0:p.x,y0:p.y,x:p.x,y:p.y,moved:false,t:performance.now()}; cam.vx = cam.vy = 0; try{ cv.setPointerCapture(e.pointerId); }catch(_){} });
+cv.addEventListener('pointerdown',e => { audio(); if(drag && performance.now()-drag.t0<700 && e.pointerType==='touch' && !e.isPrimary) return; const p = pos(e); // a newer touch takes over, so a finger that was never lifted cannot block the game
+  drag = {id:e.pointerId,x0:p.x,y0:p.y,x:p.x,y:p.y,moved:false,t:performance.now(),t0:performance.now()}; cam.vx = cam.vy = 0; try{ cv.setPointerCapture(e.pointerId); }catch(_){} });
 cv.addEventListener('pointermove',e => { if(!drag || e.pointerId!==drag.id) return; const p = pos(e), dx = p.x-drag.x, dy = p.y-drag.y; if(!drag.moved && Math.hypot(p.x-drag.x0,p.y-drag.y0)>14) drag.moved = true;
   if(drag.moved && mode==='world' && !meet && !trans){ cam.x -= dx; cam.y -= dy; clampCam(); const now = performance.now(), dt = Math.max(8,now-drag.t)/1000; cam.vx = lerp(cam.vx,-dx/dt,.5); cam.vy = lerp(cam.vy,-dy/dt,.5); drag.t = now; if(!save.dragged && save.wins && Math.hypot(p.x-drag.x0,p.y-drag.y0)>200){ save.dragged = 1; keep(); } }
   drag.x = p.x; drag.y = p.y; });
@@ -560,7 +562,8 @@ document.addEventListener('gesturestart',e => e.preventDefault());
 
 // ---------- Main loop ----------
 let last = 0;
-function frame(now){
+function frame(now){ requestAnimationFrame(frame); try{ step(now); }catch(e){ resize(); g.globalAlpha = 1; STROKE = INK; console.error(e); } } // one bad picture must never stop the game
+function step(now){
   const dt = Math.min(.05,(now-last)/1000||0); last = now; T += dt;
   if(trans){ trans.t += dt; if(trans.t>=trans.d){ if(trans.ph===0){ trans.ph = 1; trans.t = 0; trans.mid(); } else trans = null; } }
   if(mode==='world') stepWorld(dt); stepFx(dt);
@@ -569,7 +572,6 @@ function frame(now){
   g.restore();
   if(flashA>0){ g.globalAlpha = flashA; g.fillStyle = '#fff'; g.fillRect(0,0,VW,VH); g.globalAlpha = 1; }
   if(trans){ const u = trans.t/trans.d, R = Math.hypot(VW,VH)*(trans.ph ? eIn(u) : 1-eOut(u)), x = trans.ph ? VW/2 : trans.x, y = trans.ph ? VH/2 : trans.y; g.beginPath(); g.rect(-50,-50,VW+100,VH+100); g.moveTo(x+Math.max(0,R),y); g.arc(x,y,Math.max(0,R),0,7,true); g.fillStyle = INK; g.fill('evenodd'); }
-  requestAnimationFrame(frame);
 }
 resize(); cam.x = BW*1.5-VW/2; cam.y = BH*1.5-VH/2; clampCam();
 if(document.fonts && document.fonts.load) document.fonts.load('30px "Lilita One"');
