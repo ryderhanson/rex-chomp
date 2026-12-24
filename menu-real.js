@@ -1,6 +1,6 @@
 /* The menu's realistic look. Loaded by index.html only when it is switched on. */
 {
-  const ICON = {'rex/':'icon_rex','rex/?2':'icon_two','paint/':'icon_paint','splash/':'icon_splash','sing/':'icon_sing','fling/':'icon_fling','pals/':'icon_pals','grow/':'icon_grow','lunch/':'icon_lunch','bubbles/':'icon_bubbles','build/':'icon_build','hockey/':'icon_hockey'}; // Adventures' icon is realistic already
+  const ICON = {'rex/':'icon_rex','rex/?2':'icon_two','paint/':'icon_paint','splash/':'icon_splash','sing/':'icon_sing','fling/':'icon_fling','pals/':'icon_pals','grow/':'icon_grow','lunch/':'icon_lunch','bubbles/':'icon_bubbles','build/':'icon_build','hockey/':'icon_hockey','tanks/':'icon_tanks'}; // Adventures' icon is realistic already
   const url = n => `real/art/${n}.webp?v=${Real.info(n)?.v||1}`, css = document.createElement('style');
   css.textContent = `
 ${Real.info('r_0') ? `body{background:#7fa9b8 url(${url('r_0')}) 60% 100%/cover fixed}#sun,#bg{display:none}` : ''}
