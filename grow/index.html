@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eat and grow</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#8fd05f;color:var(--ink);font:20px/1.2 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:16px;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#back,#snd{pointer-events:auto;flex:none;width:60px;height:60px;padding:10px;border-radius:50%;cursor:pointer;border:4px solid var(--ink);background:var(--cream)}
+#back:active,#snd:active{transform:scale(.92)}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
+#grow{flex:1;max-width:600px;margin:0 auto;display:flex;align-items:center}
+#grow canvas{flex:none;width:76px;height:76px;border-radius:50%;border:4px solid var(--ink);background:var(--cream);position:relative;z-index:1}
+#meter{flex:1;height:36px;margin:0 -12px;border:4px solid var(--ink);background:var(--cream);overflow:hidden}
+#fill{height:100%;transform-origin:0 0;transform:scaleX(0);background:#ff9f2e;transition:transform .25s}
+#next.pop{animation:pop .5s}
+#say{position:fixed;left:0;right:0;top:13.5%;text-align:center;pointer-events:none;font-size:clamp(48px,11vmin,110px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.6vmin,15px) var(--ink);paint-order:stroke fill;opacity:0;transform:scale(.4);transition:opacity .3s,transform .4s cubic-bezier(.3,1.7,.5,1)}
+#say.on{opacity:1;transform:none}
+button.big{font:inherit;color:var(--ink);background:var(--cream);border:5px solid var(--ink);border-radius:30px;box-shadow:0 8px 0 var(--ink);cursor:pointer;font-size:clamp(24px,4.4vmin,40px);padding:12px 26px}
+button.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+#again{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));translate:-50% 0;background:#ffd23c}
+#start{position:fixed;inset:0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:clamp(20px,5vmin,50px);background:#2b1a2e88}
+#start canvas{display:block;width:clamp(170px,34vmin,320px);aspect-ratio:1}
+[hidden]{display:none!important}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+@keyframes pop{40%{transform:scale(1.3)}}
+@media(max-width:560px){#hud{gap:8px}#back,#snd{width:48px;height:48px;padding:7px}#grow canvas{width:56px;height:56px}#meter{height:26px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A field of animals. Slide your finger to run. Eat animals smaller than you."></canvas>
+<div id="hud">
+  <a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+  <div id="grow"><canvas id="me" width="152" height="152"></canvas><div id="meter"><div id="fill"></div></div><canvas id="next" width="152" height="152"></canvas></div>
+  <button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
+</div>
+<div id="say" aria-live="polite"></div>
+<button id="again" class="big" hidden>Start small again</button>
+<div id="start" hidden><button class="big" id="keep"><canvas width="640" height="640"></canvas>Keep going</button><button class="big" id="fresh"><canvas width="640" height="640"></canvas>Start small</button></div>
+<script src="animals.js"></script>
+<script>
+// ---------- Things to tweak ----------
+const NEED = k => 8+k;        // points to become the next animal
+const SNACK = 1, MEAL = 3;    // points for a fruit and for an animal
+const RUN = 330;              // player speed
+const CHASE = .62;            // how fast bigger animals chase, compared with the player
+const HUNTERS = 3;            // bigger animals nearby at once
+const PREY = 10, FRUIT = 24;  // smaller animals and fruits nearby
+const SAFE = 4;               // seconds nothing can bite you after a bite or a change
+const STEP = 1.3;             // how much bigger each animal is than the one before
+
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'), TAU = Math.PI*2, LAST = ANIMALS.length-1;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a,b) => a+Math.random()*(b-a), clamp = (v,a,b) => Math.max(a,Math.min(b,v)), mix = (a,b,t) => a+(b-a)*t;
+const size = k => STEP**k, store = (k,v) => { try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
+let W = 1, H = 1, DPR = 1, U = 1;
+function resize(){ DPR = Math.min(2,devicePixelRatio||1); W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; U = clamp(Math.min(W,H)/760,.6,1.35); }
+addEventListener('resize',resize); resize();
+
+// ---------- Scenery: small things up close, big things once you're big ----------
+const o = (x,y,rx,ry,f,l = 5,a = 0) => { c.beginPath(); c.ellipse(x,y,rx,ry,a,0,7); c.fillStyle = f; c.fill(); if(l){ c.lineWidth = l; c.strokeStyle = INK; c.stroke(); } };
+const p = (d,f,l = 5) => { const q = new Path2D(d); c.lineJoin = c.lineCap = 'round'; if(f){ c.fillStyle = f; c.fill(q); } if(l){ c.lineWidth = l; c.strokeStyle = INK; c.stroke(q); } };
+const THINGS = [ // each about 100 wide and tall, standing on 0,0; every one is 1.6 times bigger than the one before
+  () => { o(-14,-12,20,13,'#c9c2b4'); o(16,-8,14,9,'#e2dccf'); },
+  () => p('M-34 0C-40 -30 -44 -44 -54 -58C-30 -44 -20 -28 -14 -10C-14 -44 -8 -72 4 -92C10 -60 8 -34 6 -10C14 -34 28 -50 48 -60C36 -40 32 -20 30 0Z','#5cb544'),
+  () => { p('M0 0Q-6 -24 0 -46',0,6); for(const [x,y] of [[-18,-50],[18,-50],[0,-74]]) o(x,y,19,17,'#3fa35a'); },
+  () => { p('M0 0Q8 -30 0 -56',0,6); for(let i=0;i<8;i++) o(Math.cos(i*.785)*21,-66+Math.sin(i*.785)*21,14,8,'#fff',4,i*.785); o(0,-66,13,13,'#ffd23c',4); },
+  () => { p('M-14 0C-10 -20 -12 -34 -10 -46H12C12 -30 12 -16 18 0Z','#fff6dc'); p('M-48 -42C-46 -104 46 -104 48 -42C20 -32 -20 -32 -48 -42Z','#e8402f'); o(-18,-64,9,8,'#fff',0); o(14,-74,10,8,'#fff',0); o(26,-50,6,5,'#fff',0); },
+  () => { p('M-46 0C-64 -20 -52 -44 -34 -44C-34 -72 8 -80 20 -58C44 -64 62 -36 46 -20C54 -8 46 0 40 0Z','#4fae4a'); for(const [x,y] of [[-26,-24],[4,-46],[28,-26],[0,-14]]) o(x,y,7,7,'#ff5f7e',3); },
+  () => { p('M-50 0C-58 -34 -34 -62 -6 -64C28 -68 56 -36 50 0Z','#a7a1ad'); p('M-32 -28C-24 -44 -10 -50 2 -50',0,4); },
+  () => { p('M0 0C-6 -30 -4 -50 0 -70',0,16); p('M0 0C-6 -30 -4 -50 0 -70',0,0); c.lineWidth = 10; c.strokeStyle = '#b57a45'; c.stroke(new Path2D('M0 -2C-6 -30 -4 -50 0 -70')); for(const a of [-2.7,-2.1,-1.2,-.5,.1,3.3]){ c.save(); c.translate(0,-72); c.rotate(a); p('M0 0C18 -16 40 -14 54 2C38 2 20 8 0 0Z','#3fa35a',4); c.restore(); } o(-6,-66,6,6,'#8a5630',3); o(7,-64,6,6,'#8a5630',3); },
+  () => { p('M-9 0L-5 -42H7L11 0Z','#a8672b'); p('M-40 -34C-62 -50 -48 -76 -30 -76C-26 -106 24 -108 32 -80C56 -78 58 -44 36 -36C20 -26 -24 -26 -40 -34Z','#4fae4a'); p('M-26 -62C-20 -80 -8 -86 4 -86',0,4); },
+  () => { p('M-8 0L-5 -30H7L10 0Z','#8a5630'); for(const [y,w] of [[-22,46],[-46,38],[-70,28]]) p(`M${-w} ${y}L0 ${y-42}L${w} ${y}Q0 ${y+12} ${-w} ${y}Z`,'#2c8a5a'); },
+  () => { p('M-58 0C-44 -30 -40 -60 -20 -84C-8 -92 6 -92 18 -78C36 -52 42 -26 58 0Z','#8d8296'); p('M-26 -74C-14 -92 6 -96 20 -76C12 -66 8 -70 2 -62C-4 -72 -14 -62 -26 -74Z','#fff',4); },
+  () => { p('M-60 0C-40 -20 -30 -50 -18 -78H18C30 -50 40 -20 60 0Z','#7a4a4a'); p('M-18 -78C-10 -70 10 -70 18 -78C24 -62 14 -50 10 -40C4 -50 0 -28 -6 -40C-10 -54 -26 -62 -18 -78Z','#ff8a1f',4); o(0,-79,18,6,'#ffd23c',4); o(-6,-98,11,8,'#e9e2ee',3); o(10,-108,13,10,'#e9e2ee',3); },
+];
+const DOTS = [ // fruit, always safe to eat
+  () => { p('M0 -8C-20 -10 -24 -34 -10 -36C-4 -38 4 -38 10 -36C24 -34 20 -10 0 -2Z','#ff3f5f'); p('M-10 -36L0 -46L10 -36L0 -31Z','#4fae4a',4); },
+  () => { o(0,-20,17,17,'#4f7be8'); p('M-6 -30L0 -26L6 -30',0,4); }, () => { o(0,-20,18,17,'#ffab2e'); p('M0 -36Q8 -48 18 -42Q12 -32 0 -36Z','#4fae4a',4); },
+  () => { for(const [x,y] of [[-9,-27],[9,-27],[0,-13]]) o(x,y,10,10,'#a85ad8',4); },
+];
+const sprite = (draw,w,h) => { const k = document.createElement('canvas'), q = 2.2; k.width = w*q; k.height = h*q; c = k.getContext('2d'); c.scale(q,q); c.translate(w/2,h-10); draw(); return k; };
+const things = THINGS.map(d => sprite(d,134,140)), dots = DOTS.map(d => sprite(d,60,64));
+// ground color as you grow: garden, meadow, savanna, jungle, volcano land
+const GROUND = [[0,[134,205,94]],[4,[160,212,100]],[7,[232,200,110]],[10,[112,186,104]],[14,[226,168,116]]];
+function ground(k){ let i = 0; while(i<GROUND.length-2 && k>GROUND[i+1][0]) i++; const [a,A] = GROUND[i],[b,B] = GROUND[i+1], t = clamp((k-a)/(b-a),0,1); return A.map((v,j) => Math.round(mix(v,B[j],t))); }
+const hash = (a,b,d) => { let h = Math.imul(a,374761393)^Math.imul(b,668265263)^Math.imul(d,2147483647); h = Math.imul(h^(h>>>13),1274126177); h = Math.imul(h^(h>>>15),1103515245); return ((h^(h>>>16))>>>0)/4294967296; };
+function scenery(){ // drawn a little faded, so the animals and fruit stand out
+  const C = ground(Math.log(U/zoom)/Math.log(STEP)); g.fillStyle = `rgb(${C})`; g.fillRect(0,0,W,H);
+  const layer = (s,cellK,seed,odds,fade,draw) => { const px = s*zoom, a = clamp((px-9)/10,0,1)*clamp((560-px)/220,0,1); if(a<=0) return; const cell = s*cellK, hw = W/2/zoom+s, hh = H/2/zoom+s*1.2; g.globalAlpha = a*fade;
+    for(let j=Math.floor((cam.y-hh)/cell);j<=(cam.y+hh)/cell;j++) for(let i=Math.floor((cam.x-hw)/cell);i<=(cam.x+hw)/cell;i++) if(hash(i,j,seed)<odds) draw((i+hash(i,j,seed+1)-cam.x/cell)*cell*zoom+W/2,(j+hash(i,j,seed+2)-cam.y/cell)*cell*zoom+H/2,px,hash(i,j,seed+3)); };
+  const dark = C.map(v => Math.round(v*.93)), light = C.map(v => Math.min(255,Math.round(v*1.06)));
+  for(let l=0;l<8;l++) layer(90*2.2**l,1.7,900+l*10,.3,1,(x,y,px,r) => { g.fillStyle = `rgb(${r<.5 ? dark : light})`; g.beginPath(); g.ellipse(x,y,px*.6,px*.3,0,0,7); g.fill(); });
+  for(let l=0;l<things.length;l++) layer(48*1.6**l,3,l*10,.42,.7,(x,y,px,r) => { const w = px*1.34, h = px*1.4; g.fillStyle = 'rgba(43,26,46,.13)'; g.beginPath(); g.ellipse(x,y,px*.5,px*.12,0,0,7); g.fill(); g.drawImage(things[l],x-w/2,y-h+px*.1,w,h); });
+  g.globalAlpha = 1;
+}
+
+// ---------- The world ----------
+let cam = {x:0,y:0}, zoom = U, me, others = [], fruit = [], bits = [], time = 0, king = false, change = null, shake = 0, playing = false, sayT = 0;
+const born = k => ({k, x:0, y:0, vx:0, vy:0, face:1, pts:0, safe:2, mouth:0, move:0, pop:0, t:0});
+const grown = () => size(me.k)*(1+.2*Math.min(1,me.pts/NEED(me.k))); // the player swells a little on the way to the next animal
+const rad = k => (ANIMALS[k].r||44)*size(k);
+function hud(){
+  for(const [id,k,sil] of [['me',me.k],['next',Math.min(LAST,me.k+1)]]) icon($(id),k,king && id==='next'); $('fill').style.transform = `scaleX(${king ? 1 : Math.min(1,me.pts/NEED(me.k))})`;
+}
+function crown(q,x,y,s){ q.save(); q.translate(x,y); q.scale(s,s); c = q; p('M-26 0L-32 -30L-14 -16L0 -38L14 -16L32 -30L26 0Z','#ffd23c'); o(0,-9,5,5,'#e8402f',3); q.restore(); }
+const boxes = [];
+function box(i){ // where the drawing of animal i really is, so it fills its icon
+  if(boxes[i]) return boxes[i]; const k = document.createElement('canvas'), q = k.getContext('2d',{willReadFrequently:true}); k.width = 420; k.height = 260; animal(q,i,210,230,1,{});
+  const d = q.getImageData(0,0,420,260).data; let x0 = 420, x1 = 0, y0 = 260, y1 = 0; for(let y=0;y<260;y++) for(let x=0;x<420;x++) if(d[(y*420+x)*4+3]>40){ x0 = Math.min(x0,x); x1 = Math.max(x1,x); y0 = Math.min(y0,y); y1 = Math.max(y1,y); }
+  return boxes[i] = [x0-210,y0-230,x1-x0,y1-y0];
+}
+function icon(k,i,crowned){ const q = k.getContext('2d'), w = k.width; q.clearRect(0,0,w,w); if(crowned) crown(q,w/2,w*.68,w/90); else { const [x,y,b,h] = box(i), z = Math.min(w*.8/b,w*.68/h); animal(q,i,w/2-(x+b/2)*z,w*.5-(y+h/2)*z,z,{}); } }
+function save(){ store('grow1',JSON.stringify({k:me.k,pts:me.pts,king})); }
+function off(d = 1){ // a spot just outside the screen
+  const a = rnd(0,TAU), r = (Math.hypot(W,H)/2+90)*d/zoom; return {x:cam.x+Math.cos(a)*r,y:cam.y+Math.sin(a)*r};
+}
+function anywhere(){ return {x:cam.x+rnd(-.75,.75)*W/zoom,y:cam.y+rnd(-.75,.75)*H/zoom}; }
+function spawn(){
+  const K = me.k, n = {prey:0,same:0,big:0}; for(const a of others) n[a.k<K||king ? 'prey' : a.k===K ? 'same' : 'big']++;
+  const add = (k,d) => others.push({k,...off(d),face:1,vx:0,vy:0,dir:rnd(0,TAU),wait:rnd(0,3),t:rnd(0,9),mood:0,tired:rnd(1,4),mouth:0,move:0,eaten:0});
+  if((K>0||king) && n.prey<PREY) add(Math.max(0,K-(king ? 0 : 1)-Math.floor(Math.random()**1.6*4)),rnd(1,1.25));
+  if(!king && n.same<1) add(K,1.15);
+  if(!king && K<LAST && n.big<Math.min(HUNTERS,1+K)) add(Math.min(LAST,K+1+(Math.random()<.35)),rnd(1.05,1.3));
+  while(fruit.length<FRUIT) fruit.push({...(time<.1 ? anywhere() : off(rnd(.9,1.3))),s:size(K)*rnd(.9,1.2),i:Math.random()*dots.length|0,t:rnd(0,9)});
+}
+function burst(x,y,n,colors,s,v = 260){ if(calm) n = n/3|0; for(let i=0;i<n;i++){ const a = rnd(0,TAU), r = rnd(.3,1)*v*s; bits.push({x,y,vx:Math.cos(a)*r,vy:Math.sin(a)*r-v*.5*s,s:rnd(5,11)*s,c:colors[i%colors.length],l:rnd(.4,.9),g:500*s}); } }
+const PARTY = ['#ffd23c','#ff5f7e','#4fc3f0','#8be04e','#b87aff','#fff'];
+function say(text,sec = 1.6){ $('say').textContent = text; $('say').classList.add('on'); sayT = sec; }
+
+function gain(n){
+  if(king) return; me.pts += n; if(me.pts>=NEED(me.k)) evolve(me.k+1); else save(); hud();
+}
+function evolve(k){
+  me.pts = 0; me.pop = 0; const won = k>LAST; change = {from:me.k,to:Math.min(k,LAST),t:0,won}; if(won) king = true; me.k = change.to; me.safe = SAFE+1.5; save(); sfx.evolve(won);
+}
+function revealed(){ // the flicker is over: show the new animal
+  const s = size(me.k); burst(me.x,me.y-50*s,change.won ? 90 : 36,PARTY,s,change.won ? 620 : 420); shake = calm ? 0 : 8;
+  if(change.won){ say('You are the king!',4); speak('You are the king of all the animals!'); $('again').hidden = false; }
+  else { const n = ANIMALS[me.k].name; say(n+'!'); speak(n.replace('T. rex','Tyrannosaurus rex')+'!'); }
+  sfx.voice(me.k); $('next').classList.remove('pop'); $('next').offsetWidth; $('next').classList.add('pop'); change = null; hud();
+}
+function bitten(by){ // never game over: you pop out one animal smaller
+  const old = size(me.k), a = Math.atan2(me.y-by.y,me.x-by.x); by.mouth = 1; by.tired = 6; by.mood = 0; burst(me.x,me.y-40*old,20,[ANIMALS[me.k].c,'#fff'],old);
+  me.pts = me.k ? Math.floor(NEED(me.k-1)/2) : 0; me.k = Math.max(0,me.k-1); me.safe = SAFE; me.kx = Math.cos(a)*900/zoom; me.ky = Math.sin(a)*900/zoom; me.pop = -.3; aim = finger = null; shake = calm ? 0 : 12; say('Oops!',1); sfx.ouch(); save(); hud();
+}
+function fresh(){ king = false; $('again').hidden = true; $('start').hidden = true; me = born(0); cam.x = cam.y = 0; zoom = U; others = []; fruit = []; bits = []; time = 0; change = null; aim = finger = null; for(let i=0;i<9;i++) spawn(); playing = true; save(); hud(); say(ANIMALS[0].name+'!'); }
+
+// ---------- Fingers and keys ----------
+let finger = null, aim = null; const keys = {};
+cv.addEventListener('pointerdown',e => { finger = {id:e.pointerId,x:e.clientX,y:e.clientY}; audio(); });
+addEventListener('pointermove',e => { if(finger && finger.id===e.pointerId){ finger.x = e.clientX; finger.y = e.clientY; } });
+for(const n of ['pointerup','pointercancel']) addEventListener(n,e => { audio(); if(finger && finger.id===e.pointerId){ aim = world(finger); finger = null; } });
+addEventListener('blur',() => { finger = null; for(const k in keys) keys[k] = 0; });
+addEventListener('keydown',e => { if(e.key.startsWith('Arrow')){ keys[e.key] = 1; e.preventDefault(); audio(); } }); addEventListener('keyup',e => { keys[e.key] = 0; });
+const world = f => ({x:(f.x-W/2)/zoom+cam.x,y:(f.y-H/2)/zoom+cam.y});
+
+// ---------- Every frame ----------
+function steer(a,dx,dy,v,dt){ const k = 1-Math.exp(-dt*9); a.vx = mix(a.vx,dx*v,k); a.vy = mix(a.vy,dy*v,k); a.x += a.vx*dt; a.y += a.vy*dt; const sp = Math.hypot(a.vx,a.vy)*zoom; a.move = clamp(sp/140,0,1); a.t += dt*clamp(sp/190,.25,1.5); if(Math.abs(a.vx)*zoom>25) a.face = a.vx<0 ? -1 : 1; }
+function step(dt){
+  time += dt; if(sayT>0 && (sayT -= dt)<=0) $('say').classList.remove('on'); shake *= Math.exp(-dt*7);
+  for(const b of bits){ b.l -= dt; b.vy += b.g*dt; b.x += b.vx*dt; b.y += b.vy*dt; } bits = bits.filter(b => b.l>0);
+  if(change){ change.t += dt; if(change.t>1.3) revealed(); return; }
+  const S0 = size(me.k), v = RUN*U/zoom; let dx = (keys.ArrowRight||0)-(keys.ArrowLeft||0), dy = (keys.ArrowDown||0)-(keys.ArrowUp||0), pw = 1;
+  if(dx||dy) aim = null; const to = finger ? world(finger) : aim;
+  if(to && !dx && !dy){ dx = to.x-me.x; dy = to.y-(me.y-40*S0); const d = Math.hypot(dx,dy)*zoom; if(d<14){ dx = dy = 0; if(!finger) aim = null; } else pw = clamp(d/90,.3,1); }
+  const d = Math.hypot(dx,dy)||1; steer(me,dx/d,dy/d,v*pw,dt);
+  if(me.kx){ me.x += me.kx*dt; me.y += me.ky*dt; me.kx *= Math.exp(-dt*5); me.ky *= Math.exp(-dt*5); if(Math.abs(me.kx)+Math.abs(me.ky)<20/zoom) me.kx = me.ky = 0; }
+  me.safe = Math.max(0,me.safe-dt); me.pop *= Math.exp(-dt*9);
+  const R = rad(me.k)*grown()/S0; let near = 0, dangerNear = false;
+  for(const f of fruit){ f.t += dt; const q = Math.hypot(f.x-me.x,f.y-me.y+15*S0); if(q<R*2) near = Math.max(near,.6); if(q<R*1.7){ const k = 1-Math.exp(-dt*7); f.x = mix(f.x,me.x,k); f.y = mix(f.y,me.y-20*S0,k); } // fruit slides to you
+    if(q<R*.95){ f.gone = 1; me.pop = .1; burst(f.x,f.y-20*f.s,5,['#ff7e98','#ffd23c'],f.s,150); sfx.nibble(); gain(SNACK); if(change) return; } }
+  const far = (Math.hypot(W,H)/2+340)/zoom; fruit = fruit.filter(f => !f.gone && Math.hypot(f.x-cam.x,f.y-cam.y)<far && f.s*42*zoom>8);
+  for(const a of others){
+    if(a.eaten){ a.eaten += dt*6; a.x = mix(a.x,me.x+me.face*45*S0,.35); a.y = mix(a.y,me.y-30*S0,.35); continue; }
+    const s = size(a.k), rx = me.x-a.x, ry = me.y-a.y, q = Math.hypot(rx,ry)||1, food = a.k<me.k||king, big = a.k>me.k && !king; let ax = Math.cos(a.dir), ay = Math.sin(a.dir), sp = .2;
+    a.mouth = Math.max(0,a.mouth-dt*4); a.wait -= dt; a.tired -= dt;
+    if(a.wait<0){ a.wait = rnd(1.5,4); a.dir = q*zoom>W*.6 ? Math.atan2(ry,rx)+rnd(-.7,.7) : rnd(0,TAU); a.rest = Math.random()<.35; } if(a.rest) sp = 0;
+    if(food && q*zoom<R*zoom+150*U){ sp = .5; ax = -rx/q; ay = -ry/q; const w = Math.sin(a.t*3+a.k)*.6; [ax,ay] = [ax-ay*w,ay+ax*w]; }
+    if(big){ if(a.mood>0){ a.mood -= dt; if(me.safe>0||a.mood<=0){ a.mood = 0; a.tired = rnd(3,5); } else { sp = CHASE; ax = rx/q; ay = ry/q; } } else if(a.tired<0 && !me.safe && q*zoom<rad(a.k)*zoom+230*U && !others.some(z => z.mood>0)){ a.mood = 3.2; sfx.growl(a.k); }
+      if(me.safe>0 && q<rad(a.k)+R*1.4){ sp = .4; ax = -rx/q; ay = -ry/q; } }
+    const n = Math.hypot(ax,ay)||1; steer(a,ax/n,ay/n,v*sp,dt);
+    if(food && q<R*2.1) near = 1;
+    if(food && Math.hypot(rx,ry*1.25)<R*.9+rad(a.k)*.45){ a.eaten = .01; me.pop = .16; me.chew = .25; burst(a.x,a.y-40*s,9,[ANIMALS[a.k].c,'#fff'],s,220); sfx.chomp(me.k); gain(MEAL); if(change) return; }
+    if(big && !me.safe){ const reach = rad(a.k)*.72+R*.4, e = Math.hypot(rx,ry*1.3); if(e<reach*1.9) a.mouth = Math.max(a.mouth,.8); if(e<reach){ bitten(a); return; } }
+    if(a.k===me.k && !king && q<R*1.5){ a.x -= rx/q*dt*v*.6; a.y -= ry/q*dt*v*.6; } // same animal: friends bump
+  }
+  for(let i=0;i<others.length;i++) for(let j=i+1;j<others.length;j++){ const a = others[i], b = others[j], x = b.x-a.x, y = (b.y-a.y)*1.5, q = Math.hypot(x,y)||1, need = (rad(a.k)+rad(b.k))*.8; if(q<need){ const f = (need-q)/q*.5*Math.min(1,dt*5); a.x -= x*f; a.y -= y*f; b.x += x*f; b.y += y*f; } }
+  others = others.filter(a => a.eaten<1 && !(Math.hypot(a.x-cam.x,a.y-cam.y)>far+rad(a.k)*2) && !(a.k<me.k-5 && Math.hypot(a.x-cam.x,a.y-cam.y)*zoom>Math.hypot(W,H)*.45));
+  me.chew = Math.max(0,(me.chew||0)-dt); me.mouth = mix(me.mouth,me.chew>.12 ? 0 : near,1-Math.exp(-dt*(near ? 14 : 8)));
+  if(Math.random()<dt*7) spawn();
+}
+function ring(x,y,r,color,dash){ g.lineWidth = Math.max(4,5*U); g.strokeStyle = color; g.setLineDash(dash||[]); g.beginPath(); g.ellipse(x,y,r,r*.34,0,0,7); g.fillStyle = color+'44'; g.fill(); g.stroke(); g.setLineDash([]); }
+function look(dt){ // the camera follows you, and pulls back as you grow
+  const kz = 1-Math.exp(-dt*(change ? 1.2 : 2.6)); zoom = Math.exp(mix(Math.log(zoom),Math.log(U/size(me.k)),kz));
+  const kc = 1-Math.exp(-dt*8), my = me.y-35*size(me.k); cam.x = mix(cam.x,me.x,kc); cam.y = mix(cam.y,my,kc);
+}
+function draw(dt){
+  look(dt);
+  g.setTransform(DPR,0,0,DPR,0,0); if(shake>.3) g.translate(rnd(-shake,shake),rnd(-shake,shake)); scenery();
+  const X = x => (x-cam.x)*zoom+W/2, Y = y => (y-cam.y)*zoom+H/2;
+  for(const f of fruit){ const s = f.s*zoom*1.1, x = X(f.x), y = Y(f.y)-Math.abs(Math.sin(f.t*2.4))*5*s; if(x<-60||x>W+60||y<-60||y>H+90) continue; g.fillStyle = 'rgba(43,26,46,.15)'; g.beginPath(); g.ellipse(x,Y(f.y),16*s,5*s,0,0,7); g.fill(); g.drawImage(dots[f.i],x-30*s,y-54*s,60*s,64*s); }
+  const all = [...others,me].sort((a,b) => a.y-b.y);
+  for(const a of all){
+    const mine = a===me, k = a.k, big = !mine && k>me.k && !king, food = !mine && (k<me.k||king); let s = (mine ? grown() : size(k))*zoom; const x = X(a.x), y = Y(a.y), r = rad(k)*zoom*1.1;
+    if(x<-r*3||x>W+r*3||y<-r||y>H+r*4) continue;
+    if(a.eaten) s *= Math.max(0,1-a.eaten);
+    if(big) ring(x,y,r*1.15,'#e8302a',[14,9]); else if(mine) ring(x,y,r*1.1,'#ffffff'); else { g.fillStyle = 'rgba(43,26,46,.2)'; g.beginPath(); g.ellipse(x,y,r,r*.28,0,0,7); g.fill(); }
+    if(mine && change){ // flicker between the old shape and the new one, faster and faster
+      const t = change.t, n = Math.sin(t*t*22)>0, kk = n ? change.to : change.from, up = Math.sin(t*2.4)*24*U; g.fillStyle = '#ffffff88'; g.beginPath(); g.arc(x,y-50*size(kk)*zoom-up,(60+t*70)*U,0,7); g.fill();
+      if(change.won) animal(g,LAST,x,y-up,s*(1+t*.12),{flip:a.face<0,mouth:1}); else animal(g,kk,x,y-up,size(kk)*zoom*1.1,{flip:a.face<0,flat:calm ? 0 : '#fff'}); continue; }
+    if(mine && me.safe>0 && time>3){ g.strokeStyle = '#ffffffcc'; g.fillStyle = '#ffffff33'; g.lineWidth = 4; const b = r*1.55*(1+Math.sin(time*8)*.03); if(me.safe>1||Math.sin(time*18)>0){ g.beginPath(); g.arc(x,y-48*s,b,0,7); g.fill(); g.stroke(); } }
+    animal(g,k,x,y,s*(1+(a.pop||0)),{flip:a.face<0,t:a.t,move:a.move,mouth:a.mouth,squash:mine ? -a.pop*.6 : 0});
+    if(mine && king) crown(g,x+a.face*70*s,y-164*s,s*.95);
+    if(big && a.mood>0){ const q = U*(1+Math.sin(time*14)*.08), top = y-125*s*(ANIMALS[k].u||1)-18; g.save(); g.translate(x,Math.max(120,top)); g.scale(q,q); c = g; p('M-9 -46H9L5 -14H-5Z','#ff3b30',5); o(0,0,7,7,'#ff3b30',5); g.restore(); }
+  }
+  for(const b of bits){ g.globalAlpha = Math.min(1,b.l*3); g.fillStyle = b.c; g.beginPath(); g.arc(X(b.x),Y(b.y),b.s*zoom,0,7); g.fill(); } g.globalAlpha = 1;
+}
+let last = 0;
+function frame(now){ requestAnimationFrame(frame); const dt = Math.min(.05,(now-last)/1000||.016); last = now; if(window.HOLD) return; try{ if(playing) step(dt); draw(dt); }catch(e){ console.error(e); } }
+
+// ---------- Sound, all made in code ----------
+let ac, out, hiss, muted = store('growmute')==='1';
+function audio(){
+  if(!ac){ const A = window.AudioContext||window.webkitAudioContext; if(!A) return; ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : .45; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination);
+    hiss = ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate); const d = hiss.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; }
+  if(ac.state!=='running') ac.resume().catch(() => {});
+}
+function tone(f,f2,len,vol,type = 'sine',at = 0){ if(!ac||muted) return; const t = ac.currentTime+at, a = ac.createOscillator(), v = ac.createGain(); a.type = type; a.frequency.setValueAtTime(f,t); a.frequency.exponentialRampToValueAtTime(f2,t+len); v.gain.setValueAtTime(.0001,t); v.gain.linearRampToValueAtTime(vol,t+.012); v.gain.exponentialRampToValueAtTime(.0001,t+len); a.connect(v); v.connect(out); a.start(t); a.stop(t+len+.02); }
+function noise(f,len,vol,at = 0){ if(!ac||muted) return; const t = ac.currentTime+at, a = ac.createBufferSource(), b = ac.createBiquadFilter(), v = ac.createGain(); a.buffer = hiss; b.type = 'bandpass'; b.frequency.value = f; v.gain.setValueAtTime(vol,t); v.gain.exponentialRampToValueAtTime(.0001,t+len); a.connect(b); b.connect(v); v.connect(out); a.start(t,Math.random()*.2); a.stop(t+len); }
+const low = k => 1-k/LAST*.72; // bigger animals sound deeper
+const sfx = {
+  nibble(){ const f = rnd(620,760); tone(f,f*1.5,.09,.25); },
+  chomp(k){ noise(1500*low(k),.09,.9); noise(900*low(k),.1,.8,.11); tone(300*low(k),120*low(k),.14,.4,'triangle'); },
+  growl(k){ tone(190*low(k),110*low(k),.45,.3,'sawtooth'); noise(300,.4,.4); },
+  voice(k){ const f = 520*low(k)**1.6; tone(f,f*1.35,.18,.22,'sawtooth'); tone(f*1.35,f*.7,.5,.25,'sawtooth',.16); if(k>4) noise(420*low(k),.6,.8,.1); },
+  ouch(){ tone(500,140,.4,.35,'triangle'); tone(180,420,.18,.25,'sine',.42); },
+  evolve(won){ for(let i=0;i<12;i++) tone(330*2**(i/9),350*2**(i/9),.12,.2,'triangle',i*.1); for(const [i,n] of (won ? [0,4,7,12,16,19,24] : [0,4,7,12]).entries()) tone(523*2**(n/12),523*2**(n/12),.4,.22,'triangle',1.3+i*.09); },
+};
+function speak(text){ if(muted||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.2; speechSynthesis.speak(u); }catch(e){} }
+const snd = $('snd'); snd.setAttribute('aria-pressed',!muted);
+snd.onclick = () => { muted = !muted; store('growmute',muted ? '1' : '0'); audio(); if(out) out.gain.value = muted ? 0 : .45; if(muted && window.speechSynthesis) speechSynthesis.cancel(); snd.setAttribute('aria-pressed',!muted); };
+document.addEventListener('visibilitychange',() => { if(ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
+$('again').onclick = fresh;
+
+// ---------- Start: carry on from last time, or start small ----------
+fresh.saved = null; try{ const s = JSON.parse(store('grow1')); if(s && Number.isInteger(s.k) && s.k>0 && s.k<=LAST) fresh.saved = {k:s.k,pts:clamp(+s.pts||0,0,NEED(s.k)-1),king:!!s.king && s.k===LAST}; }catch(e){}
+const saved = fresh.saved;
+if(saved){ me = {...born(saved.k),pts:saved.pts}; king = saved.king; zoom = U/size(me.k); hud(); for(let i=0;i<14;i++) spawn(); icon($('keep').firstChild,saved.k); icon($('fresh').firstChild,0); $('start').hidden = false;
+  $('keep').onclick = () => { audio(); $('start').hidden = true; $('again').hidden = !king; playing = true; me.safe = SAFE; }; $('fresh').onclick = () => { audio(); fresh(); }; }
+else fresh();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
