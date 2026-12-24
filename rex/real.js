@@ -17,10 +17,10 @@ drawRex = function(){
   const [up,jaw,arm,neck] = sick ? need(i).map(n => Real.tint(n,'rgba(150,196,40,.34)')) : need(i), U = -r.open*.42, J = r.open*.58;
   const at = (x,y) => { const [a,b] = rot(x*HS,y*HS,r.tilt); return [r.x+a,r.y+b]; };
   // the neck is one straight picture, laid in thin slices along a curve from the body to the back of the head
-  const [hx,hy] = at(-20,-30), [px,py] = at(-190,20), base = H+90, bx = 50, m = lerp(hy,base,.45), {im,a} = Real.pics[neck], N = 200, sw = a.w/N, mid = a.y;
+  const [hx,hy] = at(-20,-30), [px,py] = at(-190,20), base = H+90, bx = 50, m = lerp(hy,base,.45), {a} = Real.pics[neck], im = Real.frame(neck,0,Math.min(1,cv.width/W*1.1)), N = 64, sw = (im.width-2)/N, mid = a.y;
   const pt = t => { const u = 1-t; return [u*u*u*bx+3*u*u*t*(bx-80)+3*u*t*t*(px-10)+t*t*t*hx, u*u*u*base+3*u*u*t*m+3*u*t*t*(py+30)+t*t*t*hy]; };
   for(let k=0;k<N;k++){ const [x,y] = pt(k/N), [X,Y] = pt((k+1)/N), len = Math.hypot(X-x,Y-y), R = lerp(285,112*HS/.86,Math.pow(k/N,.8))/100;
-    g.save(); g.translate(x,y); g.rotate(Math.atan2(Y-y,X-x)); g.drawImage(im,k*sw,0,sw,a.h,-2,-mid*a.s*R,len+5,a.h*a.s*R); g.restore(); }
+    g.save(); g.translate(x,y); g.rotate(Math.atan2(Y-y,X-x)); g.drawImage(im,1+k*sw,1,sw,im.height-2,-2,-mid*a.s*R,len+3,a.h*a.s*R); g.restore(); }
   const wave = Math.sin(time*(r.joy||party?16:3))*(r.joy||party?.4:.12);
   for(const [x,y,o] of [[282,H-118,.35],[222,H-78,0]]){ g.save(); g.translate(x,y); g.rotate(wave*(o?-1:1)-.1+o); Real.draw(g,arm,0,1.15); g.restore(); }
   g.save(); g.translate(r.x,r.y); g.rotate(r.tilt); g.scale(HS,HS);
@@ -28,8 +28,8 @@ drawRex = function(){
   g.beginPath(); g.moveTo(-40,-40); g.lineTo(ux,uy); g.quadraticCurveTo(110,(uy+jy)/2,jx,jy); g.lineTo(-20,70); g.fill();
   g.restore(); if(r.food) drawFood(r.food);
   g.save(); g.translate(r.x,r.y); g.rotate(r.tilt); g.scale(HS,HS);
-  g.save(); g.rotate(J); g.beginPath(); g.rect(-104,-80,600,300); g.clip(); Real.draw(g,jaw); g.restore();
-  g.rotate(U); g.save(); g.beginPath(); for (const [x,y] of [[-174,260],[-174,-112],[-158,-140],[-122,-180],[-60,-300],[330,-300],[376,-130],[376,260]]) g.lineTo(x,y); g.clip(); Real.draw(g,up,sick||r.blink<0||r.joy>.35||r.mode==='fire'?1:0); g.restore();
+  g.save(); g.rotate(J); Real.keep(g,'cut'+jaw,-104,-80,520,300,c => Real.draw(c,jaw)); g.restore(); // cut off where it meets the neck
+  g.rotate(U); const shut = sick||r.blink<0||r.joy>.35||r.mode==='fire' ? 1 : 0; Real.keep(g,'cut'+up+shut,-176,-300,554,562,g => { g.beginPath(); for (const [x,y] of [[-174,260],[-174,-112],[-158,-140],[-122,-180],[-60,-300],[330,-300],[376,-130],[376,260]]) g.lineTo(x,y); g.clip(); Real.draw(g,up,shut); });
   if(r.crown){ g.translate(10,-205); g.rotate(-.06); Real.draw(g,'rex_crown'); }
   g.restore();
 };

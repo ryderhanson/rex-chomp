@@ -46,7 +46,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.card,#stars svg.got{animation:none}}
 </style>
-<script src="../real/real.js?v=1"></script>
+<script src="../real/real.js?v=2"></script>
 </head>
 <body>
 <canvas id="c" aria-label="A dinosaur in a slingshot. Drag back and let go to fling it at the grumps."></canvas>
@@ -258,7 +258,7 @@ function fanfare(){ [523,659,784,1047,784,1047].forEach((f,i) => tone(i*.13,i===
 // ---------- Screen ----------
 let S = 40, OX = 0, GY = 600, sw = 0, sh = 0, dpr = 1, back = document.createElement('canvas');
 function resize(){
-  sw = innerWidth; sh = innerHeight; if(!sw||!sh) return; dpr = Math.min(devicePixelRatio||1,2);
+  sw = innerWidth; sh = innerHeight; if(!sw||!sh) return; dpr = Real.dpr();
   S = Math.min(sw/22.5,sh/13); const H = sh/S; OX = (sw-22.5*S)*.35; GY = sh-clamp(H*.19,1.8,7)*S; cv.width = back.width = Math.round(sw*dpr); cv.height = back.height = Math.round(sh*dpr); paintBack();
 }
 const px = x => OX+x*S, py = y => GY-y*S;
@@ -400,6 +400,6 @@ addEventListener('resize',resize); document.addEventListener('visibilitychange',
 let first = clamp(load('flingAt',0)|0,0,LEVELS.length-1); if(best[first] && first+1<LEVELS.length && !best[first+1]) first++; // carry on after the last level won
 start(first); resize(); requestAnimationFrame(frame);
 </script>
-<script>if(REAL) document.write('<script src="real.js?v=2"><\/script>'); // the realistic look, chosen on the main menu</script>
+<script>if(REAL) document.write('<script src="real.js?v=3"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

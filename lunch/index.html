@@ -135,8 +135,8 @@ function drawCake(x,left){ const f = left>.85 ? 0 : left>.5 ? 1 : left>.22 ? 2 :
 // ---------- Screen ----------
 let W = 1, H = 1, S = 1, DPR = 1, bg = null, place = Math.random()*PLACES.length|0, props = [], decor = [], top0 = 90;
 function resize(){ // the field always holds about as much room, whatever the screen's shape
-  const w = W, h = H; DPR = Math.min(2,devicePixelRatio||1); S = Math.sqrt(innerWidth*innerHeight/980000); W = innerWidth/S; H = innerHeight/S; cv.width = innerWidth*DPR; cv.height = innerHeight*DPR; top0 = Math.min(150,92/S)+40;
-  for(const o of [...food,...players]){ o.x *= W/w; o.y *= H/h; } setPlace();
+  const w = W, h = H; DPR = Real.dpr(); S = Math.sqrt(innerWidth*innerHeight/980000); W = innerWidth/S; H = innerHeight/S; cv.width = innerWidth*DPR; cv.height = innerHeight*DPR; top0 = Math.min(150,92/S)+40;
+  for(const o of [...food,...players]){ o.x *= W/w; o.y *= H/h; } if(props.length && Math.abs(W-w)<1 && Math.abs(H-h)<1) makeBg(); else setPlace(); // only the sharpness changed: the trees stay where they are
 }
 function setPlace(){ // trees and rocks to run around, away from the middle and from each other
   const p = PLACES[place]; props = []; decor = [];

@@ -26,7 +26,7 @@ critter = function(k,x,y,s,o = {}){
 
 // ---------- Little pictures ----------
 const PIC = {star:'i_star',leaf:'i_leaf',petal:'i_petal',flame:'i_flame',snow:'i_snow',rock:'i_rock',shard:'i_shard',heart:'i_heart',feather:'i_feather',flower:'i_flower'};
-const glint = (r,col) => { g.save(); g.globalCompositeOperation = 'lighter'; Real.puff(g,0,0,r,col); for(const [a,b] of [[1.5,.10],[.10,1.5]]){ g.save(); g.scale(a,b); Real.puff(g,0,0,r,'#ffffff'); g.restore(); } g.restore(); };
+const glint = (r,col) => { g.save(); g.globalCompositeOperation = 'lighter'; Real.keep(g,'glint'+r+col,-r*1.6,-r*1.6,r*3.2,r*3.2,g => { g.globalCompositeOperation = 'lighter'; Real.puff(g,0,0,r,col); for(const [a,b] of [[1.5,.10],[.10,1.5]]){ g.save(); g.scale(a,b); Real.puff(g,0,0,r,'#ffffff'); g.restore(); } }); g.restore(); };
 const toonBit = bit;
 bit = function(type,x,y,s,col,rot = 0){
   g.save(); g.translate(x,y); g.rotate(rot); g.scale(s,s); let ok = true;
@@ -43,14 +43,14 @@ bit = function(type,x,y,s,col,rot = 0){
 
 // ---------- Panels, words and simple shapes ----------
 rr = function(x,y,w,h,r,fill,line = 5){
-  const box = () => { g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); };
-  if(fill===INK){ g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 22; g.shadowOffsetY = 5; g.fillStyle = 'rgba(20,26,32,.55)'; box(); g.fill(); g.restore(); return; }
+  const box = (c = g) => { c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+  if(fill===INK) return Real.keep(g,['box',w|0,h|0,r].join(),x-24,y-20,w+48,h+48,c => { c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 22; c.shadowOffsetY = 5; c.fillStyle = 'rgba(20,26,32,.55)'; box(c); c.fill(); });
   if(fill && fill[0]==='#'){ const f = {'#ffd23c':'#f0b428','#5a4a63':'#1c262d'}[fill]||(fill===CREAM ? '#f2f0ea' : fill); box(); g.fillStyle = lit(y,y+h,[Real.shade(f,.28),Real.shade(f,0),Real.shade(f,-.22)]); g.fill(); } else if(fill){ box(); g.fillStyle = fill; g.fill(); }
   if(line){ box(); g.lineWidth = 1.6; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); }
 };
 txt = function(s,x,y,size,fill = CREAM,line = 8,align = 'center'){ g.font = size+'px "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif'; g.textAlign = align; g.textBaseline = 'middle'; if(line) Real.text(g,s,x,y,size,fill); else { g.fillStyle = fill===INK ? '#2a343b' : fill; g.fillText(s,x,y); } };
 el = function(x,y,rx,ry,fill,line = 5,rot = 0){ if(!fill) return; g.beginPath(); g.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),rot,0,7); g.fillStyle = line && fill[0]==='#' ? lit(y-ry,y+ry,[Real.shade(fill,.3),Real.shade(fill,-.2)]) : fill; g.fill(); if(line){ g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,255,255,.6)'; g.stroke(); } };
-poly = function(pts,fill,line = 5){ g.save(); if(line){ g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 10; } g.beginPath(); for(let i=0;i<pts.length;i+=2) i ? g.lineTo(pts[i],pts[i+1]) : g.moveTo(pts[i],pts[i+1]); g.closePath(); if(fill){ g.fillStyle = fill; g.fill(); } g.restore(); };
+poly = function(pts,fill,line = 5){ g.save(); const go = d => { g.beginPath(); for(let i=0;i<pts.length;i+=2) g.lineTo(pts[i],pts[i+1]+d); g.closePath(); }; if(line){ go(4); g.fillStyle = 'rgba(0,0,0,.3)'; g.fill(); } go(0); if(fill){ g.fillStyle = fill; g.fill(); } g.restore(); };
 
 // ---------- The world ----------
 const THING = {tuft:['t_grass'],tuft2:['t_drygrass'],bush:['t_bush','t_bush2'],tree:['t_tree','t_tree2'],mush:['t_toad','t_toad2'],lily:['t_lily2','t_lily'],reed:['t_reeds'],shell:['t_shell'],palm:['t_palm','t_palm2'],cactus:['t_cactus'],rock:['t_rock'],rockw:['t_rocksnow'],rockd:['t_rockdark'],pine:['t_pine','t_pine2'],snowman:['t_snowman'],crystal:['t_crystal'],cone:['t_cone'],flower:['t_flower0','t_flower1','t_flower2','t_flower3']};
@@ -61,17 +61,30 @@ function patch(n,c,x,y,rx,ry,rot = 0,a = 1){
   c.save(); c.globalAlpha *= a; c.translate(x,y); c.rotate(rot); c.drawImage(plate[n],-rx,-ry,rx*2,ry*2); c.restore();
 }
 const toonGround = drawGround, toonDeco = deco, blobAt = blobs.map(o => PLACES.findIndex(p => p.g===o.c));
-drawGround = function(x0,y0){
-  if(!GROUND.every(Real.has)) return toonGround(x0,y0);
-  for(let b=0;b<6;b++){ const x = (b%3)*BW, y = (b/3|0)*BH; if(x>x0+VW+40||x+BW<x0-40||y>y0+VH+40||y+BH<y0-40) continue; g.save(); g.translate(-x0,-y0); g.fillStyle = Real.fill(g,GROUND[b],b===3 ? 560 : 420); g.fillRect(x-1,y-1,BW+2,BH+2); g.restore(); }
-  blobs.forEach((o,i) => { const x = o.x-x0, y = o.y-y0, r = o.r*1.7; if(x>-r&&x<VW+r&&y>-r&&y<VH+r) patch(GROUND[blobAt[i]],g,x,y,r,r); });
-  for(const o of flat){ const x = o.x-x0, y = o.y-y0; if(x<-260||x>VW+260||y<-180||y>VH+180) continue;
-    if(o.b===2){ Real.shadow(g,x,y,o.rx*1.1,o.ry*1.15,.7); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55+.15*Math.sin(T*1.3+o.x); g.translate(x,y); g.scale(1,o.ry/o.rx); Real.puff(g,0,0,o.rx*1.05,'#ff4a0a'); g.globalAlpha = .7; Real.puff(g,Math.sin(T+o.x)*6,0,o.rx*.6,'#ffb03a'); g.restore(); patch('g_lava',g,x,y,o.rx*.95,o.ry*.95,o.rot,.8); }
-    else if(o.b===3){ g.save(); g.translate(x,y); g.rotate(o.rot); g.scale(1,o.ry/o.rx); g.globalAlpha = .5; Real.puff(g,0,0,o.rx*1.5,'#d8fbf4'); g.restore(); patch('g_sand',g,x,y,o.rx*1.15,o.ry*1.15,o.rot); }
-    else if(o.b===1) patch('g_dirt',g,x,y,o.rx*1.1,o.ry*1.1,o.rot,.75);
-    else if(o.b===4) patch('g_forest',g,x,y,o.rx,o.ry,o.rot,.28);
-    else { g.save(); g.translate(x,y); g.rotate(o.rot); g.scale(1,o.ry/o.rx); g.globalAlpha = .28; Real.puff(g,0,0,o.rx*1.2,o.b ? '#a86a34' : '#7fa0c8'); g.globalAlpha = .4; Real.puff(g,-8,-o.rx*.35,o.rx,o.b ? '#ffe2a8' : '#ffffff'); g.restore(); }
+// The ground never changes, so it is painted once in squares, which are then only copied
+const made = new Set(), SQ = 400, near = (o,x,y,r) => o.x>x-r && o.x<x+SQ+r && o.y>y-r && o.y<y+SQ+r;
+function paintGround(c,x,y){
+  for(let b=0;b<6;b++){ const X = (b%3)*BW, Y = (b/3|0)*BH; if(X>x+SQ+4||X+BW<x-4||Y>y+SQ+4||Y+BH<y-4) continue; c.fillStyle = Real.fill(c,GROUND[b],b===3 ? 560 : 420); c.fillRect(X-1,Y-1,BW+2,BH+2); }
+  blobs.forEach((o,i) => { const r = o.r*1.7; if(near(o,x,y,r)) patch(GROUND[blobAt[i]],c,o.x,o.y,r,r); });
+  for(const o of flat){ if(!near(o,x,y,320)) continue;
+    if(o.b===1){ patch('g_dirt',c,o.x,o.y,o.rx*1.1,o.ry*1.1,o.rot,.75); continue; } if(o.b===4){ patch('g_forest',c,o.x,o.y,o.rx,o.ry,o.rot,.28); continue; }
+    if(o.b===2) Real.shadow(c,o.x,o.y,o.rx*1.1,o.ry*1.15,.7);
+    c.save(); c.translate(o.x,o.y); if(o.b!==2) c.rotate(o.rot); c.scale(1,o.ry/o.rx);
+    if(o.b===2){ c.globalCompositeOperation = 'lighter'; c.globalAlpha = .6; Real.puff(c,0,0,o.rx*1.05,'#ff4a0a'); c.globalAlpha = .7; Real.puff(c,0,0,o.rx*.6,'#ffb03a'); }
+    else if(o.b===3){ c.globalAlpha = .5; Real.puff(c,0,0,o.rx*1.5,'#d8fbf4'); }
+    else { c.globalAlpha = .28; Real.puff(c,0,0,o.rx*1.2,o.b ? '#a86a34' : '#7fa0c8'); c.globalAlpha = .4; Real.puff(c,-8,-o.rx*.35,o.rx,o.b ? '#ffe2a8' : '#ffffff'); }
+    c.restore();
+    if(o.b===2) patch('g_lava',c,o.x,o.y,o.rx*.95,o.ry*.95,o.rot,.8); else if(o.b===3) patch('g_sand',c,o.x,o.y,o.rx*1.15,o.ry*1.15,o.rot);
   }
+}
+drawGround = function(x0,y0){
+  if(!GROUND.every(Real.has)||!Real.has('g_lava')||!Real.has('g_dirt')) return toonGround(x0,y0);
+  const q = cv.width/VW, dot_ = v => Math.round(v*q)/q; // whole dots, so the squares stay sharp
+  const square = (x,y) => { const X = dot_(x-x0), Y = dot_(y-y0); made.add(x+','+y+','+q); Real.keep(g,'ground'+x+','+y,X,Y,SQ+2,SQ+2,c => { c.translate(X-x,Y-y); paintGround(c,x,y); },true); }, L = Math.floor(x0/SQ)*SQ, U_ = Math.floor(y0/SQ)*SQ;
+  for(let y=U_;y<y0+VH;y+=SQ) for(let x=L;x<x0+VW;x+=SQ) square(x,y);
+  ahead: for(let y=U_-SQ;y<y0+VH+SQ;y+=SQ) for(let x=L-SQ;x<x0+VW+SQ;x+=SQ) if(x>-SQ && y>-SQ && x<BW*3 && y<BH*2 && !made.has(x+','+y+','+q)){ square(x,y); break ahead; } // one square around the edge each time, so scrolling doesn't stutter
+  for(const o of flat){ const x = o.x-x0, y = o.y-y0; if(o.b!==2||x<-200||x>VW+200||y<-120||y>VH+120) continue; // the lava breathes
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .14+.14*Math.sin(T*1.3+o.x); g.translate(x,y); g.scale(1,o.ry/o.rx); Real.puff(g,Math.sin(T+o.x)*6,0,o.rx*.8,'#ff7a1a'); g.restore(); }
   if(cam.x<BW && cam.y<BH) for(let i=0;i<70;i++){ const x = ((i*173.3+Math.sin(T*.8+i)*24+T*14)%VW), y = ((i*97.7+T*(34+i%5*9))%(VH+20))-10; if(x+x0<BW && y+y0<BH){ g.globalAlpha = .8; Real.puff(g,x,y,3+i%3,'#ffffff'); } } g.globalAlpha = 1; // falling snow
 };
 deco = function(d,x,y){
@@ -85,8 +98,9 @@ deco = function(d,x,y){
 
 // ---------- Battles and the backpack ----------
 const toonArena = drawArena, toonCloth = drawCloth;
-drawArena = function(pl,r){ const n = ARENA[B.place]; if(!Real.has(n)){ Real.load([n]); return toonArena(pl,r); } Real.cover(g,n,-40,-40,VW+80,VH+80,0,.5); for(const a of [B.foe,B.me]) Real.shadow(g,a.x,a.y+4,95*a.s,22*a.s,.35); };
-drawCloth = function(){ const f = Real.fill(g,'x_wood',520); if(!f) return toonCloth(); g.fillStyle = f; g.fillRect(0,0,VW,VH); const q = g.createRadialGradient(VW/2,VH*.35,VH*.2,VW/2,VH*.45,Math.hypot(VW,VH)*.62); q.addColorStop(0,'rgba(60,34,14,.15)'); q.addColorStop(1,'rgba(24,12,4,.72)'); g.fillStyle = q; g.fillRect(0,0,VW,VH); };
+drawArena = function(pl,r){ const n = ARENA[B.place]; if(!Real.has(n)){ Real.load([n]); return toonArena(pl,r); } const q = cv.width/VW, m = Math.ceil(40*q)/q; Real.keep(g,n+[VW|0,VH|0],-m,-m,VW+2*m,VH+2*m,c => Real.cover(c,n,-m,-m,VW+2*m,VH+2*m,0,.5),true); for(const a of [B.foe,B.me]) Real.shadow(g,a.x,a.y+4,95*a.s,22*a.s,.35); };
+drawCloth = function(){ if(!Real.has('x_wood')) return toonCloth(); Real.keep(g,'cloth'+[VW|0,VH|0],0,0,VW,VH,paintCloth,true); };
+const paintCloth = function(g){ const f = Real.fill(g,'x_wood',520); g.fillStyle = f; g.fillRect(0,0,VW,VH); const q = g.createRadialGradient(VW/2,VH*.35,VH*.2,VW/2,VH*.45,Math.hypot(VW,VH)*.62); q.addColorStop(0,'rgba(60,34,14,.15)'); q.addColorStop(1,'rgba(24,12,4,.72)'); g.fillStyle = q; g.fillRect(0,0,VW,VH); };
 drawIce = function(){ const o = g.globalAlpha; g.beginPath(); for(const [x,y] of [[-110,90],[-124,-30],[-70,-130],[30,-150],[110,-80],[124,40],[70,110]]) g.lineTo(x,y); g.closePath(); const q = g.createLinearGradient(-110,-140,110,110); [['rgba(235,250,255,.85)',0],['rgba(150,210,240,.45)',.35],['rgba(210,240,252,.6)',.6],['rgba(90,160,205,.65)',1]].forEach(([c,t]) => q.addColorStop(t,c)); g.fillStyle = q; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.9)'; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(-70,-130); g.lineTo(-40,-30); g.lineTo(-110,90); g.moveTo(-40,-30); g.lineTo(60,-50); g.lineTo(110,-80); g.moveTo(60,-50); g.lineTo(70,110); g.stroke(); for(const [x,y] of [[-60,-90],[40,-120],[85,20]]){ g.save(); g.translate(x,y); glint(22,'#ffffff'); g.restore(); } g.globalAlpha = o; };
 drawWave = function(){
   g.beginPath(); g.moveTo(-420,10); g.quadraticCurveTo(-300,-40,-180,-90); g.quadraticCurveTo(-60,-250,90,-230); g.quadraticCurveTo(190,-210,170,-130); g.quadraticCurveTo(120,-180,60,-140); g.quadraticCurveTo(20,-60,150,10); g.closePath(); const q = g.createLinearGradient(0,-240,0,20); q.addColorStop(0,'rgba(190,240,240,.95)'); q.addColorStop(.35,'rgba(40,150,175,.92)'); q.addColorStop(.85,'rgba(8,62,100,.9)'); q.addColorStop(1,'rgba(8,62,100,0)'); g.fillStyle = q; g.fill();

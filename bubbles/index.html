@@ -26,7 +26,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #tip.on{opacity:1}
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 </style>
-<script src="../real/real.js?v=1"></script>
+<script src="../real/real.js?v=2"></script>
 </head>
 <body>
 <canvas id="c" aria-label="Bubbles with animals inside. Touch a bubble to pop it and it grows back."></canvas>
@@ -214,7 +214,7 @@ addEventListener('pageshow', () => { held = null; ring.style.strokeDashoffset = 
 
 // ---------- Start ----------
 function resize(){
-  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio||1,2); if(!w||!h) return;
+  const w = innerWidth, h = innerHeight, d = Real.dpr(); if(!w||!h) return;
   S = Math.max(.55,Math.min(1.35,Math.sqrt(w*h/(1050*760)))); W = w/S; H = h/S; cv.width = Math.round(w*d); cv.height = Math.round(h*d); D = cv.width/W;
   art = {}; old = null; fade = 0; bg = paintPlace(place); layout();
 }

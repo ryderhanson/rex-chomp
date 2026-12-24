@@ -29,7 +29,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 #snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 </style>
-<script src="../real/real.js?v=1"></script>
+<script src="../real/real.js?v=2"></script>
 </head>
 <body>
 <canvas id="c" aria-label="A land of friendly creatures. Tap a creature to battle it. Drag to explore."></canvas>
@@ -120,7 +120,7 @@ const rnd = (a,b) => a+Math.random()*(b-a), pick = a => a[Math.random()*a.length
 const eOut = u => 1-(1-u)*(1-u), eIn = u => u*u, eIO = u => u<.5 ? 2*u*u : 1-2*(1-u)*(1-u), eBack = u => 1+2.7*(u-1)**3+1.7*(u-1)**2;
 function seeded(s){ return () => { s |= 0; s = s+0x6D2B79F5|0; let t = Math.imul(s^s>>>15,1|s); t = t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
 let U = 1, VW = 1150, VH = 800, T = 0, STROKE = INK; // everything is drawn in units where the short side of the screen is 800
-function resize(){ const d = Math.min(devicePixelRatio||1,2), w = innerWidth, h = innerHeight; cv.width = w*d; cv.height = h*d; U = Math.min(w,h)/800; VW = w/U; VH = h/U; g.setTransform(d*U,0,0,d*U,0,0); g.lineJoin = g.lineCap = 'round'; clampCam(); }
+function resize(){ const d = Real.dpr(), w = innerWidth, h = innerHeight; cv.width = w*d; cv.height = h*d; U = Math.min(w,h)/800; VW = w/U; VH = h/U; g.setTransform(d*U,0,0,d*U,0,0); g.lineJoin = g.lineCap = 'round'; clampCam(); }
 function el(x,y,rx,ry,fill,line = 5,rot = 0){ g.beginPath(); g.ellipse(x,y,Math.max(0,rx),Math.max(0,ry),rot,0,7); if(fill){ g.fillStyle = fill; g.fill(); } if(line){ g.lineWidth = line; g.strokeStyle = STROKE; g.stroke(); } }
 function poly(pts,fill,line = 5){ g.beginPath(); for(let i=0;i<pts.length;i+=2) i ? g.lineTo(pts[i],pts[i+1]) : g.moveTo(pts[i],pts[i+1]); g.closePath(); if(fill){ g.fillStyle = fill; g.fill(); } if(line){ g.lineWidth = line; g.strokeStyle = STROKE; g.stroke(); } }
 function rr(x,y,w,h,r,fill,line = 5){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); if(fill){ g.fillStyle = fill; g.fill(); } if(line){ g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } }
@@ -592,6 +592,6 @@ if(document.fonts && document.fonts.load) document.fonts.load('30px "Lilita One"
 requestAnimationFrame(frame);
 window.__t = {get B(){ return B; },win,fx:k => useMove(B.me,B.foe,k,() => { B.foe.hp = B.foe.max; B.phase = 'choose'; }),lose,get mode(){ return mode; },wild,cam,save,buddy}; // for testing
 </script>
-<script>if(REAL) document.write('<script src="real.js?v=4"><\/script>'); // the realistic look, chosen on the main menu</script>
+<script>if(REAL) document.write('<script src="real.js?v=5"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>
