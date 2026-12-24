@@ -232,6 +232,7 @@ const ART = {
 "i_star":{"w":121,"h":116,"x":60,"y":63.0,"n":1,"s":0.2083,"v":"158a7e"},
 "icon_bubbles":{"w":440,"h":440,"v":"67ede0"},
 "icon_build":{"w":440,"h":440,"v":"01cf1e"},
+"icon_draw":{"w":400,"h":400,"v":"7a7aaf"},
 "icon_fling":{"w":440,"h":440,"v":"da2b54"},
 "icon_grow":{"w":440,"h":440,"v":"058b95"},
 "icon_hockey":{"w":440,"h":440,"v":"aea662"},

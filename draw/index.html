@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draw it!</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--pt:max(14px,env(safe-area-inset-top));--pl:max(16px,env(safe-area-inset-left));--pr:max(16px,env(safe-area-inset-right));--pb:max(16px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#ffb84d;color:var(--ink);font:24px/1.1 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+[hidden]{display:none!important}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer}
+.round{display:block;width:60px;height:60px;padding:11px;flex:none;background:var(--cream);border:4px solid var(--ink);border-radius:50%}
+.pill{display:flex;align-items:center;justify-content:center;gap:10px;height:64px;padding:0 24px;font-size:28px;white-space:nowrap;background:var(--cream);border:4px solid var(--ink);border-radius:32px}.pill svg{width:34px;height:34px;flex:none}
+.go{background:#7ed957}.stop{background:#ff8b7d}
+.round:active,.pill:active{transform:scale(.93)}
+.arrow svg{stroke-width:5}
+section{position:fixed;inset:0;padding:var(--pt) var(--pr) var(--pb) var(--pl)}
+header{display:flex;align-items:center;gap:14px;margin-bottom:16px}h1{margin:0;font-size:clamp(30px,5vmin,46px);font-weight:400;flex:1}
+#pick,#wall{overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(12px,2vmin,22px)}
+@media(orientation:portrait){.cards{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.cards{grid-template-columns:repeat(2,1fr)}}
+.card{position:relative;display:grid;gap:6px;padding:8px 8px 12px;font-size:clamp(20px,3vmin,28px);text-align:center;background:#fff;border:5px solid var(--ink);border-radius:24px}
+.card:active{transform:scale(.96)}.card :is(canvas,img){display:block;width:100%;aspect-ratio:1;pointer-events:none}
+.card.on::after{content:"Keep going";position:absolute;right:-6px;top:-6px;padding:.35em .7em;font-size:.75em;background:#7ed957;border:4px solid var(--ink);border-radius:99px;transform:rotate(4deg)}
+#empty{font-size:30px;text-align:center;margin:20vh auto 0;max-width:15em}
+#easel{display:grid;touch-action:none;gap:16px;grid-template:"paper panel" 1fr/auto minmax(0,1fr);background:#ffb84d}
+#paper{grid-area:paper;position:relative;width:var(--side);height:var(--side);background:#fff;border:5px solid var(--ink);border-radius:20px;overflow:hidden;cursor:crosshair;align-self:center;margin-left:76px}
+#paper>*{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#left{position:fixed;left:var(--pl);top:var(--pt);display:grid;gap:12px}
+#panel{grid-area:panel;display:flex;flex-direction:column;gap:14px;min-width:0;min-height:0}
+#say{margin:0;font-size:clamp(22px,3.7vmin,34px);text-align:center;text-wrap:balance;min-height:2.2em;display:grid;place-items:center}
+#show{flex:0 1 auto;min-height:0;align-self:center;padding:0;width:100%;max-width:min(300px,40vh);aspect-ratio:1;background:#fff;border:4px solid var(--ink);border-radius:18px;overflow:hidden}#show canvas{display:block;width:100%;height:100%;object-fit:contain}
+#dots{display:flex;justify-content:center;gap:8px}#dots i{width:16px;height:16px;border:3px solid var(--ink);border-radius:50%;background:#fff}#dots .did{background:#7ed957}#dots .now{background:#ffe03c;transform:scale(1.35)}
+.row{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+#move{margin-top:auto}#next{flex:1;height:78px;border-radius:39px;font-size:34px}#prev{width:78px;height:78px;padding:16px}
+#next.ready{animation:beat .7s infinite alternate ease-in-out}@keyframes beat{to{transform:scale(1.07);background:#ffe03c}}
+#colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;justify-items:center}#colors button{width:min(100%,62px);aspect-ratio:1;border:4px solid var(--ink);border-radius:50%}
+#panel [aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)!important}
+#help[aria-pressed=false] svg{opacity:.25}
+#tools [aria-pressed=true]{background:#ffe03c}
+#tools .round{width:68px;height:68px}
+@media(orientation:portrait){
+  #easel{grid-template:"paper" auto "panel" 1fr/1fr;padding-top:calc(var(--pt) + 74px)}#paper{margin:0;justify-self:center}#left{display:flex}
+  #panel{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto 1fr;column-gap:20px;align-items:center}#show{grid-column:1;grid-row:1/5;width:min(30vw,24vh)}#panel>:not(#show){grid-column:2}#move{align-self:end}
+  #colors{grid-template-columns:repeat(8,1fr)}#easel.color #show{display:none}#easel.color #panel>*{grid-column:1/3}#easel.color #panel>#tools{grid-column:1;grid-row:3}#easel.color #panel>#move{grid-column:2;grid-row:3}#easel.color #dots{display:none}#easel.color #say{min-height:0}
+}
+@media(max-height:560px),(max-width:600px){#show{display:none}#panel>:not(#show){grid-column:1/3}#say{font-size:20px;min-height:0}#panel{gap:8px}#colors button{width:min(100%,40px)}#tools .round,#prev{width:52px;height:52px;padding:9px}#next{height:52px;font-size:24px}}
+#party{display:grid;place-items:center;align-content:center;gap:18px;background:#59c3e0;touch-action:none}
+#party h2{margin:0;font-weight:400;font-size:clamp(36px,7.5vmin,72px);line-height:1;text-align:center;color:var(--cream);-webkit-text-stroke:clamp(7px,1.3vmin,12px) var(--ink);paint-order:stroke fill}
+#frame{padding:0;width:min(88vw,100vh - 250px);aspect-ratio:1;background:#fff;border:12px solid #c98544;outline:5px solid var(--ink);border-radius:10px;overflow:hidden}
+@supports(height:100dvh){#frame{width:min(88vw,100dvh - 250px)}}
+#frame canvas{display:block;width:100%;height:100%}
+#fizz{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+#party .round{position:fixed;left:var(--pl);top:var(--pt)}
+#toast{position:fixed;z-index:9;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-3deg);padding:.35em .8em;font-size:clamp(34px,7vmin,60px);text-align:center;background:#ffd23c;border:6px solid var(--ink);border-radius:30px;pointer-events:none}
+#ask{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(43,26,46,.6)}#ask>div{display:grid;gap:22px;justify-items:center;margin:16px;padding:30px;background:var(--cream);border:6px solid var(--ink);border-radius:30px;font-size:30px;text-align:center}#ask p{margin:0}
+:focus-visible{outline:4px solid #ffd23c;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#next.ready{animation:none;background:#ffe03c}}
+/* the realistic look: a wooden desk, thick paper and paint pots */
+.real body,.real section{background:var(--wood,#7a5230) 0 0/480px!important}.real h1,.real #say,.real #empty{color:#fff8ea;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.real :is(#paper,#show,.card){border:0!important;border-radius:3px;background-color:#fdfbf5!important;box-shadow:0 1px 2px rgba(0,0,0,.5),0 10px 24px rgba(0,0,0,.45)!important}
+.real .card{transform:rotate(var(--tilt,0deg))}.real .card.on::after,.real #dots i{border:0;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.real #colors button{background-image:radial-gradient(ellipse 38% 24% at 36% 28%,rgba(255,255,255,.8),rgba(255,255,255,0) 100%),radial-gradient(circle at 60% 68%,rgba(255,255,255,.2),rgba(0,0,0,.18) 75%);border:3px solid #e9e6df;box-shadow:0 3px 8px rgba(0,0,0,.55),inset 0 4px 7px rgba(0,0,0,.4)}
+.real .go{background:linear-gradient(#a6e07c,#4e9e35)!important}.real .stop{background:linear-gradient(#ff9d8e,#d0483a)!important}
+.real #tools [aria-pressed=true]{background:#ffe08a!important}.real #colors [aria-pressed=true],.real #tools [aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 7px #f0b428,0 4px 12px rgba(0,0,0,.6)!important}
+.real #frame{border:18px solid #6b431f;border-color:#8a5a2c #6b431f #51310f #75491f;outline:0;border-radius:3px;background:#fdfbf5;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+.real #party h2{-webkit-text-stroke:0;text-shadow:0 3px 5px rgba(0,0,0,.7)}
+</style>
+<script src="../real/real.js?v=2"></script>
+</head>
+<body>
+<section id="pick" aria-label="Pick a drawing">
+  <header><a class="round arrow" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><h1>What shall we draw?</h1>
+  <button id="mine" class="pill"><svg viewBox="0 0 32 32"><path d="M3 5h26v22H3z" fill="#fff"/><path d="M4 26l8-10 6 7 4-4 6 7z" fill="#6cc544"/><circle cx="22" cy="11" r="2.5" fill="#ffd23c"/></svg>My drawings</button></header>
+  <div id="cards" class="cards"></div>
+</section>
+<section id="easel" aria-label="Drawing" hidden>
+  <div id="left">
+    <button id="leave" class="round arrow" aria-label="Pick another drawing"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button>
+    <button id="snd" class="round" aria-label="Voice and sounds" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h6l8-7v22l-8-7H4z" fill="#ffd23c"/><path class="yes" d="M22 11q4 5 0 10M25.5 7q7 9 0 18"/><path class="nope" d="M22 12l7 8M29 12l-7 8"/></svg></button>
+    <button id="help" class="round" aria-label="Lines to trace" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 26C8 6 24 6 28 26" stroke="#1e88e5" stroke-width="5" stroke-dasharray=".1 7.5"/></svg></button>
+    <button id="fresh" class="round" aria-label="New paper"><svg viewBox="0 0 32 32"><path d="M7 3h12l7 7v19H7z" fill="#fff"/><path d="M19 3v7h7M16.5 15v9M12 19.5h9"/></svg></button>
+  </div>
+  <div id="paper"><canvas id="paint"></canvas><canvas id="ink"></canvas><svg id="guide" viewBox="0 0 600 600" aria-hidden="true"></svg></div>
+  <div id="panel">
+    <p id="say" role="status"></p>
+    <button id="show" aria-label="Show me how"><canvas id="example" width="600" height="600"></canvas></button>
+    <div id="dots" aria-hidden="true"></div>
+    <div id="colors"></div>
+    <div id="tools" class="row">
+      <button id="bucket" class="round" aria-label="Fill with color" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M5 17L16 5l11 11-11 11z" fill="#fff"/><path d="M6 17h20L16 27z" fill="#e8402f"/><path d="M12 9V3M28 19q4 7 0 8-4-1 0-8z" fill="#e8402f"/></svg></button>
+      <button id="crayon" class="round" aria-label="Crayon" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M4 28l2-9L21 4l7 7-15 15z" fill="#ff9a2e"/><path d="M6 19l7 7M18 7l7 7"/></svg></button>
+      <button id="undo" class="round" aria-label="Undo"><svg viewBox="0 0 32 32" style="stroke-width:4"><path d="M12 6L5 13l7 7M6 13h13a7 7 0 010 14h-6"/></svg></button>
+    </div>
+    <div id="move" class="row"><button id="prev" class="round arrow" aria-label="One step back"><svg viewBox="0 0 32 32"><path d="M20 6L10 16l10 10"/></svg></button><button id="next" class="pill go">Next</button></div>
+  </div>
+</section>
+<section id="wall" aria-label="My drawings" hidden>
+  <header><button id="shut" class="round arrow" aria-label="Back"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button><h1>My drawings</h1></header>
+  <div id="art" class="cards"></div><p id="empty">No drawings yet. Finish one and it goes up here!</p>
+</section>
+<section id="party" aria-label="Finished drawing" hidden>
+  <button id="off" class="round arrow" aria-label="Back"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button>
+  <h2 id="wow"></h2><button id="frame" aria-label="Make it jump"><canvas id="alive" width="900" height="900"></canvas></button>
+  <div class="row"><button id="again" class="pill">Color more</button><button id="another" class="pill go">Draw another</button><button id="trash" class="pill stop">Delete</button></div>
+</section>
+<canvas id="fizz"></canvas>
+<div id="toast" role="status" hidden></div>
+<div id="ask" role="dialog" aria-label="Delete drawing" hidden><div><p>Delete this drawing forever?</p><div class="row"><button id="no" class="pill go">Keep it</button><button id="yes" class="pill stop">Delete</button></div></div></div>
+<script src="drawings.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>
