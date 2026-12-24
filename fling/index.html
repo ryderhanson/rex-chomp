@@ -400,6 +400,6 @@ addEventListener('resize',resize); document.addEventListener('visibilitychange',
 let first = clamp(load('flingAt',0)|0,0,LEVELS.length-1); if(best[first] && first+1<LEVELS.length && !best[first+1]) first++; // carry on after the last level won
 start(first); resize(); requestAnimationFrame(frame);
 </script>
-<script>if(REAL) document.write('<script src="real.js?v=1"><\/script>'); // the realistic look, chosen on the main menu</script>
+<script>if(REAL) document.write('<script src="real.js?v=2"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

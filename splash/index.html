@@ -225,6 +225,6 @@ let last = 0;
 function frame(t){ const dt = Math.min(.034,(t-last)/1000||0); last = t; if(!document.hidden){ update(dt); draw(); } requestAnimationFrame(frame); }
 resize(); for(const k of [.24,.52,.8]) addPal(W*k); hud(); requestAnimationFrame(frame); // starts straight away; sound begins with the first tap, as iPads require
 </script>
-<script>if(REAL) document.write('<script src="real.js?v=1"><\/script>'); // the realistic look, chosen on the main menu</script>
+<script>if(REAL) document.write('<script src="real.js?v=2"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

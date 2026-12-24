@@ -20,8 +20,8 @@ def head(b, c, x, y, k, op, tilt=0, flip=False):
     U, J = -math.degrees(op*.42), math.degrees(op*.58); d = ImageDraw.Draw(b); s = -1 if flip else 1; T = lambda px, py, a: (x+s*k*(px*math.cos(a)-py*math.sin(a)), y+k*(px*math.sin(a)+py*math.cos(a))); u, w = math.radians(U+tilt), math.radians(J+tilt); d.polygon([T(-40, -40, u), T(270, -10, u), T(120, 20, math.radians(tilt)), T(270, 34, w), T(-20, 70, w)], fill=(52, 12, 18, 255)); put(b, f'rex_jaw{c}', x, y, k, 0, J+tilt, flip, 0); put(b, f'rex_up{c}', x, y, k, 0, U+tilt, flip, .3)
 def save(b, n): b.convert('RGB').save(f'{OUT}/{n}.webp', quality=86, method=6); json.dump(dict(w=Z, h=Z), open(f'{OUT}/{n}.json', 'w'))
 def compose():
-    b = back('r_0', .6, .6); put(b, 'rex_neck0', 60, 470, 1.35, 0, -65, shadow=0); head(b, 0, 105, 235, .98, .62, -4); put(b, 'food_drumstick', 352, 262, 1.05, 0, -20); save(b, 'icon_rex')
-    b = back('r_1', .4, .6); [(put(b, f'rex_neck{c}', x, 480, .9, 0, -72, fl, 0), head(b, c, hx, 270, .54, .6, -6, fl)) for c, x, hx, fl in ((0, 20, 52, False), (2, 420, 388, True))]; put(b, 'food_burger', 220, 120, 1., 0, 10); save(b, 'icon_two')
+    b = back('r_0', .6, .6); put(b, 'rex_neck0', -10, 520, 1.15, 0, -78, shadow=0); head(b, 0, 98, 240, .84, .62, -4); put(b, 'food_drumstick', 372, 262, .95, 0, -20); save(b, 'icon_rex')
+    b = back('r_1', .4, .6); [(put(b, f'rex_neck{c}', x, 500, .72, 0, -80, fl, 0), head(b, c, hx, 275, .46, .6, -6, fl)) for c, x, hx, fl in ((0, -14, 38, False), (2, 454, 402, True))]; put(b, 'food_burger', 220, 110, 1., 0, 10); save(b, 'icon_two')
     b = back('x_wood'); put(b, 'icon_palette', 212, 250, 1.42); save(b, 'icon_paint')
     b = back('k_island', .12, 1.); sea = back('g_water').resize((Z, Z)); m = Image.new('L', (Z, Z)); ImageDraw.Draw(m).polygon([(0, Z), (0, 330)]+[(x, 330+int(10*math.sin(x/38))) for x in range(0, Z+1, 4)]+[(Z, Z)], fill=255); put(b, 'splash_duck', 215, 300, 2.5, 1); b.paste(sea, (0, 0), m.filter(ImageFilter.GaussianBlur(2)).point(lambda v: int(v*.9))); save(b, 'icon_splash')
     b = back('k_candy', .5, 1.); put(b, 'choir_yeti0', 300, 410, 1.45, 1); put(b, 'choir_bass0', 140, 440, 1.75, 2); save(b, 'icon_sing')
