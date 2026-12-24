@@ -16,8 +16,8 @@ const MAGIC = {broccoli:7, pepper:6, icecream:1.8}; // seconds each works: giant
 // Four rings, a new one every round. grip: low = slippery. bump: how bouncy. air: how high a bump throws them
 const PLACES = [
   {name:'', grip:1, bump:1, air:90, sea:'#4fb4d8', sea2:'#66c4e4', top:'#f0cf8c', top2:'#e6bf74', rope:'#d99a45', side:'#b5793a', tile:'g_sand', under:'g_water', drops:['#d8f4ff','#8fd8f2','#ffffff'], decor:'lily'},
-  {name:'Slippery ice!', grip:.36, bump:.8, air:90, sea:'#3f8fc4', sea2:'#5aa6d6', top:'#eaf8ff', top2:'#cdeaf8', rope:'#8fcbe8', side:'#9fd0e8', tile:'g_snow', under:'g_water', drops:['#d8f4ff','#8fd8f2','#ffffff'], decor:'floe'},
-  {name:'Bouncy candy!', grip:1, bump:1.4, air:170, sea:'#8a5638', sea2:'#9c6644', top:'#ffc3dc', top2:'#ffb0d0', rope:'#ff5f8e', side:'#e890b8', tile:'g_candy', under:'g_choc', drops:['#8a5638','#6d3f26','#b57a52'], decor:'gum'},
+  {name:'Slippery ice!', grip:.36, bump:.8, air:90, sea:'#3f8fc4', sea2:'#5aa6d6', top:'#eaf8ff', top2:'#cdeaf8', rope:'#8fcbe8', side:'#9fd0e8', tile:'g_snow', wash:['rgba(225,246,255,.5)','#c4e6f8'], under:'g_water', drops:['#d8f4ff','#8fd8f2','#ffffff'], decor:'floe'},
+  {name:'Bouncy candy!', grip:1, bump:1.4, air:170, sea:'#8a5638', sea2:'#9c6644', top:'#ffc3dc', top2:'#ffb0d0', rope:'#ff5f8e', side:'#e890b8', tile:'g_candy', wash:['rgba(255,240,246,.45)','#ffb4d0'], under:'g_choc', drops:['#8a5638','#6d3f26','#b57a52'], decor:'gum'},
   {name:'Floaty moon!', grip:.6, bump:1, air:330, sea:'#2c2550', sea2:'#3a3168', top:'#d3cfe0', top2:'#bcb6ce', rope:'#8d84aa', side:'#8d84aa', tile:'g_moon', space:1, drops:['#ffe98a','#ffffff','#c9b8ff'], decor:'star'},
 ];
 
@@ -54,7 +54,7 @@ function setPlace(){
   const oval = (r,y = 0) => { x.beginPath(); x.ellipse(0,y,r,r*LEAN,0,0,TAU); }, wall = new Path2D(); wall.ellipse(0,DEEP,R,R*LEAN,0,0,Math.PI); wall.ellipse(0,0,R,R*LEAN,0,Math.PI,0,true); wall.closePath();
   x.fillStyle = p.side; x.fill(wall); if(REAL){ const f = Real.fill(x,p.tile,260), h = x.createLinearGradient(-R,0,R,0); if(f){ x.fillStyle = f; x.fill(wall); } h.addColorStop(0,'rgba(0,0,0,.25)'); h.addColorStop(.35,'rgba(20,10,5,.35)'); h.addColorStop(1,'rgba(0,0,0,.72)'); x.fillStyle = h; x.fill(wall); } else { x.lineWidth = 7; x.strokeStyle = INK; x.stroke(wall); }
   oval(R); x.fillStyle = p.top; x.fill();
-  if(REAL){ const f = Real.fill(x,p.tile,330); if(f){ x.save(); x.scale(1,LEAN); x.fillStyle = f; x.beginPath(); x.arc(0,0,R,0,TAU); x.fill(); x.restore(); } const h = x.createLinearGradient(-R,-R*LEAN,R*.6,R*LEAN); h.addColorStop(0,'rgba(255,250,225,.30)'); h.addColorStop(1,'rgba(30,15,20,.22)'); oval(R); x.fillStyle = h; x.fill(); }
+  if(REAL){ const f = Real.fill(x,p.tile,330); if(f){ x.save(); x.scale(1,LEAN); x.fillStyle = f; x.beginPath(); x.arc(0,0,R,0,TAU); x.fill(); x.restore(); } const h = x.createLinearGradient(-R,-R*LEAN,R*.6,R*LEAN); h.addColorStop(0,'rgba(255,250,225,.30)'); h.addColorStop(1,'rgba(30,15,20,.22)'); oval(R); x.fillStyle = h; x.fill(); if(p.wash){ x.fillStyle = p.wash[0]; x.fill(); x.globalCompositeOperation = 'multiply'; x.fillStyle = p.wash[1]; x.fill(); x.fill(wall); x.globalCompositeOperation = 'source-over'; } }
   else { oval(R*.72); x.fillStyle = p.top2; x.fill(); oval(R*.64); x.fillStyle = p.top; x.fill(); }
   x.lineCap = 'round'; for(const s of [-1,1]){ x.lineWidth = REAL ? 10 : 12; x.strokeStyle = REAL ? 'rgba(255,255,255,.75)' : '#fff'; x.beginPath(); x.moveTo(s*44,-52*LEAN); x.lineTo(s*44,52*LEAN); x.stroke(); }
   if(!REAL){ x.lineWidth = 34; x.strokeStyle = INK; oval(R-9); x.stroke(); } // the thick rope around it
