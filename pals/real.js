@@ -11,7 +11,7 @@ critter = function(k,x,y,s,o = {}){
   const col = o.sil ? o.silc||'#33434d' : null, D = (n,f,z) => Real.draw(g,col ? Real.tint(n,col) : n,f,z), part = (n,X,Y,z,r = 0,fx = 1) => { g.save(); g.translate(X,Y); g.rotate(r); g.scale(fx,1); D(n,0,z); g.restore(); };
   g.save(); g.translate(x,y); if(!o.noshadow) Real.shadow(g,0,0,w*s*1.25,15*s,.5);
   g.scale(s*(o.flip ? -1 : 1),s*(o.sy||1)); if(o.rot){ g.translate(0,-h); g.rotate(o.rot); g.translate(0,h); }
-  if(B3) part('e_cape',0,-4,1,Math.sin(t*2)*.02,(w+30)/115*1.02);
+  if(B3){ g.save(); g.translate(0,-4); g.rotate(Math.sin(t*2)*.02); g.scale((w+34)/100,h*2.25/170); D('e_cape',0,1); g.restore(); }
   if(B2) for(const d of [-1,1]) part('e_wing',d*w*.55,-h*1.25,1,Math.sin(t*5)*.12*d,d);
   if(A2) for(const d of [-1,1]) for(const yy of st>2 ? [-1.45,-1,-.55] : [-1.25,-.75]) part('e_spike',d*w*.78,yy*h,1,d*(yy+1)*.35,d);
   const br = 1+Math.sin(t*3)*.013; g.save(); g.scale(2-br,br); g.rotate(Math.sin(t*2.1)*.012); D(pic,o.faint ? 2 : o.joy ? 1 : (t*.6+k*.37)%4<.12 ? 2 : 0,1); g.restore();
