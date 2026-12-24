@@ -20,6 +20,16 @@ A small website of games for a child's iPad. No build step.
 - `sumo/`: Belly bump, a sumo game for two players on one screen, with one button each: a wrestler turns on the spot, holding the button runs the way it faces, letting go turns again. The first to bump the other off the ring three times wins. Four rings take turns (sand, slippery ice, bouncy candy, floaty moon), the ring shrinks when a round goes on, and three snacks help (broccoli: giant, pepper: fast, ice cream: freezes the other). With one player the computer is the other wrestler. Speeds, times and rings are at the top of `game.js`; after changing it, raise its `?v=` number in `index.html`. `wrestlers.js` draws the six wrestlers facing any way; their realistic pictures come from `real/make/sumo.py`, and proportions must match. The snacks come from `lunch/food.js`.
 - `music/`: Music room, 14 instruments to play with as many fingers as the device can feel: tap, slide, strum, bow (rub sideways), shake or hold. There are no lessons and no score. `sound.js` makes every sound in code: struck and plucked notes are worked out once and played back, held ones are live. `instruments.js` draws each instrument in both looks and says how fingers play it (explained at its top); the shelf pictures are small paintings of the instruments themselves, and so are the two menu icons. After changing either file, raise its `?v=` number in `index.html`. The last instrument is remembered on that device (`music1`).
 
+## Two screens
+
+Air hockey and Splat tanks can also be played on two devices, such as an iPad and a phone, with the "2 screens" button. One shows a code; the other scans it with its camera (or types it) and is in the game. The code stays the same, so the next time both only tap "2 screens". If the other device opened a different game, it is taken to the right one.
+
+- `link/link.js` finds the other device, shows the messages on the way, and passes the game's messages on; its first comment lists what it offers. After changing it, raise its `?v=` number in both games.
+- `link/peerjs.js` and `link/qrcode.js` are copies of PeerJS and qrcode-generator (MIT license, see `link/LICENSES.txt`). They are only loaded after "2 screens" is tapped.
+- PeerJS's free server, `https://0.peerjs.com`, introduces the two devices, and after that the game goes straight between them (or through PeerJS's relay when a network doesn't allow that). An iPad that only allows certain websites may need that address added to them.
+- In Air hockey each device works out the pucks on its own side, so hits are felt at once, and the device that showed the code keeps the score. In Splat tanks that device plays the whole game and the other sends its finger.
+- To test without that server, set `window.LINK_SERVER` (options for a PeerJS `Peer`) before `link.js` loads.
+
 ## The two looks
 
 A switch at the top left of the portal changes every picture between the cartoon look and a realistic one. The choice is kept on that device as `look` in the browser's storage (`real`, or anything else for cartoon). Adventures looks realistic either way.
@@ -33,4 +43,4 @@ The portal shows a "New version!" button in place of its title when the portal o
 
 To add a game, make a folder with its own `index.html`, link back to `../`, and add an icon link in the portal.
 
-The site loads nothing from other websites. It has no service worker on purpose: Apple's Screen Time website limits have been reported to blank out Home Screen web apps that use one. The font is Lilita One (SIL Open Font License).
+The site loads nothing from other websites, and contacts one only when somebody taps "2 screens". It has no service worker on purpose: Apple's Screen Time website limits have been reported to blank out Home Screen web apps that use one. The font is Lilita One (SIL Open Font License).
