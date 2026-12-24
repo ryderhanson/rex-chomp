@@ -141,9 +141,10 @@ const snd = {
 };
 
 // ---------- Drawing a creature ----------
+// Each form has one look wherever it is drawn: Big and Mega keep the body color and get spikes, Sparkle and Royal get the new color and wings.
 // o: t (wiggle clock), flip, rot, sil (shadow shape only), joy, faint, sy (squash), st (1 small, 2 Big form, 3 Mega form)
 function critter(k,x,y,s,o = {}){
-  const st = o.st||1, ev = o.ev||'', B2 = st>=2 && ev[0]==='1', A2 = st>=2 && !B2, B3 = st>=3 && ev[1]==='1', A3 = st>=3 && !B3, K = B2 ? ALTK[k] : KINDS[k], t = o.t||0, sil = o.sil, SC = o.silc||SIL, C = v => sil ? SC : v, w = K.w, h = K.h, br = Math.sin(t*3)*1.2;
+  const st = o.st||1, ev = o.ev||'', B2 = st>=2 && ev[st-2]==='1', A2 = st>=2 && !B2, B3 = st>=3 && B2, A3 = st>=3 && A2, K = B2 ? ALTK[k] : KINDS[k], t = o.t||0, sil = o.sil, SC = o.silc||SIL, C = v => sil ? SC : v, w = K.w, h = K.h, br = Math.sin(t*3)*1.2;
   g.save(); g.translate(x,y);
   if(!o.noshadow) el(0,2,w*s*.95,11*s,'rgba(43,26,46,.2)',0);
   g.scale(s*(o.flip ? -1 : 1),s*(o.sy||1));
