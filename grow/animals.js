@@ -130,5 +130,7 @@ const ANIMALS = [
 function animal(g,k,x,y,s,o = {}){
   const A = ANIMALS[k]; c = g; T = (o.t||0)*11; MV = o.move||0; FLAT = o.flat||null; const u = s*(A.u||1);
   g.save(); g.translate(x,y); g.scale(o.flip ? -u : u,u); if(o.tilt){ g.translate(0,-50); g.rotate(o.tilt); g.translate(0,50); }
-  const q = o.squash||0; g.scale(1+q,1-q); if(MV) g.translate(0,-Math.abs(Math.sin(T))*4*MV); A.draw(o.mouth||0); g.restore(); FLAT = null;
+  const q = o.squash||0; g.scale(1+q,1-q); if(MV) g.translate(0,-Math.abs(Math.sin(T))*4*MV);
+  // the realistic pictures have four frames: standing, two steps, and mouth open
+  const f = (o.mouth||0)>.35 ? 3 : MV>.15 ? [1,0,2,0][Math.floor(T/Math.PI*2)&3] : 0; if(!Real.draw(g,'grow'+k,f)) A.draw(o.mouth||0); g.restore(); FLAT = null;
 }
