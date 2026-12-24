@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build a buddy</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#8fd86a;color:var(--ink);font:20px/1.1 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+[hidden]{display:none!important}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:var(--ink);cursor:pointer;padding:0;touch-action:none}
+button:active{transform:scale(.94)}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#hud{position:fixed;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;pointer-events:none;padding:max(14px,var(--st)) max(16px,var(--sr)) 0 max(16px,var(--sl))}
+#hud>button{pointer-events:auto;flex:none;width:60px;height:60px;padding:10px;border-radius:50%;border:4px solid var(--ink);background:var(--cream)}
+#hud>i{flex:1}
+#snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
+#name{position:fixed;z-index:2;left:50%;top:max(18px,var(--st));transform:translateX(-50%);max-width:calc(100% - 190px);white-space:nowrap;padding:.35em 1em;font-size:clamp(20px,3.6vmin,32px);background:var(--cream);border:4px solid var(--ink);border-radius:99px}
+.big{border:5px solid var(--ink);border-radius:99px;background:var(--cream);box-shadow:0 7px 0 var(--ink);padding:.5em 1.1em;font-size:clamp(20px,3.8vmin,34px);white-space:nowrap}
+.big:active{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+.go{background:#ffd23c}.red{background:#ff6a5a}.green{background:#8fe06a}
+.row{position:fixed;z-index:2;left:0;right:0;bottom:max(22px,var(--sb));display:flex;justify-content:center;gap:clamp(10px,2vw,24px)}
+#panel{position:fixed;z-index:2;right:max(12px,var(--sr));top:calc(max(14px,var(--st)) + 72px);bottom:max(14px,var(--sb));width:54%;display:flex;flex-direction:column;gap:10px}
+#tabs{display:flex;gap:6px}
+#tabs button{flex:1 1 0;min-width:0;aspect-ratio:1;max-height:70px;padding:4px;border:4px solid var(--ink);border-radius:16px;background:#e9dcbc}
+#tabs button[aria-selected=true]{background:#ffd23c;box-shadow:0 4px 0 var(--ink)}
+canvas.t{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#grid{flex:1;min-height:0;display:grid;gap:8px;padding:10px;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);background:#fff6dcdd;border:4px solid var(--ink);border-radius:24px}
+#grid button{min-width:0;min-height:0;padding:5px;border:4px solid #0000;border-radius:18px;background:#fff}
+#grid button[aria-pressed=true]{border-color:var(--ink);background:#ffe98a}
+#grid button.no{background:#d8ccb4}
+#cols{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+#cols button{height:clamp(30px,5.4vh,46px);border:4px solid var(--ink);border-radius:14px}
+#cols button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #fff}
+#cols #all{padding:1px;background:var(--cream)}
+#acts{display:flex;gap:10px}#acts .big{flex:1;padding:.42em .3em;box-shadow:0 5px 0 var(--ink)}#acts .sq{flex:0 0 72px}#acts svg{height:1.2em}
+#pick{position:fixed;z-index:1;inset:0;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:clamp(8px,1.6vmin,18px);padding:calc(max(14px,var(--st)) + 72px) 16px max(16px,var(--sb))}
+#pick button{width:min(22%,31vh);height:29%;max-height:270px;display:flex;flex-direction:column;align-items:center;padding:4px 6px 6px;border:5px solid var(--ink);border-radius:24px;background:var(--cream);box-shadow:0 6px 0 var(--ink)}
+#pick canvas{flex:1;min-height:0}#pick span{font-size:clamp(14px,2.5vmin,24px);white-space:nowrap}#pick i{font-style:normal;color:#d9cba8;font-size:clamp(14px,2.4vmin,22px);line-height:1;-webkit-text-stroke:1px var(--ink)}#pick b{color:#ffc21f;font-weight:400}
+#pick .next{background:#ffe98a;animation:nudge 1s infinite alternate ease-in-out}
+@keyframes nudge{to{transform:scale(1.05)}}
+#moves{position:fixed;z-index:2;left:0;right:0;bottom:max(14px,var(--sb));display:flex;justify-content:center;gap:clamp(8px,1.4vw,18px);padding:0 14px}
+#moves button{position:relative;overflow:hidden;width:min(18.500%,170px);height:clamp(92px,16vmin,132px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:5px;border:5px solid var(--ink);border-radius:26px;background:var(--cream);box-shadow:0 6px 0 var(--ink);font-size:clamp(14px,2.5vmin,23px);white-space:nowrap}
+#moves button canvas{flex:1;min-height:0}
+#moves u{position:absolute;inset:0;background:#2b1a2e66;transform-origin:0 0;transform:scaleY(0);pointer-events:none}
+#moves.off button.m{opacity:.5}
+#team{background:linear-gradient(#ffd23c,#ff9640)!important}
+#team svg{flex:1;min-height:0}
+#shout{position:fixed;z-index:4;left:0;right:0;margin:auto;width:max-content;bottom:calc(max(14px,var(--sb)) + clamp(92px,16vmin,132px) + 18px);animation:nudge .3s infinite alternate;font-size:clamp(30px,6.4vmin,58px)}
+#shout svg{display:inline-block;width:1.1em;height:1.1em;vertical-align:-.2em;margin-right:.2em}
+#sure{position:fixed;z-index:6;inset:0;display:grid;place-content:center;justify-items:center;gap:26px;background:#2b1a2e99;color:var(--cream);font-size:clamp(26px,5vmin,44px);text-align:center}
+#sure div{display:flex;gap:24px}
+@media(orientation:landscape){#name.b{left:22%;max-width:26%;min-width:0;top:calc(max(14px,var(--st)) + 72px)}}
+@media(orientation:portrait){#panel{left:12px;width:auto;top:47%}#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#pick button{width:30%;height:21%}#pick{align-content:center}}
+@media(max-height:560px){#acts .big,.big{font-size:18px}#panel{gap:5px;top:max(8px,var(--st));width:50%;margin-right:70px}#grid{padding:4px;gap:4px}#cols button{height:22px;border-width:2px}#tabs button{max-height:40px;padding:1px;border-width:3px}}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+html.real :is(#name,#tabs button,#moves button,#pick button,#cols button,#grid){border:1px solid rgba(255,255,255,.75)!important;box-shadow:0 1px 2px rgba(0,0,0,.35),0 5px 14px rgba(0,0,0,.32),inset 0 1px 1px rgba(255,255,255,.7)!important}
+html.real #tabs button[aria-selected=true],html.real #grid button[aria-pressed=true]{background:#ffdf80;box-shadow:0 0 0 3px #fff,0 3px 10px rgba(0,0,0,.4)!important}
+html.real #cols button[aria-pressed=true]{outline:4px solid #fff}
+</style>
+<script src="../real/real.js?v=2"></script>
+</head>
+<body>
+<canvas id="c" aria-label="You are a trainer. Build a friend from many pieces, then fight monsters together."></canvas>
+<div id="hud">
+  <button id="back" aria-label="Back"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></button><i></i>
+  <button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
+</div>
+<button id="name" aria-label="Change the name"></button>
+<div id="home" class="row"><button class="big green" id="bnew">+ New</button><button class="big" id="bfix">Change</button><button class="big" id="bme">Me</button><button class="big go" id="bfight">Fight!</button></div>
+<div id="panel"><div id="tabs" role="tablist"></div><div id="grid"></div><div id="cols"></div>
+  <div id="acts"><button class="big sq" id="bin" aria-label="Say goodbye to this friend"><svg viewBox="0 0 32 32"><path d="M6 9H26M12 9V5H20V9M8 9L10 28H22L24 9M14 14V23M18 14V23"/></svg></button><button class="big" id="dice">Surprise!</button><button class="big go" id="done">Done</button></div></div>
+<div id="pick"></div>
+<div id="moves"></div>
+<button id="shout" class="big" hidden></button>
+<div id="after" class="row"><button class="big green" id="wear">Put it on!</button><button class="big" id="ahome">Home</button><button class="big go" id="again">Next monster</button></div>
+<div id="sure" hidden><span>Say goodbye to<br><b id="who" style="font-weight:400"></b>?</span><div><button class="big" id="no">Keep</button><button class="big red" id="yes">Goodbye</button></div></div>
+<script src="parts.js?v=1"></script>
+<script src="game.js?v=1"></script>
+</body>
+</html>

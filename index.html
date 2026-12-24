@@ -60,6 +60,7 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="grow/"><img src="icon-grow.png" alt="" draggable="false"><span>Eat and grow</span></a>
 <a href="lunch/"><img src="icon-lunch.png" alt="" draggable="false"><span>Runaway lunch</span></a>
 <a href="bubbles/"><svg viewBox="0 0 200 200" aria-hidden="true" style="background:#8fdcf5" stroke="#2b1a2e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"><circle cx="164" cy="38" r="25" fill="#ffb3cb"/><circle cx="30" cy="170" r="21" fill="#ffe58a"/><circle cx="172" cy="170" r="15" fill="#c9a6f3"/><circle cx="96" cy="104" r="76" fill="#d5f4ff"/><g transform="translate(90 118) scale(.82)"><path d="M-64 -30C-50 -14 -30 -12 -6 -12C20 -12 50 -10 62 4C56 48 -52 50 -58 4Z" fill="#ffd93b"/><circle cx="34" cy="-34" r="30" fill="#ffd93b"/><path d="M-40 0C-24 -10 6 -6 12 8C4 26 -30 26 -40 0Z" fill="#ffb92e"/><path d="M58 -42C76 -46 90 -38 88 -30C82 -22 66 -22 58 -26Z" fill="#ff8a1f"/><circle cx="40" cy="-42" r="7" fill="#2b1a2e" stroke="none"/></g><path d="M40 84Q50 56 76 48" fill="none" stroke="#fff" stroke-width="13"/><path d="M150 30Q156 24 163 24" fill="none" stroke="#fff" stroke-width="6"/></svg><span>Baby bubbles</span></a>
+<a href="build/"><img src="icon-build.png" alt="" draggable="false"><span>Build a buddy</span></a>
 </nav>
 </main>
 <button id="look" role="switch" aria-checked="false" aria-label="Realistic pictures"><i><svg viewBox="0 0 200 200" aria-hidden="true" stroke="#2b1a2e" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" style="background:#aee7f5"><path d="M100 62V44"/><path d="M100 46Q134 8 156 40Q126 58 100 46ZM100 46Q72 16 54 38Q76 56 100 46Z" fill="#4fb84a"/><ellipse cx="100" cy="122" rx="70" ry="62" fill="#7fd858"/><ellipse cx="100" cy="154" rx="42" ry="24" fill="#d9f7b0" stroke="none"/><g fill="#2b1a2e" stroke="none"><ellipse cx="74" cy="110" rx="11" ry="13"/><ellipse cx="126" cy="110" rx="11" ry="13"/></g><path d="M84 134Q100 150 116 134" fill="none"/></svg>Cartoon</i><i><img src="real/icon-look.jpg" alt="" draggable="false">Real</i></button>
@@ -124,6 +125,6 @@ addEventListener('load',check); setInterval(() => { if(!document.hidden) check()
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>
-<script>if(REAL) document.write('<script src="menu-real.js?v=4"><\/script>');</script>
+<script>if(REAL) document.write('<script src="menu-real.js?v=5"><\/script>');</script>
 </body>
 </html>
