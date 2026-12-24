@@ -1,42 +1,7 @@
-/* The drawings. The paper is 600 by 600, with 0,0 at the top left.
-   Each drawing has steps (the words, then the lines to draw) and fills: a point inside a closed area and the color the example has there.
-   To add one, copy a drawing and change it. The helpers make lines, and "hide" cuts away the part of a line that is behind another shape,
-   so that nothing has to be rubbed out:
-     p('M.. L.. Q.. C.. Z')   a line written like an SVG path (big letters only)
-     c(x, y, r)  e(x, y, rx, ry)  box(x, y, w, h, round)   circle, oval, box
-     both(line)               the line and its mirror image
-     hide(line, shape, ...)   only the part outside the shapes
-     keep(line, shape)        only the part inside the shape */
-const DRAWINGS = (() => {
-  const p = d => { // to a list of lines, each a list of points about 2 apart
-    const t = d.match(/[MLQCZ]|-?[\d.]+/g), out = []; let i = 0, cur, at, cmd; const n = () => +t[i++];
-    const curve = (len,f) => { const k = Math.max(1,Math.ceil(len/2)); for(let j=1;j<=k;j++) cur.push(f(j/k)); at = cur[cur.length-1]; };
-    const line = b => { const a = at; curve(Math.hypot(b[0]-a[0],b[1]-a[1]),u => [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]); };
-    const far = (...q) => q.slice(1).reduce((s,b,j) => s+Math.hypot(b[0]-q[j][0],b[1]-q[j][1]),0);
-    while(i<t.length){
-      if(/[A-Z]/.test(t[i])) cmd = t[i++];
-      if(cmd==='M'){ at = [n(),n()]; out.push(cur = [at]); cmd = 'L'; }
-      else if(cmd==='L') line([n(),n()]);
-      else if(cmd==='Z') line(cur[0]);
-      else if(cmd==='Q'){ const a = at, b = [n(),n()], d = [n(),n()]; curve(far(a,b,d),u => [0,1].map(k => (1-u)**2*a[k]+2*u*(1-u)*b[k]+u*u*d[k])); }
-      else if(cmd==='C'){ const a = at, b = [n(),n()], d = [n(),n()], z = [n(),n()]; curve(far(a,b,d,z),u => [0,1].map(k => (1-u)**3*a[k]+3*u*(1-u)**2*b[k]+3*u*u*(1-u)*d[k]+u**3*z[k])); }
-    }
-    return out;
-  };
-  const e = (x,y,rx,ry) => { const k = Math.ceil(3.2*Math.max(rx,ry,4)), l = []; for(let i=0;i<=k;i++){ const a = i/k*2*Math.PI-Math.PI/2; l.push([x+Math.cos(a)*rx,y+Math.sin(a)*ry]); } return [l]; };
-  const c = (x,y,r) => e(x,y,r,r);
-  const box = (x,y,w,h,r) => p(`M${x+r} ${y} L${x+w-r} ${y} Q${x+w} ${y} ${x+w} ${y+r} L${x+w} ${y+h-r} Q${x+w} ${y+h} ${x+w-r} ${y+h} L${x+r} ${y+h} Q${x} ${y+h} ${x} ${y+h-r} L${x} ${y+r} Q${x} ${y} ${x+r} ${y} Z`);
-  const flip = l => l.map(a => a.map(([x,y]) => [600-x,y])), both = l => [...l,...flip(l)];
-  const star = (x,y,r) => { const q = []; for(let i=0;i<10;i++){ const a = i*Math.PI/5-Math.PI/2, k = i%2 ? r*.45 : r; q.push((x+Math.cos(a)*k).toFixed(1)+' '+(y+Math.sin(a)*k).toFixed(1)); } return p('M'+q.join(' L')+' Z'); };
-  const inside = (s,[x,y]) => { let on = false; for(const l of s) for(let i=0,j=l.length-1;i<l.length;j=i++) if((l[i][1]>y)!==(l[j][1]>y) && x<(l[j][0]-l[i][0])*(y-l[i][1])/(l[j][1]-l[i][1])+l[i][0]) on = !on; return on; };
-  const cut = (l,ok) => l.flatMap(a => { const runs = []; let r = null; a.forEach((q,i) => { if(ok(q)){ if(!r) runs.push(r = i && !ok(a[i-1]) ? [a[i-1]] : []); r.push(q); } else { if(r) r.push(q); r = null; } });
-    if(runs.length>1 && ok(a[0]) && ok(a[a.length-1]) && Math.hypot(a[0][0]-a[a.length-1][0],a[0][1]-a[a.length-1][1])<1) runs[0] = [...runs.pop(),...runs[0]]; // a circle that starts in the middle of what shows
-    return runs.filter(r => r.length>2); });
-  const hide = (l,...s) => cut(l,q => !s.some(o => inside(o,q))), keep = (l,s) => cut(l,q => inside(s,q));
-
-  const list = [], add = (id,name,hello,steps,fills) => list.push({id,name,hello,fills,steps:steps.map(([say,...l]) => ({say,lines:l.flat()}))});
-  const INK = '#2b1a2e', W = '#ffffff';
-
+/* The first twelve drawings. lines.js explains how they are written. */
+{
+const {p,e,c,box,both,star,hide,keep,on,tube,bumpy,Group,add,two} = Lines, INK = '#2b1a2e', W = '#ffffff';
+  Group('Animals');
   { // ---------- Tiger ----------
     const head = e(300,205,140,118), muzzle = e(300,260,66,44), paw = both(e(234,534,50,26)), body = p('M215 285 C160 360 160 470 192 530 L408 530 C440 470 440 360 385 285 Z');
     const O = '#ff9a2e';
@@ -49,8 +14,9 @@ const DRAWINGS = (() => {
       ['Now the body and the legs',hide(p('M215 285 C160 360 160 470 192 530 M385 285 C440 360 440 470 408 530'),head,paw),hide(p('M260 534 L340 534'),paw),hide(both(p('M266 530 L266 420')),paw)],
       ['Add a curly tail',hide(p('M400 520 C500 545 570 470 536 385 C524 358 486 370 494 398 C510 445 480 485 412 478'),body,paw)],
       ['Last, the stripes!',keep(p('M280 70 L300 142 L320 70'),head),keep(both(p('M228 70 L254 132 L264 70')),head),keep(both(p('M150 158 L206 180 L150 196')),head),keep(both(p('M150 372 L220 386 L150 402 M150 432 L222 444 L150 460')),body),keep(p('M568 440 L506 424 M556 474 L496 452'),p('M400 520 C500 545 570 470 536 385 C524 358 486 370 494 398 C510 445 480 485 412 478 Z'))]
-    ],[[300,170,O],[165,85,O],[435,85,O],[188,104,'#ffc4d6'],[412,104,'#ffc4d6'],[238,186,INK],[362,186,INK],[265,252,W],[300,248,'#ff7f9f'],[215,540,'#fff2dc'],[385,540,'#fff2dc'],[300,420,O],[520,400,O],[528,452,INK],[470,500,O],[300,100,INK],[246,104,INK],[354,104,INK],[176,177,INK],[424,177,INK],[186,387,INK],[414,387,INK],[186,446,INK],[414,446,INK]]);
+    ],[[300,170,O],[165,85,O],[435,85,O],[188,104,'#ffc4d6'],[412,104,'#ffc4d6'],[238,186,INK],[362,186,INK],[265,252,W],[300,248,'#ff7f9f'],[215,540,'#fff2dc'],[385,540,'#fff2dc'],[300,420,O],[528,452,INK],[470,500,O],[300,100,INK],[246,104,INK],[354,104,INK],[176,177,INK],[424,177,INK],[186,387,INK],[414,387,INK],[186,446,INK],[414,446,INK]]);
   }
+  Group('Dinosaurs and magic');
   { // ---------- T. rex ----------
     const head = p('M285 110 C285 55 335 42 390 50 C450 56 495 80 494 120 C493 160 440 172 390 172 C330 175 285 165 285 110 Z');
     const body = p('M300 120 C285 200 250 255 200 300 C150 345 95 360 35 345 C80 420 150 460 230 465 C330 475 410 430 408 330 C406 260 375 220 385 160 Z'), G = '#6cc544';
@@ -64,6 +30,7 @@ const DRAWINGS = (() => {
       ['Add spikes and spots',hide(p('M300 158 L243 160 L275 225 L208 220 L238 282 L164 266 L185 328 L108 298 L122 362'),body,head),c(262,320,17),c(210,365,14),c(280,385,13),c(145,395,11)]
     ],[[330,140,G],[352,96,W],[371,98,INK],[462,92,INK],[448,150,W],[423,153,W],[330,300,G],[240,520,G],[345,520,G],[430,270,G],[264,175,'#ff8a1f'],[226,235,'#ff8a1f'],[180,285,'#ff8a1f'],[125,320,'#ff8a1f'],[262,320,'#3f8f2a'],[210,365,'#3f8f2a'],[280,385,'#3f8f2a'],[145,395,'#3f8f2a']]);
   }
+  Group('Things that go');
   { // ---------- Rocket ----------
     const body = p('M300 50 C380 130 390 250 380 420 L220 420 C210 250 220 130 300 50 Z');
     add('rocket','rocket','Three, two, one, blast off!',[
@@ -75,6 +42,7 @@ const DRAWINGS = (() => {
       ['Fill the sky with stars',star(110,140,34),star(490,200,38),star(75,330,24),star(500,60,22)]
     ],[[300,110,'#e8402f'],[300,190,'#f4f7fb'],[300,400,'#e8402f'],[300,250,'#8fdcf5'],[300,215,'#ffd23c'],[185,390,'#2f8fe8'],[415,390,'#2f8fe8'],[300,436,'#9aa3ad'],[255,490,'#ff8a1f'],[300,485,'#ffe03c'],[110,140,'#ffe03c'],[490,200,'#ffe03c'],[75,330,'#ffe03c'],[500,60,'#ffe03c']]);
   }
+  Group('Under the sea');
   { // ---------- Shark ----------
     const body = p('M90 300 C170 180 400 170 550 290 C440 410 200 400 90 300 Z'), B = '#6fa8cf';
     add('shark','shark','Chomp chomp!',[
@@ -87,17 +55,19 @@ const DRAWINGS = (() => {
       ['Blow some bubbles',c(545,205,17),c(572,160,12),c(535,125,20)]
     ],[[250,270,B],[55,280,B],[325,190,B],[300,420,B],[452,258,INK],[488,316,W],[470,318,W],[452,316,W],[280,360,'#eef6fb'],[545,205,'#c9effa'],[572,160,'#c9effa'],[535,125,'#c9effa']]);
   }
+  Group('Animals');
   { // ---------- Butterfly ----------
     const body = e(300,325,22,112), head = c(300,186,32), wing = p('M290 270 C240 130 90 90 70 190 C55 280 190 330 290 312 Z');
     add('butterfly','butterfly','Flutter, flutter!',[
       ['Draw a long thin body and a round head',body,hide(head,body)],
       ['A happy face and two curly feelers',both(c(289,182,4)),p('M288 196 Q300 208 312 196'),hide(both(p('M290 165 C278 110 245 90 215 108')),head)],
       ['Two big wings on top',hide(both(wing),body,head)],
-      ['Two smaller wings below',hide(both(p('M292 315 C180 330 105 390 150 462 C190 520 280 450 295 385')),body,wing,flip(wing))],
+      ['Two smaller wings below',hide(both(p('M292 315 C180 330 105 390 150 462 C190 520 280 450 295 385')),body,wing,both(wing))],
       ['Put big dots on the wings',both(c(145,200,30)),both(c(188,420,26)),both(c(222,262,15))],
       ['Stripes on the body',keep(p('M260 270 Q300 284 340 270 M260 315 Q300 329 340 315 M260 360 Q300 374 340 360'),body)]
     ],[[300,175,'#ffd9b8'],[300,245,'#8a5530'],[300,298,'#ffd23c'],[300,345,'#8a5530'],[300,400,'#ffd23c'],[110,240,'#ff6fae'],[490,240,'#ff6fae'],[235,370,'#a765d8'],[365,370,'#a765d8'],...[145,455].flatMap(x => [[x,200,'#ffe03c']]),[188,420,'#8fdcf5'],[412,420,'#8fdcf5'],[222,262,'#ffffff'],[378,262,'#ffffff']]);
   }
+  Group('Things that go');
   { // ---------- Race car ----------
     const wheels = [...c(170,420,56),...c(430,420,56)], body = p('M70 434 L58 375 Q65 342 130 332 L470 322 Q545 336 552 390 L546 434 Z');
     add('car','race car','Vroom, vroom!',[
@@ -110,6 +80,7 @@ const DRAWINGS = (() => {
       ['Road and speed lines. Go, go, go!',p('M20 477 L580 477'),p('M10 365 L42 365 M4 395 L46 395 M14 425 L50 425')]
     ],[[170,420,'#e6e9ee'],[430,420,'#e6e9ee'],[170,380,'#4a4550'],[430,380,'#4a4550'],[240,400,'#e8402f'],[300,248,'#e8402f'],[270,290,'#bfeaf8'],[335,290,'#bfeaf8'],[60,278,'#2f8fe8'],[522,366,'#ffe03c'],[285,390,W]]);
   }
+  Group('Animals');
   { // ---------- Penguin ----------
     const body = p('M300 90 C400 90 450 220 450 340 C450 460 390 520 300 520 C210 520 150 460 150 340 C150 220 200 90 300 90 Z');
     add('penguin','penguin','Waddle, waddle!',[
@@ -121,6 +92,7 @@ const DRAWINGS = (() => {
       ['A bow tie and two buttons',both(p('M300 320 L258 296 L258 344 Z')),c(300,378,9),c(300,418,9)]
     ],[[300,120,'#35425e'],[300,460,W],[256,214,INK],[344,214,INK],[300,258,'#ff9a2e'],[110,390,'#35425e'],[490,390,'#35425e'],[210,540,'#ff9a2e'],[390,540,'#ff9a2e'],[272,320,'#e8402f'],[328,320,'#e8402f'],[300,378,INK],[300,418,INK]]);
   }
+  Group('Animals');
   { // ---------- Elephant ----------
     const ear = e(336,222,70,92), head = c(412,210,90), body = e(220,330,160,115), GR = '#a9b7c9';
     add('elephant','elephant','Toot toot!',[
@@ -133,6 +105,7 @@ const DRAWINGS = (() => {
       ['A little tail',hide(p('M75 300 Q28 330 38 388'),body),e(38,404,10,16)]
     ],[[336,222,'#f3b9cb'],[430,150,GR],[520,340,GR],[440,186,INK],[200,330,GR],[134,480,GR],[314,480,GR],[123,532,W],[147,532,W],[303,532,W],[327,532,W],[38,404,'#5d6b80']]);
   }
+  Group('Fun things');
   { // ---------- Robot ----------
     const head = box(200,90,200,140,26), arm = p('M190 280 L122 300 L92 380 L128 392 L152 332 L190 322 Z'), body = box(180,250,240,180,22);
     add('robot','robot','Beep boop!',[
@@ -140,11 +113,12 @@ const DRAWINGS = (() => {
       ['Two round eyes and a mouth',both(c(255,146,25)),both(c(255,146,10)),box(250,190,100,22,5),p('M275 190 L275 212 M300 190 L300 212 M325 190 L325 212')],
       ['An antenna and two ears',p('M300 90 L300 58'),c(300,44,14),hide(both(box(174,130,40,54,8)),head)],
       ['A bigger box for the body',p('M280 230 L280 250 M320 230 L320 250'),body],
-      ['Two bendy arms',hide(both(arm),body),hide(both(c(108,408,28)),arm,flip(arm))],
+      ['Two bendy arms',hide(both(arm),body),hide(both(c(108,408,28)),arm,both(arm))],
       ['Legs and feet',both(p('M222 430 L222 508 M266 430 L266 508')),both(p('M204 548 Q204 508 244 508 Q284 508 284 548 Z'))],
       ['A heart and some buttons',p('M300 356 C240 316 262 270 300 302 C338 270 360 316 300 356 Z'),c(240,396,14),c(300,396,14),c(360,396,14)]
     ],[[300,120,'#8fc7e8'],[237,146,W],[363,146,W],[255,146,INK],[345,146,INK],[262,201,W],[287,201,W],[312,201,W],[337,201,W],[300,44,'#e8402f'],[186,156,'#ffd23c'],[414,156,'#ffd23c'],[300,240,'#9aa3ad'],[210,300,'#8fc7e8'],[130,320,'#b9c3cc'],[470,320,'#b9c3cc'],[108,412,'#ffd23c'],[492,412,'#ffd23c'],[244,470,'#b9c3cc'],[356,470,'#b9c3cc'],[244,530,'#ffd23c'],[356,530,'#ffd23c'],[300,325,'#ff5f7f'],[240,396,'#6cc544'],[300,396,'#ff8a1f'],[360,396,'#e8402f']]);
   }
+  Group('Dinosaurs and magic');
   { // ---------- Longneck ----------
     const head = e(140,120,64,44), body = e(340,380,150,95), P = '#8f7fe0', D = '#5f4fb8';
     add('longneck','longneck','Hello up there!',[
@@ -157,6 +131,7 @@ const DRAWINGS = (() => {
       ['Lots of spots',c(330,340,24),c(395,385,19),c(275,390,17),c(340,420,13),c(178,230,11),c(192,290,13)]
     ],[[165,120,P],[420,340,P],[165,200,P],[275,500,P],[415,500,P],[520,410,P],[128,108,INK],[330,340,D],[395,385,D],[275,390,D],[340,420,D],[178,230,D],[192,290,D],[263,537,W],[287,537,W],[403,537,W],[427,537,W]]);
   }
+  Group('Under the sea');
   { // ---------- Octopus ----------
     add('octopus','octopus','Eight arms for hugs!',[
       ['Draw a big round head, open at the bottom',p('M170 300 C140 70 460 70 430 300')],
@@ -168,6 +143,7 @@ const DRAWINGS = (() => {
       ['Spots, and some bubbles',c(300,166,15),c(260,176,10),c(340,176,10),c(500,170,19),c(530,120,13),c(95,210,16),c(70,160,11)]
     ],[[300,250,'#ff7f6e'],[228,208,W],[372,208,W],[252,222,INK],[348,222,INK],[300,166,'#ffc36e'],[260,176,'#ffc36e'],[340,176,'#ffc36e'],[500,170,'#c9effa'],[530,120,'#c9effa'],[95,210,'#c9effa'],[70,160,'#c9effa']]);
   }
+  Group('Animals');
   { // ---------- Turtle ----------
     const shell = p('M110 380 C120 170 420 170 430 380 Z'), head = e(492,306,56,46), leg = [...p('M150 370 L145 440 Q145 457 165 457 L198 457 Q213 457 213 440 L215 370 Z'),...p('M325 370 L325 440 Q325 457 342 457 L378 457 Q393 457 393 440 L390 370 Z')], S = '#4fae5a', L = '#a8dd6a';
     add('turtle','turtle','Slow and steady!',[
@@ -179,5 +155,4 @@ const DRAWINGS = (() => {
       ['Grass, and a flower to eat',hide(p('M30 457 L570 457'),leg),p('M510 457 L510 418'),c(510,406,12),hide(c(510,384,14),c(510,406,12)),hide(c(488,406,14),c(510,406,12),c(510,384,14)),hide(c(532,406,14),c(510,406,12),c(510,384,14))]
     ],[[270,300,'#ffd23c'],[230,240,S],[310,240,S],[170,330,S],[370,330,S],[270,362,S],[490,280,L],[438,340,L],[508,294,INK],[180,420,L],[360,420,L],[92,374,L],[510,406,'#ffd23c'],[510,378,'#ff6fae'],[482,408,'#ff6fae'],[538,408,'#ff6fae']]);
   }
-  return list;
-})();
+}

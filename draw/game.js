@@ -39,13 +39,15 @@ function stain(mark,color){ // a colored copy of the marked area, a little bigge
   q.drawImage(m,0,0); q.globalCompositeOperation = 'source-in'; q.fillStyle = hue(q,color); q.fillRect(0,0,N,N); return o;
 }
 // The finished example: the lines with every fill done
-const examples = {};
+let lastDone = null; // only the newest is kept: a big picture each, and there are many
 function example(d){
-  if(examples[d.id]) return examples[d.id];
+  if(lastDone?.d===d) return lastDone.k;
   const lines = d.steps.flatMap(s => s.lines), wall = walls(c => { c.lineWidth = 6; trace(c,lines); c.stroke(); }), k = sheet(), c = round(k.getContext('2d'));
-  for(const [x,y,color] of d.fills){ const at = open(wall,x,y), m = new Uint8Array(N*N); if(at && flood(wall,at[0],at[1],m,1)) c.drawImage(stain(m,color),0,0); }
+  const mark = new Uint8Array(N*N), hues = [...new Set(d.fills.map(f => f[2]))];
+  for(const [x,y,color] of d.fills){ const at = open(wall,x,y); if(at) flood(wall,at[0],at[1],mark,hues.indexOf(color)+1); }
+  hues.forEach((h,i) => c.drawImage(stain(mark.map(v => v===i+1 ? 1 : 0),h),0,0));
   if(REAL) pencil(c);
-  c.strokeStyle = DARK; c.lineWidth = REAL ? 6 : 8; trace(c,lines); c.stroke(); return examples[d.id] = k;
+  c.strokeStyle = DARK; c.lineWidth = REAL ? 6 : 8; trace(c,lines); c.stroke(); lastDone = {d,k}; return k;
 }
 function pencil(c){ // colored pencil: slanted strokes of light and dark, and soft shade towards the bottom
   let s = 7; const r = () => (s = s*16807%2147483647)/2147483647; c.save(); c.globalCompositeOperation = 'source-atop'; c.lineWidth = 2;
@@ -185,9 +187,22 @@ function layout(){
   const side = innerWidth>innerHeight ? Math.min(h,w-76-16-Math.max(230,w*.24)) : Math.min(w,h-Math.max(220,Math.min(330,innerHeight*.3))); document.documentElement.style.setProperty('--side',Math.max(180,side)+'px');
 }
 addEventListener('resize',layout);
-function picker(){ art = null; demo++; only('pick'); for(const b of $('cards').children) b.classList.toggle('on',!!saved[b.dataset.id]); }
-DRAWINGS.forEach((o,i) => { const b = document.createElement('button'), k = sheet(); b.className = 'card'; b.dataset.id = o.id; b.style.setProperty('--tilt',[-1.2,.8,-.5,1.3][i%4]+'deg'); b.append(k,title(o.name)); b.onclick = () => { audio(); begin(o.id); }; $('cards').append(b); });
-let turn = 0; (function fillCards(){ const o = DRAWINGS[turn++]; if(!o) return; $('cards').children[turn-1].firstChild.getContext('2d').drawImage(example(o),0,0); setTimeout(fillCards,0); })();
+// The picking screen: a row of buttons for the groups, then every group with its cards. A card is only painted when it is about to be seen.
+const cards = {}, groups = {}, wait = []; let painting = false;
+const painter = new IntersectionObserver(l => { for(const e of l) if(e.isIntersecting){ painter.unobserve(e.target); wait.push(e.target); if(!painting){ painting = true; setTimeout(paintCard,0); } } },{rootMargin:'500px'});
+function paintCard(){ // the one nearest the middle of the screen first; stops while a drawing is open, so that the pen stays quick
+  painting = wait.length>0 && !$('pick').hidden; if(!painting) return;
+  const far = b => { const q = b.getBoundingClientRect(); return Math.abs((q.top+q.bottom-innerHeight)/2); }, b = wait.reduce((a,x) => far(x)<far(a) ? x : a); wait.splice(wait.indexOf(b),1);
+  b.firstChild.getContext('2d').drawImage(example(DRAWINGS.find(o => o.id===b.dataset.id)),0,0,300,300); setTimeout(paintCard,0);
+}
+function section(name){ const h = document.createElement('h2'), box = document.createElement('div'), b = document.createElement('button'); h.textContent = b.textContent = name; box.className = 'cards'; b.className = 'pill'; b.onclick = () => { tick(); $('pick').scrollTo({top:h.offsetTop-$('top').offsetHeight-6,behavior:'smooth'}); }; $('tabs').append(b); $('cards').append(h,box); return {h,box,b}; }
+const going = section('Keep going');
+DRAWINGS.forEach((o,i) => { const b = cards[o.id] = document.createElement('button'), k = sheet(300); b.className = 'card'; b.dataset.id = o.id; b.style.setProperty('--tilt',[-1.2,.8,-.5,1.3][i%4]+'deg'); b.append(k,title(o.name)); b.onclick = () => { audio(); begin(o.id); }; (groups[o.group] ||= section(o.group)).box.append(b); painter.observe(b); });
+function picker(){ // unfinished drawings move to the front
+  art = null; demo++; only('pick'); for(const o of DRAWINGS){ const b = cards[o.id], on = !!saved[o.id]; (on ? going : groups[o.group]).box.append(b); b.classList.toggle('on',on); }
+  if(!painting) paintCard();
+  going.h.hidden = going.box.hidden = going.b.hidden = !Object.keys(saved).length;
+}
 
 // ---------- The finished drawing comes alive ----------
 let shown = null, run = 0, hop = -9e9;
@@ -203,7 +218,7 @@ function alive(pic){
   });
 }
 function reveal(pic,o,fresh){
-  shown = {...o,fresh}; const t = DRAWINGS.find(x => x.id===o.kind); $('wow').textContent = fresh ? `You drew a ${t.name}!`.replace('a e','an e').replace('a o','an o') : t.hello;
+  shown = {...o,fresh}; const t = DRAWINGS.find(x => x.id===o.kind); $('wow').textContent = fresh ? `You drew ${/^[aeio]/.test(t.name) ? 'an' : 'a'} ${t.name}!` : t.hello;
   $('again').hidden = $('another').hidden = !fresh; $('trash').hidden = fresh; only('party'); hop = performance.now(); alive(pic); boing(); speak(fresh ? $('wow').textContent+' '+t.hello : t.hello); if(fresh){ fanfare(); confetti(); }
 }
 $('frame').onclick = () => { if(performance.now()-hop<600) return; hop = performance.now(); boing(); speak(DRAWINGS.find(x => x.id===shown.kind).hello); };

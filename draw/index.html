@@ -32,6 +32,9 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:16px}h1{margin:0;f
 .card{position:relative;display:grid;gap:6px;padding:8px 8px 12px;font-size:clamp(20px,3vmin,28px);text-align:center;background:#fff;border:5px solid var(--ink);border-radius:24px}
 .card:active{transform:scale(.96)}.card :is(canvas,img){display:block;width:100%;aspect-ratio:1;pointer-events:none}
 .card.on::after{content:"Keep going";position:absolute;right:-6px;top:-6px;padding:.35em .7em;font-size:.75em;background:#7ed957;border:4px solid var(--ink);border-radius:99px;transform:rotate(4deg)}
+#pick{padding-top:0}#top{position:sticky;z-index:3;top:0;margin:0 calc(-1*var(--pr)) 0 calc(-1*var(--pl));padding:var(--pt) var(--pr) 12px var(--pl);background:#ffb84d}#top header{margin-bottom:12px}
+#tabs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;padding:2px 0}#tabs::-webkit-scrollbar{display:none}#tabs .pill{flex:none;height:50px;padding:0 18px;font-size:clamp(17px,2.4vmin,22px)}
+#cards h2{margin:22px 0 14px;font-size:clamp(26px,4.4vmin,38px);font-weight:400}#cards h2:first-of-type{margin-top:6px}
 #empty{font-size:30px;text-align:center;margin:20vh auto 0;max-width:15em}
 #easel{display:grid;touch-action:none;gap:16px;grid-template:"paper panel" 1fr/auto minmax(0,1fr);background:#ffb84d}
 #paper{grid-area:paper;position:relative;width:var(--side);height:var(--side);background:#fff;border:5px solid var(--ink);border-radius:20px;overflow:hidden;cursor:crosshair;align-self:center;margin-left:76px}
@@ -67,8 +70,9 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:16px}h1{margin:0;f
 :focus-visible{outline:4px solid #ffd23c;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){#next.ready{animation:none;background:#ffe03c}}
 /* the realistic look: a wooden desk, thick paper and paint pots */
-.real body,.real section{background:var(--wood,#7a5230) 0 0/480px!important}.real h1,.real #say,.real #empty{color:#fff8ea;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.real body,.real section{background:var(--wood,#7a5230) 0 0/480px!important}.real h1,.real #cards h2,.real #say,.real #empty{color:#fff8ea;text-shadow:0 2px 6px rgba(0,0,0,.8)}
 .real :is(#paper,#show,.card){border:0!important;border-radius:3px;background-color:#fdfbf5!important;box-shadow:0 1px 2px rgba(0,0,0,.5),0 10px 24px rgba(0,0,0,.45)!important}
+.real #top{background:var(--wood,#7a5230) 0 0/480px;box-shadow:0 4px 12px rgba(0,0,0,.5)}
 .real .card{transform:rotate(var(--tilt,0deg))}.real .card.on::after,.real #dots i{border:0;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .real #colors button{background-image:radial-gradient(ellipse 38% 24% at 36% 28%,rgba(255,255,255,.8),rgba(255,255,255,0) 100%),radial-gradient(circle at 60% 68%,rgba(255,255,255,.2),rgba(0,0,0,.18) 75%);border:3px solid #e9e6df;box-shadow:0 3px 8px rgba(0,0,0,.55),inset 0 4px 7px rgba(0,0,0,.4)}
 .real .go{background:linear-gradient(#a6e07c,#4e9e35)!important}.real .stop{background:linear-gradient(#ff9d8e,#d0483a)!important}
@@ -80,9 +84,10 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:16px}h1{margin:0;f
 </head>
 <body>
 <section id="pick" aria-label="Pick a drawing">
-  <header><a class="round arrow" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><h1>What shall we draw?</h1>
+  <div id="top"><header><a class="round arrow" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><h1>What shall we draw?</h1>
   <button id="mine" class="pill"><svg viewBox="0 0 32 32"><path d="M3 5h26v22H3z" fill="#fff"/><path d="M4 26l8-10 6 7 4-4 6 7z" fill="#6cc544"/><circle cx="22" cy="11" r="2.5" fill="#ffd23c"/></svg>My drawings</button></header>
-  <div id="cards" class="cards"></div>
+  <nav id="tabs" aria-label="Kinds of drawings"></nav></div>
+  <div id="cards"></div>
 </section>
 <section id="easel" aria-label="Drawing" hidden>
   <div id="left">
@@ -117,7 +122,10 @@ header{display:flex;align-items:center;gap:14px;margin-bottom:16px}h1{margin:0;f
 <canvas id="fizz"></canvas>
 <div id="toast" role="status" hidden></div>
 <div id="ask" role="dialog" aria-label="Delete drawing" hidden><div><p>Delete this drawing forever?</p><div class="row"><button id="no" class="pill go">Keep it</button><button id="yes" class="pill stop">Delete</button></div></div></div>
-<script src="drawings.js?v=1"></script>
-<script src="game.js?v=1"></script>
+<script src="lines.js?v=1"></script>
+<script src="drawings.js?v=2"></script>
+<script src="drawings-animals.js?v=1"></script>
+<script src="drawings-things.js?v=1"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>
