@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Runaway lunch</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--p0:#ff8a1f;--p1:#3b9bf0}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#8fd05f;color:var(--ink);font:20px/1.2 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;z-index:3;left:0;right:0;top:0;display:flex;align-items:center;gap:14px;pointer-events:none;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#back,#snd{pointer-events:auto;flex:none;width:60px;height:60px;padding:10px;border-radius:50%;cursor:pointer;border:4px solid var(--ink);background:var(--cream)}
+#back:active,#snd:active{transform:scale(.92)}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
+.pill{flex:none;display:flex;align-items:center;gap:8px;height:64px;min-width:132px;padding:0 18px 0 6px;border:4px solid var(--ink);border-radius:99px;color:#fff;font-size:38px;line-height:1;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+.pill canvas{width:50px;height:50px;border-radius:50%;background:var(--cream)}
+.pill b{flex:1;font-weight:400;text-align:center}
+.pill.pop b{animation:pop .25s}
+#n0{background:var(--p0)!important}#n1{background:var(--p1)!important}
+#mid{flex:1;display:flex;align-items:center;justify-content:center;min-width:0}
+#meter{flex:1;max-width:420px;height:26px;border:4px solid var(--ink);border-radius:99px 0 0 99px;background:var(--cream);overflow:hidden}
+#fill{height:100%;transform-origin:0 0;transform:scaleX(0);background:#ff7eb6}
+#mid canvas{flex:none;width:72px;height:72px;margin-left:-12px}
+#say{position:fixed;z-index:2;left:0;right:0;top:15%;text-align:center;pointer-events:none;font-size:clamp(44px,11vmin,110px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.6vmin,15px) var(--ink);paint-order:stroke fill;opacity:0;transform:scale(.4);transition:opacity .3s,transform .4s cubic-bezier(.3,1.7,.5,1)}
+#say.on{opacity:1;transform:none}
+button.big{font:inherit;color:var(--ink);background:var(--cream);border:5px solid var(--ink);border-radius:30px;box-shadow:0 8px 0 var(--ink);cursor:pointer;font-size:clamp(24px,4.6vmin,42px);padding:14px 30px}
+button.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+.go{background:#ffd23c!important}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vmin,40px);padding-top:70px;background:#2b1a2e88}
+#start>div{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4vmin,44px)}
+.pick{position:relative;font:inherit;padding:0;border:6px solid var(--ink);border-radius:34px;box-shadow:0 8px 0 var(--ink);cursor:pointer;color:#fff;font-size:clamp(20px,3.4vmin,32px);width:clamp(150px,36vmin,330px)}
+.pick:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
+#k0{background:var(--p0)}#k1{background:var(--p1)}
+.pick canvas{display:block;width:100%;aspect-ratio:1}
+.pick b{display:block;font-weight:400;margin-top:-6px;padding-bottom:12px;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+.pick svg{position:absolute;right:10px;top:10px;width:46px;height:46px;padding:7px;border:4px solid var(--ink);border-radius:50%;background:var(--cream);stroke-width:4}
+.real .pick{border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 10px 24px rgba(0,0,0,.4)}.real :is(.pill,.pick b,#say){-webkit-text-stroke:0;text-shadow:0 2px 4px rgba(0,0,0,.7),0 4px 18px rgba(0,0,0,.5)}
+#end{position:fixed;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:flex;justify-content:center;gap:20px}
+[hidden]{display:none!important}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+@keyframes pop{40%{transform:scale(1.35)}}
+@media(max-width:700px),(max-height:480px){#hud{gap:6px;padding-left:8px;padding-right:8px}#back,#snd{width:44px;height:44px;padding:6px}.pill{height:46px;min-width:82px;font-size:24px;padding:0 10px 0 4px;gap:3px}.pill canvas{width:34px;height:34px}#mid canvas{width:44px;height:44px}#meter{height:20px}button.big{padding:10px 18px;font-size:20px}#start{padding-top:50px}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Food with legs runs around. Slide your finger to run after it and eat it."></canvas>
+<div id="hud">
+  <a id="back" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+  <div class="pill" id="n0"><canvas width="150" height="150"></canvas><b>0</b></div>
+  <div id="mid"><div id="meter"><div id="fill"></div></div><canvas id="soon" width="144" height="144"></canvas></div>
+  <div class="pill" id="n1"><canvas width="150" height="150"></canvas><b>0</b></div>
+  <button id="snd" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
+</div>
+<div id="say" aria-live="polite"></div>
+<div id="start">
+  <div><button class="pick" id="k0" aria-label="Change the first animal"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button><button class="pick" id="k1" aria-label="Change the second animal"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button></div>
+  <div><button class="big go" id="p1">1 player</button><button class="big go" id="p2">2 players</button></div>
+</div>
+<div id="end" hidden><button class="big" id="swap">Change animals</button><button class="big go" id="next">Play again</button></div>
+<script src="../real/real.js"></script>
+<script src="../grow/animals.js"></script>
+<script src="food.js"></script>
+<script>
+// ---------- Things to tweak ----------
+const ROUND = 55;            // seconds of chasing before the giant cake lands
+const RUN = 330;             // how fast the animals run
+const LUNCH = {drumstick:.68, steak:.42, fish:.5, watermelon:.4, donut:.62, pizza:.55, burger:.5, banana:.6}; // food, and how fast it runs away compared with RUN
+const COUNT = 9;             // pieces of food on the field at once
+const SCARED = 165;          // food runs when an animal is this close
+const PUFF = 1.5;            // seconds it can sprint before it has to catch its breath
+const MAGIC = {pepper:5, icecream:4.5, broccoli:7}; // seconds each special food works: super fast, everything frozen, giant
+const BURP = 8;              // a burp after this many bites
+const CAKE = 46;             // bites in the giant cake
+const PAL = .72;             // how fast the computer's animal runs compared with you (one player)
+
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a,b) => a+Math.random()*(b-a), pick = a => a[Math.random()*a.length|0], clamp = (v,a,b) => Math.max(a,Math.min(b,v)), mix = (a,b,t) => a+(b-a)*t;
+const store = (k,v) => { try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
+const COLOR = ['#ff8a1f','#3b9bf0'];
+
+// ---------- Four places, taken in turn ----------
+const PLACES = [
+  {ground:'#8fd05f', spot:'#83c455', tile:'g_grass',  tall:['tree','bush','rock'],   small:['flower0','flower1','flower2','grass']},
+  {ground:'#f3d78e', spot:'#eacb7c', tile:'g_sand',   tall:['palm','rock','palm'],   small:['shell','grass','shell']},
+  {ground:'#ffc3dc', spot:'#ffb3d2', tile:'g_candy',  tall:['lolly0','cane','lolly1','gum0'], small:['gum1','gum2']},
+  {ground:'#e6f3fa', spot:'#d5e8f3', tile:'g_snow',   tall:['pine','snowman','ice'], small:['ice','bump']},
+];
+// Realistic picture and size for each thing; the cartoon ones are drawn below, feet at 0,0
+const PIC = {tree:'t_tree',bush:'t_bush',rock:'t_rock2',palm:'t_palm',lolly0:'t_lolly0',lolly1:'t_lolly1',cane:'t_cane',gum0:'t_gum0',gum1:'t_gum1',gum2:'t_gum2',pine:'t_pine',snowman:'t_snowman',ice:'t_rocksnow',shell:'t_shell',grass:'t_grass',flower0:'t_flower0',flower1:'t_flower1',flower2:'t_flower2'};
+const lolly = c => x => { shape(x,'M-5 0V-90H5V0Z','#fff',5); dot(x,0,-112,42,c,6); x.lineWidth = 9; x.strokeStyle = '#fff'; x.lineCap = 'round'; x.stroke(path('M0 -112C8 -124 22 -112 14 -100C2 -84 -26 -94 -24 -116C-22 -140 14 -146 28 -126')); };
+const gum = c => x => { shape(x,'M-34 0C-38 -60 38 -60 34 0C20 8 -20 8 -34 0Z',c,5); shape(x,'M-18 -22C-16 -34 -8 -38 0 -38',0,0); x.lineWidth = 6; x.strokeStyle = '#ffffffaa'; x.lineCap = 'round'; x.stroke(path('M-18 -18C-17 -30 -10 -35 -2 -36')); };
+const flower = c => x => { shape(x,'M0 0Q3 -14 0 -28',0,5); for(let i=0;i<6;i++) dot(x,Math.cos(i*1.047)*10,-30+Math.sin(i*1.047)*10,7,c,3); dot(x,0,-30,6,'#ffd23c',3); };
+const DRAW = {
+  tree(x){ shape(x,'M-14 0L-9 -60H11L16 0Z','#a8672b'); shape(x,'M-58 -52C-88 -76 -68 -114 -42 -114C-36 -160 36 -162 46 -120C82 -118 84 -66 52 -54C28 -40 -34 -40 -58 -52Z','#4fae4a'); shape(x,'M-36 -96C-28 -122 -10 -130 6 -130',0,5); },
+  bush(x){ shape(x,'M-46 0C-64 -20 -52 -44 -34 -44C-34 -72 8 -80 20 -58C44 -64 62 -36 46 -20C54 -8 46 0 40 0Z','#4fae4a'); for(const [a,b] of [[-26,-24],[4,-46],[28,-26],[0,-14]]) dot(x,a,b,7,'#ff5f7e',3); },
+  rock(x){ shape(x,'M-50 0C-58 -34 -34 -62 -6 -64C28 -68 56 -36 50 0Z','#a7a1ad'); shape(x,'M-32 -28C-24 -44 -10 -50 2 -50',0,4); },
+  palm(x){ x.lineCap = 'round'; shape(x,'M0 0C-10 -50 -6 -90 4 -126',0,26); x.lineWidth = 15; x.strokeStyle = '#b57a45'; x.stroke(path('M0 -2C-10 -50 -6 -90 4 -126')); for(const a of [-2.7,-2.1,-1.2,-.5,.1,3.3]){ x.save(); x.translate(4,-128); x.rotate(a); shape(x,'M0 0C26 -26 62 -22 82 4C56 4 30 12 0 0Z','#3fa35a',5); x.restore(); } dot(x,-6,-120,9,'#8a5630',4); dot(x,13,-118,9,'#8a5630',4); },
+  pine(x){ shape(x,'M-11 0L-8 -40H9L13 0Z','#8a5630'); for(const [y,w] of [[-28,62],[-66,50],[-102,37]]) shape(x,`M${-w} ${y}L0 ${y-60}L${w} ${y}Q0 ${y+16} ${-w} ${y}Z`,'#2c8a5a'); shape(x,'M0 -162L17 -134Q8 -124 0 -134Q-8 -124 -17 -134Z','#fff',5); },
+  snowman(x){ dot(x,0,-32,38,'#fff',6,34); dot(x,0,-88,27,'#fff',6); shape(x,'M-28 -108H28M-17 -110V-140H17V-110Z','#4a4458',6); dot(x,-9,-93,4,INK); dot(x,11,-93,4,INK); shape(x,'M2 -86L30 -80L2 -76Z','#ff8a1f',4); dot(x,0,-42,4,INK); dot(x,0,-24,4,INK); shape(x,'M-26 -66Q0 -50 26 -66L24 -56Q0 -42 -24 -56Z','#e8402f',4); },
+  ice(x){ DRAW.rock(x); shape(x,'M-50 -26C-46 -52 -26 -63 -6 -64C24 -67 46 -46 50 -24C38 -34 32 -14 20 -26C8 -38 -2 -16 -14 -26C-28 -36 -36 -14 -50 -26Z','#fff',5); },
+  lolly0:lolly('#ff4f6e'), lolly1:lolly('#4fb8f0'), gum0:gum('#a765d8'), gum1:gum('#6cc544'), gum2:gum('#ff8a1f'), flower0:flower('#fff'), flower1:flower('#ff8fb8'), flower2:flower('#c9a0ff'),
+  cane(x){ x.lineCap = 'round'; const d = path('M0 -8V-92C0 -128 46 -128 46 -96V-86'); for(const [w,c] of [[27,INK],[16,'#fff']]){ x.lineWidth = w; x.strokeStyle = c; x.stroke(d); } x.setLineDash([14,18]); x.lineCap = 'butt'; x.strokeStyle = '#ff4058'; x.stroke(d); x.setLineDash([]); },
+  shell(x){ shape(x,'M0 0C-30 -8 -30 -38 0 -40C30 -38 30 -8 0 0Z','#ffb59c',4); shape(x,'M0 -2L-13 -32M0 -2V-37M0 -2L13 -32',0,3); },
+  grass(x){ shape(x,'M-18 0C-20 -14 -24 -22 -28 -28C-14 -22 -10 -14 -8 -6C-8 -22 -4 -32 2 -42C6 -28 5 -16 4 -6C8 -16 14 -24 24 -28C18 -18 16 -10 15 0Z','#5cb544',4); },
+  bump(x){ x.lineCap = 'round'; shape(x,'M-26 0Q-14 -20 0 -8Q14 -22 28 0',0,5); },
+};
+const SHRINK = {gum1:.5,gum2:.5,ice:1,shell:.7}; // small copies scattered on the ground
+function thing(x,k,s = 1){ x.save(); if(REAL && Real.has(PIC[k])){ Real.shadow(x,4,-2,60*s*(k in {tree:1,palm:1,pine:1} ? 1.1 : .8),16*s,.35); if(!k.startsWith('lolly')&&k!=='cane') s *= 1; Real.draw(x,PIC[k],0,s); } else { x.scale(s,s); x.lineJoin = x.lineCap = 'round'; x.fillStyle = 'rgba(43,26,46,.16)'; x.beginPath(); x.ellipse(0,0,48,13,0,0,7); x.fill(); DRAW[k](x); } x.restore(); }
+
+// ---------- The giant cake, whole and with bites taken ----------
+const BITES = [[],[[-112,-60,34],[116,-66,36],[56,-128,28]],[[-108,-54,46],[-66,-96,34],[112,-58,52],[62,-30,30],[34,-150,36],[-40,-168,42]],[[-104,-60,62],[-50,-104,44],[108,-66,64],[62,-24,42],[34,-138,48],[-32,-148,46],[8,-178,46],[80,-8,24]]];
+const cakes = BITES.map(b => {
+  const k = document.createElement('canvas'), x = k.getContext('2d'); k.width = 560; k.height = 500; x.scale(2,2); x.translate(140,214); x.lineJoin = x.lineCap = 'round';
+  const bobbles = (y,w,n,c) => { for(let i=0;i<=n;i++) dot(x,-w+i/n*w*2,y+Math.sin(i/n*Math.PI)*8,9,c,4); };
+  shape(x,'M-104 -76V-2C-90 20 90 20 104 -2V-76Z','#ff8fc0'); for(const [i,c] of ['#fff','#ffe14d','#5bc8ff','#8be04e','#fff','#ffe14d','#5bc8ff','#fff','#8be04e','#ffe14d'].entries()){ x.lineWidth = 6; x.strokeStyle = c; x.beginPath(); x.moveTo(-84+i*18,-34+i%3*13); x.lineTo(-78+i*18,-28+i%3*13-(i%2)*12); x.stroke(); }
+  shape(x,'M-104 -76C-96 -96 96 -96 104 -76C96 -58 -96 -58 -104 -76Z','#ffc0dc'); bobbles(-72,100,10,'#fff6dc'); bobbles(-1,100,10,'#fff6dc');
+  shape(x,'M-64 -146V-88C-54 -74 54 -74 64 -88V-146Z','#fff6dc'); shape(x,'M-64 -146C-58 -160 58 -160 64 -146C58 -132 -58 -132 -64 -146Z','#ffffff'); bobbles(-144,60,7,'#ff8fc0');
+  for(const a of [-34,0,34]) shape(x,`M${a-11} -160C${a-12} -172 ${a+12} -172 ${a+11} -160L${a} -146Z`,'#e8402f',4); if(!b.length||b.length===3){ shape(x,'M-4 -164V-194H4V-164Z','#5bc8ff',4); shape(x,'M0 -212C10 -200 6 -194 0 -194C-6 -194 -10 -200 0 -212Z','#ffb01f',3); }
+  const holes = (grow,f) => { x.fillStyle = f; x.beginPath(); for(const [a,d,r] of b) for(let i=0;i<9;i++){ const t = i*.698, q = r*.8; x.moveTo(a+Math.cos(t)*q+r*.42+grow,d+Math.sin(t)*q); x.arc(a+Math.cos(t)*q,d+Math.sin(t)*q,r*.42+grow,0,7); x.moveTo(a+q,d); x.arc(a,d,q,0,7); } x.fill(); };
+  x.globalCompositeOperation = 'source-atop'; holes(22,INK); holes(18,'#f4c878'); holes(5,INK); x.globalCompositeOperation = 'destination-out'; holes(0,'#000'); x.globalCompositeOperation = 'destination-over'; dot(x,0,2,132,'#e9eef2',6,26); x.globalCompositeOperation = 'source-over'; return k;
+});
+function drawCake(x,left){ const f = left>.85 ? 0 : left>.5 ? 1 : left>.22 ? 2 : 3; if(!Real.draw(x,'lunch_cake',f)) x.drawImage(cakes[f],-140,-214,280,250); }
+
+// ---------- Screen ----------
+let W = 1, H = 1, S = 1, DPR = 1, bg = null, place = Math.random()*PLACES.length|0, props = [], decor = [], top0 = 90;
+function resize(){ // the field always holds about as much room, whatever the screen's shape
+  const w = W, h = H; DPR = Math.min(2,devicePixelRatio||1); S = Math.sqrt(innerWidth*innerHeight/980000); W = innerWidth/S; H = innerHeight/S; cv.width = innerWidth*DPR; cv.height = innerHeight*DPR; top0 = Math.min(150,92/S)+40;
+  for(const o of [...food,...players]){ o.x *= W/w; o.y *= H/h; } setPlace();
+}
+function setPlace(){ // trees and rocks to run around, away from the middle and from each other
+  const p = PLACES[place]; props = []; decor = [];
+  for(let n=0;n<400 && props.length<6;n++){ const x = rnd(70,W-70), y = rnd(top0+90,H-50); if(Math.hypot((x-W/2)/290,(y-H/2-60)/190)<1 || Math.abs(y-H/2-20)<90 && Math.abs(Math.abs(x-W/2)-W*.27)<110 || props.some(q => Math.hypot(q.x-x,(q.y-y)*1.3)<215)) continue; props.push({x,y,k:p.tall[props.length%p.tall.length]}); }
+  for(let n=0;n<200 && decor.length<13;n++){ const x = rnd(20,W-20), y = rnd(top0-20,H-10); if([...props,...decor].some(q => Math.hypot(q.x-x,q.y-y)<105) || Math.hypot(x-W/2,y-H/2)<170) continue; decor.push({x,y,k:pick(REAL ? p.small.filter(k => PIC[k]) : p.small)}); }
+  makeBg();
+}
+function makeBg(){
+  const p = PLACES[place], k = bg||(bg = document.createElement('canvas')), q = S*DPR; k.width = cv.width; k.height = cv.height; const x = k.getContext('2d'); x.scale(q,q);
+  x.fillStyle = p.ground; x.fillRect(0,0,W,H); const im = REAL && Real.fill(x,p.tile,430);
+  if(im){ x.save(); x.scale(1,.8); x.fillStyle = im; x.fillRect(0,0,W,H/.8); x.restore(); x.fillStyle = 'rgba(255,248,205,.16)'; x.fillRect(0,0,W,H); }
+  else for(let i=0;i<26;i++){ x.fillStyle = p.spot; x.beginPath(); x.ellipse(rnd(0,W),rnd(0,H),rnd(40,120),rnd(18,44),0,0,7); x.fill(); }
+  for(const d of decor.sort((a,b) => a.y-b.y)){ x.save(); x.translate(d.x,d.y); thing(x,d.k,(SHRINK[d.k]||1)*(d.k==='ice' ? .45 : REAL ? .85 : 1)); x.restore(); }
+}
+
+// ---------- Animals ----------
+const boxes = [];
+function box(i){ // where the drawing of animal i really is, so they all come out the same size
+  if(boxes[i]) return boxes[i]; const k = document.createElement('canvas'), q = k.getContext('2d',{willReadFrequently:true}); k.width = 420; k.height = 260; animal(q,i,210,230,1,{});
+  const d = q.getImageData(0,0,420,260).data; let x0 = 420, x1 = 0, y0 = 260, y1 = 0; for(let y=0;y<260;y+=2) for(let x=0;x<420;x+=2) if(d[(y*420+x)*4+3]>40){ x0 = Math.min(x0,x); x1 = Math.max(x1,x); y0 = Math.min(y0,y); y1 = Math.max(y1,y); }
+  return boxes[i] = [x0-210,y0-230,x1-x0,y1-y0];
+}
+const fit = i => { const b = box(i); return 122/Math.sqrt(b[2]*b[3]); };
+let players = [], food = [], bits = [], waves = [], solo = false, mode = 'pick', time = 0, clock = 0, frozen = 0, cake = null, shake = 0, sayT = 0, magicT = 6, bootT = 9, last = 0, endT = 0;
+let kind = [14,12]; try{ const s = JSON.parse(store('lunch1')); if(Array.isArray(s) && s.length===2 && s[0]!==s[1] && s.every(k => ANIMALS[k])) kind = s; }catch(e){}
+const newPlayer = i => ({i,k:kind[i],x:W*(i ? .77 : .23),y:H/2+40,vx:0,vy:0,face:i ? -1 : 1,n:0,t:i*2,move:0,mouth:0,chew:0,pop:0,fast:0,big:0,grow:1,yuck:0,bite:0,burp:0,crown:false,think:0,aim:null});
+const name = i => ANIMALS[players[i].k].name;
+function icon(k,i,s = .8){ const q = k.getContext('2d'), w = k.width; q.clearRect(0,0,w,w); const [x,y,b,h] = box(i), z = Math.min(w*s/b,w*s/h); animal(q,i,w/2-(x+b/2)*z,w*.5-(y+h/2)*z,z,{}); }
+function hud(){ for(const p of players){ $('n'+p.i).lastElementChild.textContent = p.n; } }
+function score(p,n = 1){ p.n += n; hud(); const e = $('n'+p.i); e.classList.remove('pop'); e.offsetWidth; e.classList.add('pop'); }
+
+function newFood(k,o = {}){ // it runs in from the edge of the screen
+  const side = Math.random()*4|0, x = side<2 ? (side ? W+50 : -50) : rnd(60,W-60), y = side<2 ? rnd(top0+30,H-40) : side===2 ? H+60 : rnd(top0+30,H-40);
+  const f = {k,x:side===3 ? (Math.random()<.5 ? -50 : W+50) : x,y,vx:0,vy:0,t:rnd(0,9),dir:0,wait:0,wind:PUFF,tired:0,dizzy:0,roll:0,fear:0,eaten:0,...o}; f.dir = Math.atan2(H/2-f.y,W/2-f.x); f.wait = 1.2; food.push(f); return f;
+}
+function begin(n){ // a new round in the next place
+  solo = n===1; place = (place+1)%PLACES.length; food = []; bits = []; waves = []; setPlace(); players = [newPlayer(0),newPlayer(1)]; players.forEach(p => icon($('n'+p.i).firstElementChild,p.k,.86)); hud();
+  for(let i=0;i<COUNT;i++){ const f = newFood(pick(Object.keys(LUNCH))); for(let j=0;j<40;j++){ f.x = rnd(60,W-60); f.y = rnd(top0+30,H-50); if(players.every(p => Math.hypot(p.x-f.x,p.y-f.y)>200)) break; } }
+  for(const k in fingers) delete fingers[k]; frozen = 0; cake = null; clock = 0; magicT = 6; bootT = 11; time = 0; mode = 'play'; $('start').hidden = $('end').hidden = true; say('Eat!',1.3); speak('Lunch is running away! Eat it!'); sfx.go();
+}
+function lunchTime(){ // the last bit of the round: one giant cake for everybody
+  mode = 'cake'; cake = {x:W/2,y:H/2+50,left:CAKE,fall:1,pop:0}; for(const f of food) f.leave = true; frozen = 0; say('Giant cake!',2); speak('Giant cake!'); sfx.whistle();
+}
+function finish(){
+  mode = 'end'; endT = 0; const [a,b] = players, w = a.n===b.n ? null : a.n>b.n ? a : b; for(const p of players){ p.crown = !w || p===w; p.big = p.fast = 0; }
+  if(!w){ say("It's a tie!",99); speak("It's a tie! You both win!"); } else if(solo && w===b){ say(`You ate ${a.n}!`,99); speak(`Yum! You ate ${a.n}!`); a.crown = true; } else { say(`${name(w.i)} wins!`,99); speak(`${name(w.i).replace('T. rex','Tyrannosaurus rex')} wins! What a big belly!`); }
+  for(let i=0;i<(calm ? 20 : 110);i++) bits.push({x:W/2,y:H*.45,vx:rnd(-560,560),vy:rnd(-620,60),s:rnd(6,12),c:pick(['#ffd23c','#ff5f7e','#4fc3f0','#8be04e','#b87aff','#fff']),l:rnd(1,2.2),g:560}); sfx.win(); setTimeout(() => { if(mode==='end') $('end').hidden = false; },1500);
+}
+function choose(){ // pick animals, then one or two players
+  mode = 'pick'; say('',0); $('end').hidden = true; $('start').hidden = false; for(const i of [0,1]){ icon($('k'+i).firstElementChild,kind[i],.8); icon($('n'+i).firstElementChild,kind[i],.86); $('k'+i).children[1].textContent = ANIMALS[kind[i]].name; }
+}
+for(const i of [0,1]) $('k'+i).onclick = () => { audio(); do kind[i] = (kind[i]+1)%ANIMALS.length; while(kind[i]===kind[1-i]); store('lunch1',JSON.stringify(kind)); choose(); sfx.nibble(); speak(ANIMALS[kind[i]].name.replace('T. rex','Tyrannosaurus rex')); };
+$('p1').onclick = () => { audio(); begin(1); }; $('p2').onclick = () => { audio(); begin(2); }; $('next').onclick = () => { audio(); begin(solo ? 1 : 2); }; $('swap').onclick = () => { audio(); choose(); };
+function say(text,sec){ $('say').textContent = text||$('say').textContent; $('say').classList.toggle('on',!!text); sayT = sec; }
+function burst(x,y,n,colors,v = 240){ if(calm) n = n/3|0; for(let i=0;i<n;i++){ const a = rnd(0,6.28), r = rnd(.3,1)*v; bits.push({x,y,vx:Math.cos(a)*r,vy:Math.sin(a)*r-v*.5,s:rnd(4,10),c:colors[i%colors.length],l:rnd(.35,.8),g:600}); } }
+
+// ---------- Fingers and keys: each player has a half of the screen; put a finger down anywhere there and slide ----------
+const fingers = {}, keys = {}; const KEY = [{l:'a',r:'d',u:'w',d:'s'},{l:'arrowleft',r:'arrowright',u:'arrowup',d:'arrowdown'}];
+cv.addEventListener('pointerdown',e => { audio(); if(mode==='pick'||mode==='end') return; const x = e.clientX/S, y = e.clientY/S, i = solo||x<W/2 ? 0 : 1; for(const k in fingers) if(fingers[k].i===i) delete fingers[k]; fingers[e.pointerId] = {i,ox:x,oy:y,x,y}; });
+addEventListener('pointermove',e => { const f = fingers[e.pointerId]; if(!f) return; f.x = e.clientX/S; f.y = e.clientY/S; const d = Math.hypot(f.x-f.ox,f.y-f.oy); if(d>75){ const q = (d-75)/d; f.ox += (f.x-f.ox)*q; f.oy += (f.y-f.oy)*q; } }); // the middle of the pad follows the finger, so turning back is quick
+for(const n of ['pointerup','pointercancel']) addEventListener(n,e => { audio(); delete fingers[e.pointerId]; });
+addEventListener('blur',() => { for(const k in fingers) delete fingers[k]; for(const k in keys) keys[k] = 0; });
+addEventListener('keydown',e => { const k = e.key.toLowerCase(); if(e.metaKey||e.ctrlKey) return; keys[k] = 1; if(k.startsWith('arrow')){ e.preventDefault(); audio(); } }); addEventListener('keyup',e => { keys[e.key.toLowerCase()] = 0; });
+function want(p,dt){ // which way this player wants to go, 0 to 1 long
+  if(solo && p.i) return robot(p,dt);
+  let x = 0, y = 0; for(const m of solo ? KEY : [KEY[p.i]]){ x += (keys[m.r]||0)-(keys[m.l]||0); y += (keys[m.d]||0)-(keys[m.u]||0); }
+  for(const k in fingers){ const f = fingers[k]; if(f.i!==p.i) continue; x = (f.x-f.ox)/38; y = (f.y-f.oy)/38; if(Math.hypot(x,y)<.25) x = y = 0; }
+  const d = Math.hypot(x,y); if(d) p.moved = true; return d>1 ? [x/d,y/d] : [x,y];
+}
+function robot(p,dt){ // the computer's animal: eager, easily distracted, and kind when it is ahead
+  p.think -= dt; if(mode==='cake') p.aim = cake; else if(p.think<0 || !p.aim || p.aim.eaten || !food.includes(p.aim)){ p.think = rnd(1.4,2.8); const near = food.filter(f => f.k!=='boot' && !f.eaten).sort((a,b) => Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y)); p.aim = near[Math.random()*Math.min(3,near.length)|0]||null; p.rest = Math.random()<.3 ? .7 : 0; }
+  p.rest = Math.max(0,(p.rest||0)-dt); if(!p.aim||p.rest) return [0,0]; const x = p.aim.x-p.x, y = p.aim.y-p.y+30, d = Math.hypot(x,y)||1, v = PAL*clamp(1-(p.n-players[0].n-1)*.09,.5,1.12); return d<12 ? [0,0] : [x/d*v,y/d*v];
+}
+
+// ---------- Every frame ----------
+function solid(o,r){ for(const q of props){ const x = o.x-q.x, y = (o.y-q.y)*1.6, d = Math.hypot(x,y)||1, n = r+24; if(d<n){ o.x += x/d*(n-d); o.y += y/d*(n-d)/1.6; } } }
+function step(dt){
+  time += dt; if(sayT>0 && (sayT -= dt)<=0) $('say').classList.remove('on'); shake *= Math.exp(-dt*6);
+  for(const b of bits){ b.l -= dt; b.vy += (b.g||0)*dt; b.x += b.vx*dt; b.y += b.vy*dt; } bits = bits.filter(b => b.l>0); for(const w of waves) w.t += dt; waves = waves.filter(w => w.t<.6);
+  if(mode==='pick') return;
+  if(mode==='end'){ endT += dt; food = []; for(const p of players){ const tx = W/2+(p.i ? 1 : -1)*Math.min(150,W*.2), d = tx-p.x, e = H*.6-p.y; p.x += d*Math.min(1,dt*4); p.y += e*Math.min(1,dt*4); p.face = p.i ? -1 : 1; p.t += dt; p.move = Math.hypot(d,e)>12 ? 1 : 0; p.mouth = p.crown && Math.sin(time*7+p.i)>0 ? 1 : 0; p.grow = mix(p.grow,1.35,dt*3); p.pop *= Math.exp(-dt*8); } return; }
+  if(mode==='play'){ clock += dt; if(clock>=ROUND) lunchTime(); }
+  frozen = Math.max(0,frozen-dt);
+  if(mode==='play'){
+    if(food.filter(f => f.k in LUNCH && !f.eaten).length<COUNT && Math.random()<dt*4) newFood(pick(Object.keys(LUNCH)));
+    if((magicT -= dt)<0){ magicT = rnd(8,11); if(!food.some(f => f.k in MAGIC)) newFood(pick(Object.keys(MAGIC))); }
+    if((bootT -= dt)<0){ bootT = rnd(12,18); if(!food.some(f => f.k==='boot')){ const f = newFood('boot'); f.wait = 2.5; } }
+  }
+  for(const p of players){
+    const [x,y] = p.yuck>0 ? [0,0] : want(p,dt), v = RUN*(p.fast>0 ? 1.65 : 1)*(p.big>0 ? 1.08 : 1), k = 1-Math.exp(-dt*11); p.vx = mix(p.vx,x*v,k); p.vy = mix(p.vy,y*v,k); p.x += p.vx*dt; p.y += p.vy*dt;
+    const sp = Math.hypot(p.vx,p.vy); p.move = clamp(sp/150,0,1); p.t += dt*clamp(sp/210,.25,1.9); if(Math.abs(p.vx)>25) p.face = p.vx<0 ? -1 : 1;
+    p.fast = Math.max(0,p.fast-dt); p.big = Math.max(0,p.big-dt); p.yuck = Math.max(0,p.yuck-dt); p.chew = Math.max(0,p.chew-dt); p.bite = Math.max(0,p.bite-dt); p.pop *= Math.exp(-dt*9); p.grow = mix(p.grow,p.big>0 ? 1.75 : 1+Math.min(.16,p.n*.005),1-Math.exp(-dt*5));
+    solid(p,30*p.grow); if(cake && cake.fall<=0){ const a = (p.x-cake.x)/165, b = (p.y-cake.y)/82, d = Math.hypot(a,b)||.01; if(d<1){ p.x = cake.x+a/d*165; p.y = cake.y+b/d*82; } }
+    p.x = clamp(p.x,72*p.grow,W-72*p.grow); p.y = clamp(p.y,top0+26*p.grow,H-14);
+    if(p.fast>0 && Math.random()<dt*30) bits.push({x:p.x-p.face*20+rnd(-14,14),y:p.y-rnd(6,40),vx:-p.vx*.2,vy:-60,s:rnd(9,17),c:pick(['#ffb01f','#ff6a1f','#ffd23c']),l:.4,fire:1});
+    let near = 0; const R = 64*p.grow, my = p.y-42*p.grow, mx = p.x+p.face*22*p.grow;
+    for(const f of food){ if(f.eaten||f.leave||p.yuck>0) continue; const d = Math.hypot(f.x-mx,f.y-26-my); if(d<R*2 && f.k!=='boot') near = 1; if(d<R*.86) eat(p,f); }
+    if(mode==='cake' && cake.fall<=0){ const d = Math.hypot((p.x-cake.x)/165,(p.y-cake.y)/82); if(d<1.5){ near = 1; if(Math.abs(p.x-cake.x)>40) p.face = p.x<cake.x ? 1 : -1; if(!p.bite && cake.left>0){ p.bite = solo&&p.i ? .6 : .4; p.chew = .15; p.pop = .1; cake.left--; cake.pop = .06; burst(mix(p.x,cake.x,.45),mix(p.y,cake.y,.4)-60,9,['#ff8fc0','#fff6dc','#f4c878','#e8402f']); score(p); sfx.chomp(); } } }
+    p.mouth = mix(p.mouth,p.chew>.1 ? 0 : p.yuck>0 ? 1 : near,1-Math.exp(-dt*16));
+  }
+  const [a,b] = players, x = b.x-a.x, y = (b.y-a.y)*1.6, d = Math.hypot(x,y)||1, need = 42*(a.grow+b.grow); if(d<need){ const q = (need-d)/d*Math.min(1,dt*14), wa = b.grow/(a.grow+b.grow); a.x -= x*q*wa; a.y -= y*q*wa/1.6; b.x += x*q*(1-wa); b.y += y*q*(1-wa)/1.6; } // friends bump, nobody gets hurt
+  for(const f of food) if(f.k==='boot') walk(f,dt,0); else walk(f,dt,LUNCH[f.k]||.36);
+  food = food.filter(f => f.eaten<1 && !(f.leave && (f.x<-70||f.x>W+70||f.y<-70||f.y>H+110)));
+  if(cake){ cake.pop *= Math.exp(-dt*9); if(cake.fall>0){ cake.fall -= dt/.95; if(cake.fall<=0){ shake = calm ? 0 : 16; sfx.thud(); burst(cake.x,cake.y,26,['#fff','#e9dfcf'],420); } } else if(cake.left<=0){ cake.done = (cake.done||0)+dt; if(cake.done>.7){ cake = null; finish(); } } }
+}
+function eat(p,f){
+  if(f.k==='boot'){ f.eaten = 1; f.by = p; p.yuck = .9; p.pop = -.2; say('Yuck!',.9); sfx.yuck(); bits.push({x:p.x+p.face*40,y:p.y-60,vx:p.face*520,vy:-420,s:1,l:1.3,g:700,pic:'boot',a:0}); return; }
+  f.eaten = .01; f.by = p; p.chew = .2; p.pop = .16; score(p); burst(f.x,f.y-28,10,FOOD[f.k].bits); sfx.chomp();
+  if(f.k==='pepper'){ p.fast = MAGIC.pepper; say('Super fast!',1.2); sfx.zoom(); speak('Super fast!'); } else if(f.k==='icecream'){ frozen = MAGIC.icecream; say('Freeze!',1.2); sfx.freeze(); speak('Freeze!'); } else if(f.k==='broccoli'){ p.big = MAGIC.broccoli; say(`Giant ${ANIMALS[p.k].name}!`,1.4); sfx.grow(); speak('Broccoli power!'); }
+  if(++p.burp>=BURP){ p.burp = 0; setTimeout(() => { if(mode!=='play') return; const x = p.x+p.face*30, y = p.y-50; waves.push({x,y,t:0}); p.pop = .22; p.chew = 0; p.yuck = .35; if(sayT<=0) say('BUUURP!',1); sfx.burp(); shake = calm ? 0 : 7; for(const o of food) if(!o.eaten && Math.hypot(o.x-x,o.y-y)<300) o.dizzy = 2.4; },260); }
+}
+function walk(f,dt,speed){ // the food: strolls about, runs from animals, gets out of breath
+  if(f.eaten){ const p = f.by; f.eaten += dt*7; f.x = mix(f.x,p.x+p.face*42*p.grow,.35); f.y = mix(f.y,p.y-28*p.grow,.35); return; }
+  if(frozen>0 && !f.leave){ f.move = 0; return; } if(f.dizzy>0 && !f.leave){ f.dizzy -= dt; f.t += dt; f.move = 0; f.fear = 0; return; }
+  let ax = Math.cos(f.dir), ay = Math.sin(f.dir), v = speed*.42, fear = 0; f.t += dt; f.wait -= dt; f.tired -= dt;
+  if(f.wait<0){ f.wait = rnd(1,3); f.dir = Math.random()<.5 ? Math.atan2(H/2-f.y,W/2-f.x)+rnd(-1,1) : rnd(0,6.28); f.rest = Math.random()<.3; if(f.k==='boot') f.rest = true; } if(f.rest) v = 0; if(f.k==='boot' && !f.rest) v = .3;
+  if(f.leave){ const x = f.x-W/2, y = f.y-H/2, d = Math.hypot(x,y)||1; ax = x/d; ay = y/d; v = 1.1; fear = 1; }
+  else if(speed){ let dx = 0, dy = 0; for(const p of players){ const x = f.x-p.x, y = f.y-p.y+20, d = Math.hypot(x,y)||1, reach = SCARED*(p.big>0 ? 1.25 : 1); if(d<reach){ const w = 1-d/reach+.15; dx += x/d*w; dy += y/d*w; fear = 1; } }
+    if(fear){ // turn away from the walls, so it slides along them instead of getting stuck
+      const m = 90; if(f.x<m) dx += (m-f.x)/m*1.3; if(f.x>W-m) dx -= (f.x-W+m)/m*1.3; if(f.y<top0+m) dy += (top0+m-f.y)/m*1.3; if(f.y>H-m) dy -= (f.y-H+m)/m*1.3; const d = Math.hypot(dx,dy)||1; ax = dx/d; ay = dy/d;
+      if(f.tired>0) v = speed*.3; else { v = speed; if((f.wind -= dt)<0){ f.tired = 1.3; f.wind = PUFF; } } } else f.wind = Math.min(PUFF,f.wind+dt*.5); }
+  if(!f.fear && fear && !f.leave) sfx.eek(); f.fear = fear; const k = 1-Math.exp(-dt*8); f.vx = mix(f.vx,ax*v*RUN,k); f.vy = mix(f.vy,ay*v*RUN,k); f.x += f.vx*dt; f.y += f.vy*dt; f.move = clamp(Math.hypot(f.vx,f.vy)/60,0,1); f.roll += f.vx*dt/30;
+  if(!f.leave){ solid(f,16); if(time>2 || f.x>0&&f.x<W){ const m = f.wait>0 && (f.x<30||f.x>W-30||f.y>H-12) ? 1-Math.exp(-dt*3) : 1; f.x = mix(f.x,clamp(f.x,30,W-30),m); f.y = mix(f.y,clamp(f.y,top0+20,H-14),m); } }
+}
+
+// ---------- Drawing ----------
+const foods = {}; // cartoon food, drawn once
+for(const k in FOOD){ const q = document.createElement('canvas'), x = q.getContext('2d'); q.width = q.height = 285; x.scale(1.5,1.5); x.translate(95,95); x.lineJoin = 'round'; FOOD[k].draw(x); foods[k] = q; }
+const foodPic = (x,k,s) => { if(!Real.draw(x,'food_'+k,0,s)) x.drawImage(foods[k],-95*s,-95*s,190*s,190*s); };
+const FEET = {drumstick:28,steak:21,fish:20,watermelon:24,donut:28,pizza:30,burger:27,banana:22,pepper:26,icecream:34,broccoli:28,boot:26}; // from the middle of each food down to its bottom
+function shoe(x,y,a,face){ g.save(); g.translate(x,y); g.scale(face,1); g.rotate(a); if(!Real.draw(g,'lunch_shoe',0,.85)){ shape(g,'M-8 0V-10C-4 -12 0 -12 3 -8C10 -8 14 -4 14 0Z','#e8402f',3.5); } g.restore(); }
+function eyes(x,y,look,big){ for(const d of [-9,9]){ const r = big ? 9.5 : 7.5; if(REAL){ Real.bead(g,x+d,y,r,'#f6f3ec'); g.fillStyle = '#17110d'; g.beginPath(); g.arc(x+d+look*r*.35,y+1,r*.48,0,7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x+d+look*r*.35-1.4,y-1.4,1.5,0,7); g.fill(); } else { dot(g,x+d,y,r,'#fff',3); dot(g,x+d+look*r*.35,y+1,r*.45,INK); } } }
+const shadow = (x,y,r,ry,a = .2) => { if(REAL) Real.shadow(g,x,y,r*1.25,ry*1.25,a*2.2); else { g.fillStyle = `rgba(43,26,46,${a})`; g.beginPath(); g.ellipse(x,y,r,ry,0,0,7); g.fill(); } };
+function drawFood(f){
+  const s = .56*(f.eaten ? Math.max(0,1-f.eaten) : 1), legs = f.k!=='boot', m = f.move||0, ph = f.t*(f.fear ? 24 : 13), hop = legs ? Math.abs(Math.sin(ph))*(f.fear ? 9 : 5)*m : 0, face = f.vx<-5 ? -1 : 1, up = FEET[f.k]+(legs ? 15 : 0);
+  shadow(f.x,f.y,28*(s/.56),8*(s/.56)); g.save(); g.translate(f.x,f.y);
+  if(f.k in MAGIC && !f.eaten){ const r = 50+Math.sin(time*6)*5; if(REAL) Real.puff(g,0,-up,r*1.25,'#ffe27a'); else { g.fillStyle = '#fff3a0'; g.globalAlpha = .75; g.beginPath(); for(let i=0;i<24;i++){ const a = i*.2618+time*.8, q = i%2 ? r*.78 : r; g.lineTo(Math.cos(a)*q,-up+Math.sin(a)*q); } g.fill(); g.globalAlpha = 1; } }
+  if(legs && !f.eaten) for(const d of [0,1]){ const a = ph+d*Math.PI, sx = (d ? 9 : -9)+Math.sin(a)*11*m, sy = -Math.max(0,Math.cos(a))*9*m; g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = REAL ? '#3a2c26' : INK; g.beginPath(); g.moveTo(d ? 8 : -8,-up+FEET[f.k]-6-hop); g.lineTo(sx,sy-9); g.stroke(); shoe(sx,sy,-Math.max(0,Math.sin(a))*.35*m,face); }
+  g.translate(0,-up-hop); g.save(); g.rotate(f.dizzy>0 ? Math.sin(f.t*9)*.2 : Math.sin(ph)*.09*m); foodPic(g,f.k,s); g.restore();
+  if(legs && !f.eaten){ if(f.dizzy>0){ g.lineWidth = 4; g.strokeStyle = INK; for(const d of [-9,9]){ dot(g,d,-6,8,'#fff',REAL ? 1.5 : 3); g.lineWidth = 3; g.beginPath(); g.moveTo(d-3.5,-9.5); g.lineTo(d+3.5,-2.5); g.moveTo(d+3.5,-9.5); g.lineTo(d-3.5,-2.5); g.stroke(); } for(let i=0;i<3;i++){ const a = f.t*5+i*2.1; star(Math.cos(a)*30,-40+Math.sin(a)*8,8); } } else eyes(0,-6,f.fear ? face*-1 : face,f.fear); if(f.fear && !f.leave && f.tired>0){ g.fillStyle = '#7fd4ff'; g.beginPath(); g.ellipse(-face*26,-18+(f.t*40%16),4,6,0,0,7); g.fill(); } }
+  if(frozen>0 && !f.eaten){ const r = 40; g.globalAlpha = Math.min(1,frozen*2)*(REAL ? .6 : .55); g.fillStyle = REAL ? '#bfe6f8' : '#a8e6ff'; g.strokeStyle = '#fff'; g.lineWidth = 4; g.beginPath(); g.roundRect(-r,-r+4,r*2,r*2+6,12); g.fill(); g.stroke(); g.globalAlpha *= .9; g.beginPath(); g.moveTo(-r+12,-r+30); g.lineTo(-r+28,-r+14); g.stroke(); g.globalAlpha = 1; }
+  g.restore();
+}
+function star(x,y,r){ if(Real.draw) { g.save(); g.translate(x,y); const ok = Real.draw(g,'i_star',0,r/12); g.restore(); if(ok) return; } g.beginPath(); for(let i=0;i<10;i++){ const a = i*.628-1.57, q = i%2 ? r*.48 : r; g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } g.closePath(); g.fillStyle = '#ffd23c'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = INK; g.stroke(); }
+function crown(x,y,s){ g.save(); g.translate(x,y); g.scale(s,s); if(!Real.draw(g,'rex_crown',0,.34)){ shape(g,'M-26 0L-32 -30L-14 -16L0 -38L14 -16L32 -30L26 0Z','#ffd23c',5); dot(g,0,-9,5,'#e8402f',3); } g.restore(); }
+function drawPlayer(p){
+  const s = fit(p.k)*p.grow, fat = Math.min(1,p.n/34), r = 58*p.grow, hop = mode==='end' && p.crown ? Math.abs(Math.sin(time*6))*26 : 0, col = COLOR[p.i], b = box(p.k), mid = (b[0]+b[2]/2)*s*p.face;
+  shadow(p.x,p.y,r,r*.3); g.globalAlpha = .4; g.fillStyle = col; g.beginPath(); g.ellipse(p.x,p.y,r*1.12,r*.42,0,0,7); g.fill(); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = col; g.stroke();
+  g.save(); g.translate(p.x-mid,p.y-hop); if(p.yuck>.4) g.translate(Math.sin(time*50)*4,0); animal(g,p.k,0,0,s,{flip:p.face<0,t:p.t,move:p.move,mouth:p.mouth,squash:fat*.13+p.pop*.8}); g.restore();
+  if(mode==='end' && p.crown) crown(p.x+p.face*b[2]*s*.26,p.y-hop+b[1]*s+(REAL ? 22 : 6),1.1*p.grow/1.2);
+  if(p.big>0||p.fast>0){ const q = p.big>0 ? p.big/MAGIC.broccoli : p.fast/MAGIC.pepper; g.lineCap = 'round'; g.lineWidth = 9; g.strokeStyle = '#ffffffcc'; g.beginPath(); g.ellipse(p.x,p.y,r*1.3,r*.52,0,Math.PI*.5-Math.PI*q,Math.PI*.5+Math.PI*q); g.stroke(); }
+}
+function pad(x,y,tx,ty,c,a){ g.globalAlpha = a; g.lineWidth = 6; g.strokeStyle = '#fff'; g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.arc(x,y,62,0,7); g.fill(); g.stroke(); g.fillStyle = c; g.beginPath(); g.arc(tx,ty,30,0,7); g.fill(); g.stroke(); g.globalAlpha = 1; }
+function draw(){
+  const q = S*DPR; g.setTransform(1,0,0,1,0,0); g.drawImage(bg,0,0); g.setTransform(q,0,0,q,0,0); if(shake>.4) g.translate(rnd(-shake,shake),rnd(-shake,shake));
+  const all = [...props.map(p => ({y:p.y,go(){ const hid = [...players,...food].some(o => o.y<p.y && o.y>p.y-150 && Math.abs(o.x-p.x)<62); p.a = mix(p.a??1,hid ? .5 : 1,.15); g.globalAlpha = p.a; g.save(); g.translate(p.x,p.y); thing(g,p.k,REAL ? 1.05 : 1.1); g.restore(); g.globalAlpha = 1; }})),...food.map(f => ({y:f.y,go:() => drawFood(f)})),...(mode==='pick' ? [] : players.map(p => ({y:p.y,go:() => drawPlayer(p)})))];
+  if(cake) all.push({y:cake.y,go(){ const h = Math.max(0,cake.fall)*(cake.y+120); shadow(cake.x,cake.y+12,(1-Math.max(0,cake.fall)*.6)*142,(1-Math.max(0,cake.fall)*.6)*38,.25); g.save(); g.translate(cake.x,cake.y-h); g.scale(1+cake.pop,1-cake.pop); if(cake.left>0) drawCake(g,cake.left/CAKE); g.restore(); }});
+  all.sort((a,b) => a.y-b.y).forEach(o => o.go());
+  for(const w of waves){ const k = w.t/.6; g.globalAlpha = 1-k; g.lineWidth = 22*(1-k)+4; g.strokeStyle = '#b8e04e'; for(const o of [1,.72,.44]){ g.beginPath(); g.arc(w.x,w.y,300*k*o,0,7); g.stroke(); } } g.globalAlpha = 1;
+  for(const b of bits){ g.globalAlpha = Math.min(1,b.l*3); if(b.pic){ g.save(); g.translate(b.x,b.y); g.rotate(time*9); foodPic(g,b.pic,.56); g.restore(); } else if(b.fire && REAL) Real.puff(g,b.x,b.y,b.s*1.5,b.c); else if(REAL) Real.bead(g,b.x,b.y,b.s*.8,b.c); else { g.fillStyle = b.c; g.beginPath(); g.arc(b.x,b.y,b.s,0,7); g.fill(); } } g.globalAlpha = 1;
+  if(frozen>0){ g.fillStyle = `rgba(190,235,255,${Math.min(.22,frozen*.3)})`; g.fillRect(-20,-20,W+40,H+40); }
+  if(mode==='play'||mode==='cake'){
+    for(const k in fingers){ const f = fingers[k]; pad(f.ox,f.oy,f.x,f.y,COLOR[f.i],.55); }
+    if(mode==='play') for(const p of players) if(!p.moved && !(solo&&p.i)){ const x = solo ? W/2 : W*(p.i ? .77 : .23), y = H-130, a = time*2.4; pad(x,y,x+Math.sin(a)*40,y+Math.sin(a*2)*16,COLOR[p.i],.6+Math.sin(time*5)*.15); } // shows how, until that player moves
+  }
+  $('fill').style.transform = `scaleX(${mode==='pick' ? 0 : Math.min(1,clock/ROUND)})`;
+}
+function frame(now){ requestAnimationFrame(frame); const dt = Math.min(.05,(now-last)/1000||.016); last = now; if(window.HOLD) return; try{ step(dt); draw(); }catch(e){ console.error(e); } }
+
+// ---------- Sound, all made in code ----------
+let ac, out, hiss, muted = store('lunchmute')==='1', eekT = 0;
+function audio(){
+  if(!ac){ const A = window.AudioContext||window.webkitAudioContext; if(!A) return; ac = new A(); out = ac.createGain(); out.gain.value = muted ? 0 : .45; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination);
+    hiss = ac.createBuffer(1,ac.sampleRate*.5,ac.sampleRate); const d = hiss.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; }
+  if(ac.state!=='running') ac.resume().catch(() => {});
+}
+function tone(f,f2,len,vol,type = 'sine',at = 0){ if(!ac||muted) return; const t = ac.currentTime+at, a = ac.createOscillator(), v = ac.createGain(); a.type = type; a.frequency.setValueAtTime(f,t); a.frequency.exponentialRampToValueAtTime(f2,t+len); v.gain.setValueAtTime(.0001,t); v.gain.linearRampToValueAtTime(vol,t+.012); v.gain.exponentialRampToValueAtTime(.0001,t+len); a.connect(v); v.connect(out); a.start(t); a.stop(t+len+.02); }
+function noise(f,len,vol,at = 0){ if(!ac||muted) return; const t = ac.currentTime+at, a = ac.createBufferSource(), b = ac.createBiquadFilter(), v = ac.createGain(); a.buffer = hiss; b.type = 'bandpass'; b.frequency.value = f; v.gain.setValueAtTime(vol,t); v.gain.exponentialRampToValueAtTime(.0001,t+len); a.connect(b); b.connect(v); v.connect(out); a.start(t,Math.random()*.2); a.stop(t+len); }
+const sfx = {
+  nibble(){ tone(660,980,.09,.25); },
+  chomp(){ noise(1300,.09,.9); noise(800,.1,.8,.1); tone(280,120,.13,.35,'triangle'); },
+  eek(){ if(time-eekT<.35 && time>eekT) return; eekT = time; const f = rnd(1100,1500); tone(f,f*1.35,.09,.07,'triangle'); tone(f*1.35,f*1.1,.08,.06,'triangle',.09); },
+  go(){ tone(392,392,.14,.25,'triangle'); tone(523,523,.14,.25,'triangle',.16); tone(784,784,.3,.28,'triangle',.32); },
+  zoom(){ tone(200,1400,.5,.22,'sawtooth'); noise(2200,.5,.4); }, grow(){ for(let i=0;i<6;i++) tone(180*1.2**i,220*1.2**i,.12,.28,'triangle',i*.07); },
+  freeze(){ for(const [i,n] of [1568,2093,1760,2637].entries()) tone(n,n*.98,.35,.13,'sine',i*.07); },
+  yuck(){ tone(300,90,.45,.3,'sawtooth'); noise(500,.3,.5,.1); },
+  burp(){ if(!ac||muted) return; for(let i=0;i<11;i++) tone(rnd(78,96)-i*2,64,.085,.55,'sawtooth',i*.055); noise(240,.6,.7); },
+  whistle(){ tone(1500,260,.95,.2); }, thud(){ tone(130,38,.45,.8); noise(180,.35,1); },
+  win(){ for(const [i,n] of [0,4,7,12,16,19,24].entries()) tone(523*2**(n/12),523*2**(n/12),.4,.2,'triangle',i*.09); },
+};
+function speak(text){ if(muted||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.2; speechSynthesis.speak(u); }catch(e){} }
+const snd = $('snd'); snd.setAttribute('aria-pressed',!muted);
+snd.onclick = () => { muted = !muted; store('lunchmute',muted ? '1' : '0'); audio(); if(out) out.gain.value = muted ? 0 : .45; if(muted && window.speechSynthesis) speechSynthesis.cancel(); snd.setAttribute('aria-pressed',!muted); };
+document.addEventListener('visibilitychange',() => { if(ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
+
+// ---------- Start ----------
+function start(){ resize(); addEventListener('resize',resize); const q = $('soon').getContext('2d'); q.translate(72,118); q.scale(.5,.5); drawCake(q,1); for(let i=0;i<7;i++){ const f = newFood(pick(Object.keys(LUNCH))); f.x = rnd(60,W-60); f.y = rnd(top0+30,H-50); } choose(); requestAnimationFrame(frame); }
+if(!REAL) start(); else Real.load(['lunch_cake','lunch_shoe','rex_crown','i_star',...Object.keys(FOOD).map(k => 'food_'+k),...Object.values(PIC),...PLACES.map(p => p.tile),...ANIMALS.map((_,i) => 'grow'+i)],true).then(start);
+</script>
+</body>
+</html>
