@@ -78,8 +78,8 @@ deco = function(d,x,y){
   const v = d.v, L = THING[d.type], n = L && L[d.type==='flower' ? v*4|0 : v<.5||!L[1] ? 0 : 1];
   if(d.type==='ember'){ const u = (T*.5+v)%1; g.globalAlpha = 1-u; bit('flame',x,y-10-u*50,.8*d.s); g.globalAlpha = 1; return; }
   if(!n||!Real.has(n)) return toonDeco(d,x,y);
-  if(d.type==='palm') patch('g_sand',g,x,y+4,96*d.s,40*d.s); if(d.type!=='lily'&&d.type!=='tuft'&&d.type!=='tuft2') Real.shadow(g,x+6*d.s,y,(WIDE[d.type]||18)*1.35*d.s,(WIDE[d.type]||18)*.42*d.s,.55);
-  g.save(); g.translate(x,y); if(v*10%1<.5 && d.type!=='tree') g.scale(-1,1); Real.draw(g,n,0,d.s); g.restore();
+  if(d.type==='palm') patch('g_sand',g,x,y+4,96*d.s,40*d.s); if(d.type!=='lily'&&d.type!=='flower'&&d.type!=='tuft'&&d.type!=='tuft2') Real.shadow(g,x+6*d.s,y,(WIDE[d.type]||18)*1.35*d.s,(WIDE[d.type]||18)*.42*d.s,.55);
+  g.save(); g.translate(x,y); if(v*10%1<.5 && d.type!=='tree') g.scale(-1,1); if(d.type==='flower'){ Real.shadow(g,3,0,16*d.s,5*d.s,.4); g.rotate(Math.sin(T*1.3+v*9)*.05); Real.draw(g,n,0,d.s*1.9); g.translate(17*d.s,7*d.s); Real.draw(g,n,0,d.s*1.35); } else Real.draw(g,n,0,d.type.startsWith('tuft') ? d.s*1.5 : d.s); g.restore();
   if(d.type==='cone') for(let i=0;i<3;i++){ const u = (T*.22+v+i/3)%1; g.globalAlpha = (1-u)*.55; Real.puff(g,x+Math.sin(u*5+v*9)*12,y-(76+u*90)*d.s,(16+u*30)*d.s,'#8a7a80'); g.globalAlpha = 1; }
 };
 
