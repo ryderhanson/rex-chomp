@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Music room</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#2b1a2e;color:var(--ink);font:20px/1.2 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+body>canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#bg{pointer-events:none}
+#top{position:fixed;z-index:3;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;pointer-events:none}
+#back{pointer-events:auto;flex:none;width:56px;height:56px;padding:9px;border-radius:50%;border:4px solid var(--ink);background:var(--cream)}
+#back:active{transform:scale(.92)}
+#shelf{pointer-events:auto;flex:1;display:grid;grid-template-columns:repeat(14,minmax(0,60px));justify-content:center;gap:clamp(4px,.7vw,10px)}
+#shelf button{position:relative;display:block;width:100%;aspect-ratio:1;padding:0;border:3px solid var(--ink);border-radius:24%;overflow:hidden;background:var(--cream);cursor:pointer;transition:transform .12s}
+#shelf canvas{display:block;width:100%;height:100%;pointer-events:none}
+#shelf button[aria-pressed=true]{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--ink);transform:scale(1.04)}
+#shelf button:active{transform:scale(.93)}
+html.real #shelf button{border:0;box-shadow:0 1px 3px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.4)}
+html.real #shelf button[aria-pressed=true]{box-shadow:0 0 0 3px #ffe2a0,0 0 18px 4px rgba(255,215,130,.8)}
+@media(max-width:860px){#shelf{grid-template-columns:repeat(7,minmax(0,min(84px,9.5vh)))}}
+#name{position:fixed;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:.25em .9em;font-size:clamp(28px,6vmin,56px);white-space:nowrap;background:var(--cream);border:5px solid var(--ink);border-radius:99px;pointer-events:none;opacity:0}
+#name.on{animation:hello 1.1s ease-out}@keyframes hello{0%{opacity:0;scale:.6}15%{opacity:1;scale:1.05}25%,65%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+html.real #name{border:0;background:linear-gradient(rgba(255,255,255,.95),rgba(224,228,226,.9));box-shadow:0 6px 24px rgba(0,0,0,.5)}
+@media(prefers-reduced-motion:reduce){#name.on{animation:hello 1.1s step-end}#shelf button{transition:none}}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+</style>
+<script src="../real/real.js?v=2"></script>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<canvas id="c" aria-label="A musical instrument. Touch it to play."></canvas>
+<div id="top"><a id="back" href="../" aria-label="All games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><div id="shelf"></div></div>
+<div id="name" aria-live="polite"></div>
+<script src="sound.js?v=1"></script>
+<script src="instruments.js?v=1"></script>
+<script>
+// Picks the instrument, passes fingers on to it, and draws. Sounds are in sound.js, the instruments in instruments.js.
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'), bg = $('bg'), shelf = $('shelf'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const ORDER = ['piano','drums','guitar','rock','xylo','violin','harp','trombone','flute','squeeze','steel','thumb','shake','space'];
+const fingers = new Map(), at = {x:0,y:0}; let DPR = 1, W = 0, H = 0, A = null, now = null, me = null, bits = [], last = 0, frame = 0, time = 0;
+const store = (k,v) => { try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
+
+// ---------- The little notes that fly up from whatever was played ----------
+function note(x,y,c){ if(bits.length<(calm ? 8 : 36)) bits.push({x,y,c,l:1,a:rnd(-.3,.3),vx:rnd(-30,30),two:Math.random()<.4}); }
+function flying(dt){
+  for(const b of bits){ b.l -= dt*1.15; b.y -= dt*(calm ? 20 : 120); b.x += b.vx*dt; } bits = bits.filter(b => b.l>0);
+  for(const b of bits){ g.save(); g.globalAlpha = Math.min(1,b.l*2); g.translate(b.x,b.y-18); g.rotate(b.a); keep(g,'note'+b.c+b.two,-22,-34,48,52,q => {
+    const go = () => { q.fill(ov(-8,8,8,6,-.35)); if(b.two) q.fill(ov(12,4,8,6,-.35)); q.lineWidth = 4; q.beginPath(); q.moveTo(-1.5,6); q.lineTo(-1.5,-22); if(b.two){ q.lineTo(18.5,-26); q.lineTo(18.5,2); } else q.quadraticCurveTo(8,-14,10,-4); q.stroke(); };
+    q.lineJoin = q.lineCap = 'round'; if(!REAL){ q.save(); q.strokeStyle = q.fillStyle = INK; q.lineWidth = 8; q.stroke(ov(-8,8,8,6,-.35)); if(b.two) q.stroke(ov(12,4,8,6,-.35)); q.beginPath(); q.moveTo(-1.5,6); q.lineTo(-1.5,-22); if(b.two){ q.lineTo(18.5,-26); q.lineTo(18.5,2); } else q.quadraticCurveTo(8,-14,10,-4); q.lineWidth = 11; q.stroke(); q.restore(); } else shadow(q,5,2,.7);
+    q.strokeStyle = q.fillStyle = REAL ? shade(b.c,.35) : b.c; go(); }); g.restore(); }
+}
+
+// ---------- The screen ----------
+function area(){ const t = $('top').getBoundingClientRect(), y = t.bottom+16, s = getComputedStyle(cv), x = Math.max(14,t.left); return {x,y,w:W-x*2,h:H-y-24}; }
+function resize(){
+  const w = innerWidth, h = innerHeight, d = Real.dpr(), moved = w!==W || h!==H; if(!moved && d===DPR && me) return; W = w; H = h; DPR = d;
+  for(const k of [cv,bg]){ k.width = Math.round(W*DPR); k.height = Math.round(H*DPR); } if(now) build(moved || !me);
+}
+function build(anew){
+  if(anew){ release(); A = area(); me = BAND[now].make(A); } forget(); bits = []; // when only the sharpness changes, the notes that are held go on
+  const q = bg.getContext('2d'); q.setTransform(DPR,0,0,DPR,0,0); backdrop(q,W,H,BAND[now].wall); me.paint(q); wake();
+}
+function choose(k,hello){
+  release(); now = k; store('music1',k); for(const b of shelf.children) b.setAttribute('aria-pressed',b.dataset.k===k); build(true); Sound.ready(me.notes);
+  if(hello){ const n = $('name'); n.textContent = BAND[k].name; n.classList.remove('on'); n.offsetWidth; n.classList.add('on'); }
+}
+function icons(){ // every picture on the shelf is a small painting of the instrument itself
+  raw = true; for(const b of shelf.children){ const c = b.firstChild, q = c.getContext('2d'), k = b.dataset.k, box = {x:16,y:16,w:328,h:328}; c.width = c.height = 128; q.scale(128/360,128/360); backdrop(q,360,360,BAND[k].wall); const m = BAND[k].make(box); m.paint(q); m.draw(q,0); } raw = false;
+}
+
+// ---------- Drawing: only while something moves ----------
+function wake(){ if(!frame){ last = 0; frame = requestAnimationFrame(loop); } }
+function loop(ms){
+  const dt = Math.min(.05,last ? (ms-last)/1000 : .016); last = ms; time += dt; const k = Math.exp(-dt*(me.fall||6)); let busy = bits.length>0 || fingers.size>0 || (me.busy && me.busy());
+  if(me.tick) me.tick(dt,time); me.e.forEach((e,i) => { if(e>.004){ me.e[i] = e*k; busy = true; } else me.e[i] = 0; });
+  g.setTransform(DPR,0,0,DPR,0,0); g.clearRect(0,0,W,H); me.draw(g,time); flying(dt); frame = busy ? requestAnimationFrame(loop) : 0;
+}
+
+// ---------- Fingers: as many as the iPad can feel ----------
+const drop = f => { if(me.up) me.up(f); else if(me.leave && f.k>=0) me.leave(f.k,f); f.k = -1; };
+function release(){ if(me) for(const f of [...fingers.values()]) drop(f); fingers.clear(); }
+cv.addEventListener('pointerdown',e => {
+  Sound.start(); if(e.button || !me) return; const f = {x:e.clientX,y:e.clientY,k:-1,t:e.timeStamp}; at.x = f.x; at.y = f.y; fingers.set(e.pointerId,f);
+  if(me.down) me.down(f); else { f.k = me.at(f.x,f.y); if(f.k>=0) me.play(f.k,f,.9,0); } wake();
+});
+addEventListener('pointermove',e => {
+  const f = fingers.get(e.pointerId); if(!f) return; const x = at.x = e.clientX, y = at.y = e.clientY, sec = (e.timeStamp-f.t)/1000; f.t = e.timeStamp; if(me.move){ me.move(f,x,y,sec); return; }
+  const x0 = f.x, y0 = f.y, n = Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/9)); // a quick slide skips over nothing
+  for(let i=1;i<=n;i++){ f.x = mix(x0,x,i/n); f.y = mix(y0,y,i/n); const k = me.at(f.x,f.y); if(k===f.k) continue; if(f.k>=0 && me.leave) me.leave(f.k,f); f.k = k; if(k>=0) me.play(k,f,.8,i/n*.016); }
+});
+for(const n of ['pointerup','pointercancel']) addEventListener(n,e => { Sound.start(); const f = fingers.get(e.pointerId); if(!f) return; drop(f); fingers.delete(e.pointerId); });
+for(const n of ['gesturestart','contextmenu','dblclick','selectstart']) document.addEventListener(n,e => e.preventDefault());
+document.addEventListener('touchmove',e => e.preventDefault(),{passive:false});
+addEventListener('blur',release); document.addEventListener('visibilitychange',() => { release(); document.hidden ? Sound.sleep() : Sound.wake(); }); addEventListener('resize',resize);
+
+for(const k of ORDER){ const b = document.createElement('button'); b.dataset.k = k; b.setAttribute('aria-label',BAND[k].name); b.append(document.createElement('canvas')); b.onclick = () => { Sound.start(); choose(k,true); }; shelf.append(b); }
+const font = document.fonts ? Promise.race([document.fonts.load('20px "Lilita One"'),new Promise(r => setTimeout(r,2500))]).catch(() => {}) : 0;
+Promise.all([font,Real.load(['x_wood'],true)]).then(() => { const k = store('music1'); now = BAND[k] ? k : 'piano'; resize(); choose(now); setTimeout(icons,30); });
+</script>
+</body>
+</html>

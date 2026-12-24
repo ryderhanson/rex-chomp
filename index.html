@@ -21,12 +21,12 @@ body{background:linear-gradient(#3fb4de,#c9f0e4 75%);color:var(--ink);font:30px/
 #sun{position:fixed;right:9%;top:9%;width:clamp(80px,14vmin,130px);aspect-ratio:1;border-radius:50%;background:#ffe36b;box-shadow:0 0 0 24px #ffe36b55,0 0 0 52px #ffe36b33}
 main{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vh,56px);padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom))}
 h1{margin:0;font-weight:400;font-size:clamp(56px,11vmin,110px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(9px,1.7vmin,15px) var(--ink);paint-order:stroke fill;transform:rotate(-2deg)}
-nav{display:grid;grid-template-columns:repeat(5,1fr);justify-content:center;gap:clamp(12px,2vh,30px) clamp(12px,2.6vw,44px)}
-nav a{display:grid;justify-items:center;gap:clamp(9px,1.4vh,14px);color:inherit;text-decoration:none;white-space:nowrap;font-size:clamp(14px,min(2.9vmin,1.9vw),30px)}
+nav{--n:6;--w:min(15vw,30vh);--g:clamp(4px,.8vw,14px);display:flex;flex-wrap:wrap;justify-content:center;width:calc(var(--n)*var(--w) + (var(--n) - 1)*var(--g) + 1px);gap:clamp(12px,2.4vh,30px) var(--g)}
+nav a{flex:none;width:var(--w);display:grid;justify-items:center;gap:clamp(9px,1.4vh,14px);color:inherit;text-decoration:none;white-space:nowrap;font-size:clamp(13px,min(2.8vmin,1.75vw),28px)}
 nav a>:first-child{display:block;width:clamp(76px,min(17vh,14vw),240px);aspect-ratio:1;border:7px solid var(--ink);border-radius:22%;box-shadow:0 10px 0 var(--ink);transition:transform .1s,box-shadow .1s}
 nav a:active>:first-child{transform:translateY(8px);box-shadow:0 2px 0 var(--ink)}
 nav span{background:var(--cream);border:4px solid var(--ink);border-radius:99px;padding:.2em .8em}
-@media(orientation:portrait){nav{grid-template-columns:repeat(4,1fr);gap:clamp(14px,2vh,32px) clamp(8px,1.4vw,20px)}nav a{font-size:clamp(14px,2.45vw,28px)}nav a>:first-child{width:clamp(80px,min(17vw,11.9vh),240px)}}@media(orientation:portrait) and (max-width:600px){nav{grid-template-columns:repeat(3,auto)}nav a{gap:8px}nav a>:first-child{width:clamp(72px,min(25vw,10vh),110px)}}
+@media(orientation:portrait){nav{--n:5;--w:18.6vw;--g:.3vw;row-gap:clamp(14px,2.2vh,32px)}nav a{font-size:clamp(14px,2.2vw,25px)}nav a>:first-child{width:clamp(76px,min(14.5vw,12vh),220px)}}@media(orientation:portrait) and (max-width:600px){nav{--n:3;--w:29vw;--g:1.5vw}nav a{gap:8px;font-size:13px}nav a>:first-child{width:clamp(72px,min(25vw,10vh),110px)}}
 a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 #update{flex:none;display:flex;align-items:center;gap:16px;white-space:nowrap;padding:12px 12px 12px 26px;font:inherit;font-size:clamp(22px,3.6vmin,32px);color:var(--ink);background:#ffd23c;border:5px solid var(--ink);border-radius:99px;box-shadow:0 7px 0 var(--ink);cursor:pointer;animation:pop .5s cubic-bezier(.3,1.7,.5,1)}
 #update[hidden],#update:not([hidden])+h1{display:none}#update b{font-weight:400;padding:.35em .8em;color:var(--cream);background:#e8402f;border:4px solid var(--ink);border-radius:99px}
@@ -64,6 +64,7 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="hockey/"><img src="icon-hockey.png" alt="" draggable="false"><span>Air hockey</span></a>
 <a href="sumo/"><img src="icon-sumo.png" alt="" draggable="false"><span>Belly bump</span></a>
 <a href="tanks/"><img src="icon-tanks.png" alt="" draggable="false"><span>Splat tanks</span></a>
+<a href="music/"><img src="icon-music.png" alt="" draggable="false"><span>Music room</span></a>
 </nav>
 </main>
 <button id="look" role="switch" aria-checked="false" aria-label="Realistic pictures"><i><svg viewBox="0 0 200 200" aria-hidden="true" stroke="#2b1a2e" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" style="background:#aee7f5"><path d="M100 62V44"/><path d="M100 46Q134 8 156 40Q126 58 100 46ZM100 46Q72 16 54 38Q76 56 100 46Z" fill="#4fb84a"/><ellipse cx="100" cy="122" rx="70" ry="62" fill="#7fd858"/><ellipse cx="100" cy="154" rx="42" ry="24" fill="#d9f7b0" stroke="none"/><g fill="#2b1a2e" stroke="none"><ellipse cx="74" cy="110" rx="11" ry="13"/><ellipse cx="126" cy="110" rx="11" ry="13"/></g><path d="M84 134Q100 150 116 134" fill="none"/></svg>Cartoon</i><i><img src="real/icon-look.jpg" alt="" draggable="false">Real</i></button>
@@ -128,6 +129,6 @@ addEventListener('load',check); setInterval(() => { if(!document.hidden) check()
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>
-<script>if(REAL) document.write('<script src="menu-real.js?v=8"><\/script>');</script>
+<script>if(REAL) document.write('<script src="menu-real.js?v=9"><\/script>');</script>
 </body>
 </html>
