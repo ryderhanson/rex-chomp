@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baby bubbles</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#5cc3ea;color:var(--ink);font:20px/1.2 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;pointer-events:none}
+#back{position:relative;pointer-events:auto;width:60px;height:60px;padding:10px;border:4px solid var(--ink);border-radius:50%;background:var(--cream);cursor:pointer;touch-action:none}
+#back svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+#back #ring{position:absolute;inset:-12px;width:calc(100% + 24px);height:calc(100% + 24px);stroke:#ffd23c;stroke-width:9;transform:rotate(-90deg)}
+#ring circle{stroke-dasharray:100;stroke-dashoffset:100}
+#tip{padding:.35em .9em;border:4px solid var(--ink);border-radius:99px;background:var(--cream);opacity:0;transition:opacity .3s}
+#tip.on{opacity:1}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+</style>
+<script src="../real/real.js?v=1"></script>
+</head>
+<body>
+<canvas id="c" aria-label="Bubbles with animals inside. Touch a bubble to pop it and it grows back."></canvas>
+<div id="hud">
+  <button id="back" aria-label="Hold to go back to all games"><svg viewBox="0 0 32 32"><path d="M27 16H6M15 6L5 16l10 10"/></svg><svg id="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" pathLength="100"/></svg></button>
+  <div id="tip" aria-hidden="true">Hold to go back</div>
+</div>
+<script src="friends.js"></script>
+<script>
+// ---------- Things to tweak ----------
+const ROOM = 215;          // space for each bubble (bigger = fewer, larger bubbles)
+const REACH = 34;          // how far outside a bubble a touch still pops it
+const REGROW = [.7,1.5];   // seconds until a popped bubble starts to grow back
+const GROW = 1.3;          // seconds it takes to grow
+const FRIENDS = .5;        // share of bubbles with an animal inside
+const CHANGE = 40;         // pops until the place changes
+const HOLD = 1200;         // how long the back arrow must be held, in milliseconds, so a baby's hand doesn't leave the game
+// Each pop plays the next note, so banging away plays a song. Capitals are the middle octave, small letters the one above.
+const SONGS = [
+  'CCGGAAGFFEEDDCGGFFEEDGGFFEEDCCGGAAGFFEEDDC', // Twinkle, twinkle, little star
+  'EDCDEEEDDDEGGEDCDEEEEDDEDC',                 // Mary had a little lamb
+  'CDECCDECEFGEFGGAGFECGAGFECCDCCDC',           // Frère Jacques
+  'CCCDEEDEFGcccGGGEEECCCGFEDC',                // Row, row, row your boat
+];
+
+const COLORS = ['#ff5f8f','#ffb01f','#ffe14d','#58cf5a','#2fb4f2','#a76bea'];
+const PLACES = [
+  {sky:['#49bdea','#d3f4ee'], hills:['#8fdc8a','#55bd68'], sun:'#ffe36b', real:'k_meadow'},
+  {sky:['#ff8f7a','#ffe0a0'], hills:['#e58aa0','#b85f8c'], sun:'#fff3b8', real:'k_beach'},
+  {sky:['#1b1c56','#5d57ad'], hills:['#40418f','#2b2c6c'], sun:'#fdf6d8', real:'k_islandnight', stars:1},
+  {sky:['#7f7be0','#f6c7ee'], hills:['#7fd3c4','#46aaa6'], sun:'#ffeaa0', real:'k_candy'},
+];
+
+// ---------- Canvas ----------
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a,b) => a+Math.random()*(b-a), pick = a => a[Math.random()*a.length|0], clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+let S = 1, W = 1050, H = 760, D = 1;
+const sheet = (w,h = w) => { const k = document.createElement('canvas'); k.width = Math.ceil(w); k.height = Math.ceil(h); return k; };
+
+// ---------- Pictures, painted once and then only copied ----------
+let art = {};
+function sprite(key,half,paint){ // half = half the picture's width in game units
+  let k = art[key]; if(!k){ k = art[key] = sheet(half*2*D); const c = k.getContext('2d'); c.scale(D,D); c.translate(half,half); c.lineJoin = c.lineCap = 'round'; paint(c); k.half = half; }
+  return k;
+}
+const put = (k,s = 1) => g.drawImage(k,-k.half*s,-k.half*s,k.half*2*s,k.half*2*s);
+function bubbleArt(col){ return sprite('b'+col,112,c => { // radius 100
+  const disc = (r,f) => { c.beginPath(); c.arc(0,0,r,0,7); c.fillStyle = f; c.fill(); }, rgba = (h,a) => `rgba(${[1,3,5].map(i => parseInt(h.slice(i,i+2),16))},${a})`;
+  if(REAL){
+    let q = c.createRadialGradient(0,0,40,0,0,100); for(const [t,a] of [[0,.10],[.6,.20],[.86,.5],[.97,.85],[1,.3]]) q.addColorStop(t,rgba(col,a)); disc(100,q);
+    COLORS.forEach((k,i) => { const a = i*1.047+.4, x = Math.cos(a)*62, y = Math.sin(a)*62; q = c.createRadialGradient(x,y,0,x,y,58); q.addColorStop(0,rgba(k,.34)); q.addColorStop(1,rgba(k,0)); disc(99,q); });
+    q = c.createRadialGradient(0,0,84,0,0,100); q.addColorStop(0,'rgba(255,255,255,0)'); q.addColorStop(.8,'rgba(255,255,255,.65)'); q.addColorStop(1,'rgba(255,255,255,.1)'); disc(100,q);
+    const glow = (x,y,w,h,turn,a) => { c.save(); c.translate(x,y); c.rotate(turn); c.scale(w,h); const s = c.createRadialGradient(0,0,0,0,0,1); s.addColorStop(0,`rgba(255,255,255,${a})`); s.addColorStop(.45,`rgba(255,255,255,${a*.7})`); s.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle = s; c.beginPath(); c.arc(0,0,1,0,7); c.fill(); c.restore(); };
+    glow(-42,-54,36,19,-.7,1); glow(46,58,30,11,-.75,.6); glow(-66,-20,9,7,0,.8);
+  } else {
+    disc(97,rgba(col,.42)); c.lineWidth = 20; c.strokeStyle = rgba(col,.95); c.beginPath(); c.arc(0,0,85,0,7); c.stroke(); dot(c,0,0,97,0,7);
+    c.lineWidth = 15; c.strokeStyle = '#fff'; c.beginPath(); c.arc(0,0,66,3.5,4.35); c.stroke(); dot(c,-6,-66,7.5,'#fff'); c.lineWidth = 9; c.globalAlpha = .75; c.beginPath(); c.arc(0,0,68,.45,1.05); c.stroke();
+  } }); }
+const TREATS = { // what the other bubbles hold
+  star:['i_star',c => { c.beginPath(); for(let i=0;i<10;i++){ const a = i*.628-1.571, r = i%2 ? 27 : 54; c.lineTo(Math.cos(a)*r,Math.sin(a)*r); } c.closePath(); c.fillStyle = '#ffd23c'; c.fill(); c.lineWidth = 7; c.strokeStyle = INK; c.stroke(); eye(c,-10,0,false,5); eye(c,12,0,false,5); shape(c,'M-7 13Q1 21 9 13',0,4); }],
+  heart:['i_heart',c => { shape(c,'M0 48C-76 2 -50 -58 0 -22C50 -58 76 2 0 48Z','#ff4f7b',7); dot(c,-25,-18,8,'#ffc2d2'); }],
+  flower:['i_flower',c => { for(let i=0;i<6;i++) dot(c,Math.cos(i*1.047)*32,Math.sin(i*1.047)*32,19,'#ff9fd0',6); dot(c,0,0,23,'#ffd23c',6); eye(c,-8,-3,false,4); eye(c,9,-3,false,4); shape(c,'M-6 8Q1 14 8 8',0,3.5); }],
+};
+const LIFT = {duck:14,frog:10,hippo:4,turtle:2,penguin:18}; // moves each animal to the middle of its bubble
+const animals = Object.keys(PALS), treats = Object.keys(TREATS);
+function insideArt(k,joy){ return sprite('i'+k+(joy?1:0),130,c => {
+  if(PALS[k]){ c.translate(0,LIFT[k]); if(!Real.draw(c,'splash_'+k,joy?1:0)) PALS[k].draw(c,joy); }
+  else { const [n,toon] = TREATS[k]; if(!Real.draw(c,n,0,100/(Math.max(Real.info(n)?.w||0,1)*(Real.info(n)?.s||1)))) toon(c); }
+}); }
+
+// ---------- Places ----------
+function paintPlace(n){
+  const p = PLACES[n%PLACES.length], k = sheet(cv.width,cv.height), c = k.getContext('2d'); c.scale(D,D);
+  if(Real.has(p.real)){ // slightly out of focus, so that the bubbles stand out
+    let a = sheet(W/3,H/3); Real.cover(a.getContext('2d'),p.real,0,0,a.width,a.height,.8);
+    for(const s of [6,11,6,3]){ const b = sheet(W/s,H/s), x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(a,0,0,b.width,b.height); a = b; }
+    c.imageSmoothingQuality = 'high'; c.drawImage(a,0,0,W,H); return k;
+  }
+  const sky = c.createLinearGradient(0,0,0,H); sky.addColorStop(0,p.sky[0]); sky.addColorStop(1,p.sky[1]); c.fillStyle = sky; c.fillRect(0,0,W,H);
+  let seed = 7; const r = () => (seed = seed*16807%2147483647)/2147483647; r();
+  if(p.stars) for(let i=0;i<70;i++) dot(c,r()*W,r()*H*.75,1.5+r()*3,'#fff');
+  c.globalAlpha = .25; dot(c,W*.82,H*.2,125,p.sun); dot(c,W*.82,H*.2,96,p.sun); c.globalAlpha = 1; dot(c,W*.82,H*.2,66,p.sun);
+  if(!p.stars){ c.globalAlpha = .7; for(const [x,y,z] of [[.2,.2,1.2],[.55,.42,.9],[.93,.55,1]]) for(const [a,b,d] of [[-46,6,26],[-12,-10,38],[32,2,30],[60,10,18]]) dot(c,W*x+a*z,H*y+b*z,d*z,'#fff',0,d*z*.72); c.globalAlpha = 1; }
+  c.fillStyle = p.hills[0]; c.beginPath(); c.moveTo(0,H); c.lineTo(0,H*.8); c.bezierCurveTo(W*.25,H*.66,W*.5,H*.9,W,H*.74); c.lineTo(W,H); c.fill();
+  c.fillStyle = p.hills[1]; c.beginPath(); c.moveTo(0,H); c.lineTo(0,H*.92); c.bezierCurveTo(W*.3,H*.98,W*.6,H*.8,W,H*.9); c.lineTo(W,H); c.fill();
+  return k;
+}
+let place = 0, bg, old = null, fade = 0, pops = 0;
+function go(n){ // the next place fades in slowly
+  Real.load([PLACES[n%PLACES.length].real]).then(() => { place = n; old = bg; bg = paintPlace(n); fade = 1; Real.load([PLACES[(n+1)%PLACES.length].real]); });
+}
+
+// ---------- Bubbles: every one has its own spot and always grows back there ----------
+let spots = [], loose = [], bits = [], puffs = [], time = 0, idle = 0, nudge = null;
+function fillBubble(b){
+  const seen = spots.map(s => s.in); let left = animals.filter(k => seen.filter(s => s===k).length<2); if(!left.length) left = animals;
+  b.in = Math.random()<FRIENDS ? pick(left) : pick(treats); b.col = pick(COLORS.filter(c => c!==b.col)); b.dir = pick([-1,1]); b.r = b.room*rnd(.86,1);
+}
+function layout(){
+  const nx = Math.max(2,Math.round(W/ROOM)), ny = Math.max(2,Math.round(H/ROOM)), cw = W/nx, ch = H/ny, was = spots; spots = [];
+  for(let j=0;j<ny;j++) for(let i=0;i<nx;i++){
+    const b = {hx:(i+.5+(j%2 ? .1 : -.1))*cw+rnd(-.05,.05)*cw, hy:(j+.5+(i%2 ? .06 : -.06))*ch, room:Math.min(cw,ch)*.5, p:rnd(0,6.28), v:rnd(.5,.9), wait:0, age:was.length ? GROW : -rnd(0,.9), wob:0, x:0, y:0, s:0};
+    spots.push(b); fillBubble(b); move(b,0);
+  }
+}
+const spring = t => t>=1 ? 1 : 1-Math.pow(1-t,3)*Math.cos(t*7)*(1-t*.2);
+function move(b,dt){
+  const sway = calm ? 3 : 12;
+  if(b.wait>0){ b.wait -= dt; b.s = 0; if(b.wait<=0){ fillBubble(b); b.age = 0; } } else { b.age += dt; b.s = clamp(spring(clamp(b.age/GROW,0,1)),0,1.1); }
+  b.wob = Math.max(0,b.wob-dt*1.2); b.x = b.hx+Math.sin(time*b.v+b.p)*sway; b.y = b.hy+Math.cos(time*b.v*.8+b.p*2)*sway;
+}
+function pop(b){
+  const {x,y} = b, r = b.r*b.s; b.wait = rnd(...REGROW); b.s = 0; idle = 0; nudge = null;
+  loose.push({k:b.in,x,y,s:r/100*.86,dir:b.dir,vx:rnd(-50,50),vy:-rnd(150,230),t:0,a:0,va:rnd(-.5,.5)}); if(loose.length>24) loose.shift();
+  for(let i=0;i<14;i++){ const a = i*.449+rnd(-.15,.15), v = rnd(130,330); bits.push({x:x+Math.cos(a)*r*.85,y:y+Math.sin(a)*r*.85,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,r:rnd(5,12),c:i%3 ? b.col : '#ffffff',t:0}); }
+  if(bits.length>260) bits.splice(0,bits.length-260);
+  popSound(); note(); if(PALS[b.in]) chirp(PALS[b.in].pitch);
+  if(++pops%CHANGE===0) go(place+1);
+}
+function touch(x,y,first){
+  let best = null, near = 1e9; for(const b of spots){ if(b.s<.4) continue; const d = Math.hypot(b.x-x,b.y-y)-b.r*b.s; if(d<near){ near = d; best = b; } }
+  if(best && near<(first ? REACH : 0)) return pop(best);
+  if(!first) return; // a touch between bubbles still does something: a few tiny ones float up
+  idle = 0; for(let i=0;i<4;i++) puffs.push({x:x+rnd(-26,26),y:y+rnd(-20,20),r:rnd(10,24),v:rnd(80,160),p:rnd(0,6),c:pick(COLORS),t:0}); if(puffs.length>60) puffs.splice(0,puffs.length-60); tone(0,.14,420,680,.12);
+}
+function update(dt){
+  time += dt; idle += dt; fade = Math.max(0,fade-dt/2.5); if(!fade) old = null;
+  for(const b of spots) move(b,dt);
+  if(idle>4){ idle = 2; nudge = pick(spots.filter(b => b.s>=1)); if(nudge) nudge.wob = 1; } // nobody is playing: a bubble jiggles to say "touch me"
+  for(const f of loose){ f.t += dt; f.vy += 170*dt; f.x += f.vx*dt; f.y = Math.max(95,f.y+f.vy*dt); f.x = clamp(f.x,80,W-80); f.a += f.va*dt; } loose = loose.filter(f => f.t<2.2);
+  for(const d of bits){ d.t += dt; d.vy += 380*dt; d.x += d.vx*dt; d.y += d.vy*dt; } bits = bits.filter(d => d.t<.75);
+  for(const p of puffs){ p.t += dt; p.y -= p.v*dt; p.x += Math.sin(time*4+p.p)*24*dt; } puffs = puffs.filter(p => p.t<1.6);
+}
+
+// ---------- Drawing ----------
+function draw(){
+  g.setTransform(1,0,0,1,0,0); g.globalAlpha = 1; g.drawImage(bg,0,0);
+  if(old){ g.globalAlpha = fade; g.drawImage(old,0,0,cv.width,cv.height); g.globalAlpha = 1; }
+  const at = (x,y,sx,sy = sx,a = 0) => { const c = Math.cos(a), s = Math.sin(a); g.setTransform(D*c*sx,D*s*sx,-D*s*sy,D*c*sy,D*x,D*y); };
+  for(const b of spots) if(b.s>.01){
+    const k = b.r*b.s/100, q = calm ? 0 : Math.sin(time*2.1+b.p)*.018+Math.sin(time*16)*b.wob*.07, big = 1+b.wob*.07;
+    const film = () => { at(b.x,b.y,k*big*(1+q),k*big*(1-q)); put(bubbleArt(b.col)); };
+    if(!REAL) film(); // the cartoon film is thick, so the animal goes on top to stay bright
+    at(b.x,b.y,k*big*.86*b.dir,k*big*.86,Math.sin(time*1.3+b.p)*(calm ? 0 : .12)); put(insideArt(b.in,b.wob>0));
+    if(REAL) film();
+  }
+  for(const p of puffs){ const k = p.r/100*Math.min(1,p.t*6)*Math.min(1,(1.6-p.t)*5); at(p.x,p.y,k); put(bubbleArt(p.c)); }
+  for(const d of bits){ const r = d.r*(1-d.t/.75); if(REAL){ at(0,0,1); Real.bead(g,d.x,d.y,r,d.c); } else { at(0,0,1); dot(g,d.x,d.y,r,d.c,3); } }
+  for(const f of loose){ const k = f.s*(1+.5*Math.min(1,f.t*5))*clamp((2.2-f.t)*2.5,0,1); at(f.x,f.y,k*f.dir,k,f.a+(calm ? 0 : Math.sin(f.t*9)*.12)); put(insideArt(f.k,true)); }
+}
+
+// ---------- Sound (made in code, no files). Kept soft for small ears: everything goes through a limiter ----------
+let ac, out, song = Math.random()*SONGS.length|0, step = 0, nextNote = 0, lastPop = 0, lastChirp = 0;
+function audio(){
+  if(!ac){ const A = window.AudioContext||window.webkitAudioContext; if(!A) return; ac = new A(); out = ac.createGain(); out.gain.value = .4; const lim = ac.createDynamicsCompressor(); lim.threshold.value = -22; lim.ratio.value = 14; lim.attack.value = .003; out.connect(lim); lim.connect(ac.destination); }
+  if(ac.state!=='running') ac.resume().catch(()=>{});
+}
+function tone(at,len,a,b,vol,type = 'sine'){ if(!ac || ac.state!=='running') return; const t = ac.currentTime+at, o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.setValueAtTime(a,t); if(b!==a) o.frequency.exponentialRampToValueAtTime(b,t+len); v.gain.setValueAtTime(.001,t); v.gain.exponentialRampToValueAtTime(vol,t+Math.min(.012,len/4)); v.gain.exponentialRampToValueAtTime(.001,t+len); o.connect(v); v.connect(out); o.start(t); o.stop(t+len+.02); }
+function popSound(){ if(time-lastPop<.05) return; lastPop = time; tone(0,.08,300,950,.4); }
+function chirp(p){ if(time-lastChirp<.35) return; lastChirp = time; tone(.12,.11,p,p*1.6,.14,'triangle'); tone(.25,.14,p*1.2,p*1.8,.14,'triangle'); }
+const NOTE = {C:0,D:2,E:4,F:5,G:7,A:9,B:11,c:12};
+function note(){ // several pops at once play one after another, so the tune stays a tune
+  if(!ac || ac.state!=='running') return; const now = ac.currentTime; if(nextNote-now>.4) return;
+  const at = Math.max(0,nextNote-now), f = 523.25*2**(NOTE[SONGS[song][step]]/12); nextNote = now+at+.13;
+  tone(at,1,f,f,.5); tone(at,.35,f*4,f*4,.06); tone(at,.8,f/2,f/2,.16);
+  if(++step>=SONGS[song].length){ step = 0; song = (song+1)%SONGS.length; }
+}
+
+// ---------- Fingers: whole hands are welcome ----------
+const fingers = new Map();
+cv.addEventListener('pointerdown', e => { e.preventDefault(); const x = e.clientX/S, y = e.clientY/S; fingers.set(e.pointerId,[x,y]); touch(x,y,true); });
+cv.addEventListener('pointermove', e => { const p = fingers.get(e.pointerId); if(!p) return; const x = e.clientX/S, y = e.clientY/S; if(Math.hypot(x-p[0],y-p[1])<24) return; fingers.set(e.pointerId,[x,y]); touch(x,y,false); });
+for(const n of ['pointerup','pointercancel']) addEventListener(n, e => { fingers.delete(e.pointerId); if(n==='pointerup') audio(); }); // iPads allow sound from the first lifted finger
+for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu']) document.addEventListener(n, e => { if(e.cancelable) e.preventDefault(); }, {passive:false});
+document.addEventListener('visibilitychange', () => { fingers.clear(); if(ac) document.hidden ? ac.suspend() : ac.resume().catch(()=>{}); });
+
+// The back arrow has to be held until its ring is full. A keyboard or a screen reader can simply press it.
+const back = $('back'), ring = $('ring').firstElementChild, home = () => { location.href = '../'; }; let held = null, tipT = 0;
+back.addEventListener('pointerdown', e => { e.preventDefault(); if(held) return; held = {id:e.pointerId,t:performance.now()}; });
+for(const n of ['pointerup','pointercancel']) addEventListener(n, e => { if(!held || held.id!==e.pointerId) return; held = null; ring.style.strokeDashoffset = 100; $('tip').classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => $('tip').classList.remove('on'),2200); });
+back.addEventListener('click', e => { if(!e.detail && !e.pointerType) home(); });
+function holding(){ if(!held) return; const k = (performance.now()-held.t)/HOLD; ring.style.strokeDashoffset = 100-100*Math.min(1,k); if(k>=1){ held = null; home(); } }
+addEventListener('pageshow', () => { held = null; ring.style.strokeDashoffset = 100; });
+
+// ---------- Start ----------
+function resize(){
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio||1,2); if(!w||!h) return;
+  S = Math.max(.55,Math.min(1.35,Math.sqrt(w*h/(1050*760)))); W = w/S; H = h/S; cv.width = Math.round(w*d); cv.height = Math.round(h*d); D = cv.width/W;
+  art = {}; old = null; fade = 0; bg = paintPlace(place); layout();
+}
+let last = 0;
+function frame(t){ const dt = Math.min(.034,(t-last)/1000||0); last = t; holding(); if(!document.hidden){ update(dt); draw(); } requestAnimationFrame(frame); }
+Real.load([...animals.map(k => 'splash_'+k),...treats.map(k => TREATS[k][0]),PLACES[0].real],true).then(() => { resize(); addEventListener('resize',resize); requestAnimationFrame(frame); Real.load([PLACES[1].real]); });
+</script>
+</body>
+</html>
