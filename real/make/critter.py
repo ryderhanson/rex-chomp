@@ -51,6 +51,7 @@ class Critter:
         for q, o in zip(s.M, ms):
             if o > .06:
                 x, y, z, w, h = q['x'], q['y'], q['z'], q['w'], q['h']*o
+                if s.mat: ball((x, y+q['deep']*.9, z-h*.42), (w*(.78+.2*o)*1.02, q['deep']*.85, h*1.02), plain('#4a0c16', .6, 0, 9)) # own materials know nothing about dark mouths
                 if q['tongue']: ball((x, y+.03, z-h*1.02), (w*.62, q['deep']*.6, h*.42), plain(q['tongue'], .3, .25, 50, sss=.3, sscale=.05, coat=.7))
                 for tx, up, ln in q['teeth'] or []:
                     ed = math.sqrt(max(0, 1-(tx*.95)**2)); zz = z-h*.42+(h*ed if up else -h*ed); yy = y+.045+abs(tx)*.03; spike((x+tx*w, yy, zz+(.02 if up else -.02)), (x+tx*w, yy-.012, zz-ln*(1 if up else -1)), .02+ln*.16, tooth())

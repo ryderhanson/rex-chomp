@@ -67,7 +67,7 @@ def dino(k):
         def x(f):
             pm = Mat('pl'); z = pm.n('SeparateXYZ', {0: pm.co('Generated')}).outputs[2]; pm.bsdf(col=pm.ramp(z, [(0, tuple(dk)), (1, tuple(dk*.4+lin('#e0b060')*.4))]).outputs[0], rough=.5, normal=pm.bump(pm.noise(14), .5, .03))
             if k in ('R', 'T'):
-                for i in range(6): q = 1.75-i*.42; o = (0, math.cos(q)*-.44, math.sin(q)*.45); L = .26 if k == 'R' else .34; leafmesh(o, (0, -math.cos(q), math.sin(q)), L*(1-abs(i-2)*.1), .1 if k == 'R' else .16, pm, 0, (1, 0, 0), .02).modifiers['s'].thickness = .05
+                for i in range(6): q = 1.75-i*.42; o = (0, math.cos(q)*.44, math.sin(q)*.45); L = .26 if k == 'R' else .34; leafmesh(o, (0, math.cos(q), math.sin(q)), L*(1-abs(i-2)*.1), .1 if k == 'R' else .16, pm, 0, (1, 0, 0), .02).modifiers['s'].thickness = .05
             if k == 'D': [leafmesh((0, .02+i*.08, .42-i*.05), (0, 1, .75-i*.32), .62-i*.07, .1, pm, .15, (0, -.3, 1), .1).modifiers['s'].thickness for i in range(4)]
             if k == 'B':
                 [horn((s*.2, -.2, .36), (s*.26, -.52, .72), .07)(f) for s in (-1, 1)]; horn((0, -.5, .1), (0, -.68, .3), .06, bend=0)(f)
@@ -111,11 +111,11 @@ def rexhead(i, part):
     a, dk, be = [natural(c, .95) for c in RX[i]]
     def go(f):
         if part == 'up':
-            P = [ell((-.55, 0, 1.0), (1.15, .95, 1.0), a), ell((.6, 0, 1.15), (1.0, .78, .72), a, k=.3), ell((1.9, 0, .85), (1.25, .62, .62), a, k=.35), ell((3.05, 0, .72), (.72, .52, .60), a, k=.3), ell((-1.1, 0, .2), (.75, .75, .8), a, k=.3), both(ell((-.15, .62, .45), (.75, .28, .5), a, k=.2)), both(cap((.0, .6, 1.72), (1.05, .5, 1.62), .17, .1, a*.85, k=.12)), both(cap((1.2, .3, 1.45), (3.0, .22, 1.22), .12, .1, a*.8, k=.14)), both(ell((3.42, .28, 1.05), (.18, .16, .15), a, k=.08)),
+            P = [ell((-.55, 0, 1.0), (1.15, .95, 1.0), a), ell((.6, 0, 1.12), (1.0, .8, .86), a, k=.3), ell((1.85, 0, .82), (1.25, .64, .84), a, k=.35), ell((2.95, 0, .74), (.78, .55, .76), a, k=.3), ell((-1.1, 0, .2), (.75, .75, .8), a, k=.3), both(ell((-.15, .62, .45), (.75, .28, .5), a, k=.2)), both(cap((.0, .6, 1.72), (1.05, .5, 1.62), .17, .1, a*.85, k=.12)), both(cap((1.2, .3, 1.60), (3.0, .22, 1.42), .13, .11, a*.8, k=.14)), both(ell((3.42, .28, 1.05), (.18, .16, .15), a, k=.08)),
                  cap((.6, .52, .12), (3.3, .34, .16), .13, .12, a*.9+be*.1, k=.1), cap((.6, -.52, .12), (3.3, -.34, .16), .13, .12, a*.9+be*.1, k=.1)]
             P += [dict(cap((.45, 0, -.32), (3.5, 0, -.28), .33, .36, '#5a1820', k=.05), mode='cut', lip=.0), dict(ell((3.55, s*.36, 1.08), (.10, .12, .06), '#1a0c0c', k=.03), mode='cut') if 0 else dict(ell((3.52, -.36, 1.10), (.11, .12, .06), '#1a0c0c', k=.03), mode='cut', lip=.01), dict(ell((1.55, -.72, 1.02), (.42, .14, .2), a*.7, k=.12), mode='cut', lip=-.05), dict(ell((-.75, -1.0, .95), (.09, .2, .15), '#201010', k=.05), mode='cut')]
             P += [ell((.42, -.62, 1.42), (.36, .24, .30), a, k=.12)]
-            V, F = sculpt(P, 230); d, c, _, w = field(P, V, True); mesh(V, F, rexmat(RX[i][1]), col=c, extra={'wet': w}); rteeth(np.arange(1.0, 3.65, .29), lambda x: .10, True, [.36, .5, .42, .56, .38], -.44)
+            V, F = sculpt(P, 190); d, c, _, w = field(P, V, True); mesh(V, F, rexmat(RX[i][1]), col=c, extra={'wet': w}); rteeth(np.arange(1.0, 3.65, .29), lambda x: .10, True, [.36, .5, .42, .56, .38], -.44)
             e = (.46, -.78, 1.42); lm = rexmat(RX[i][1]); eyeball(e, .22, '#e89a10', (.32, -1, 0), slit=True, irisr=.98, sclera='#c8a060'); lid(e, .22, tuple(a*.7), lm, 1. if f.get('shut') else .2, (.32, -1, 0), 8, .16)
         if part == 'jaw':
             P = [ell((-.45, 0, -.42), (.6, .72, .5), a), cap((-.2, 0, -.55), (3.0, 0, -.62), .5, .36, a, k=.2), ell((3.05, 0, -.6), (.42, .44, .34), a, k=.15), cap((.0, 0, -.85), (2.7, 0, -.86), .28, .2, be, k=.2), both(cap((.4, .5, -.28), (3.1, .36, -.30), .12, .11, a*.9, k=.08)), dict(cap((.5, 0, -.06), (3.2, 0, -.10), .30, .26, '#5a1820', k=.05), mode='cut')]

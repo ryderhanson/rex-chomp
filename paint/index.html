@@ -46,6 +46,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:20p
 #ask{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(43,26,46,.6)}#ask>div{display:grid;gap:22px;justify-items:center;margin:16px;padding:30px;background:var(--cream);border:6px solid var(--ink);border-radius:30px;font-size:30px;text-align:center}#ask p{margin:0}#ask span{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
 :focus-visible{outline:4px solid #ffd23c;outline-offset:3px}
 </style>
+<script src="../real/real.js?v=1"></script>
 </head>
 <body>
 <canvas id="c" aria-label="Drawing paper"></canvas>
@@ -173,5 +174,6 @@ for(const n of ['touchstart','touchmove','gesturestart','dblclick','contextmenu'
 addEventListener('resize',place); addEventListener('pagehide',save); document.addEventListener('visibilitychange',() => { if(document.hidden) save(); });
 place(); load();
 </script>
+<script>if(REAL) document.write('<script src="real.js?v=1"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

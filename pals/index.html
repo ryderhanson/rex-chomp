@@ -29,6 +29,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 #snd[aria-pressed=false] .on,#snd[aria-pressed=true] .off{display:none}
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 </style>
+<script src="../real/real.js?v=1"></script>
 </head>
 <body>
 <canvas id="c" aria-label="A land of friendly creatures. Tap a creature to battle it. Drag to explore."></canvas>
@@ -352,8 +353,7 @@ function stepWorld(dt){
   if(buddy.jump>0) buddy.jump -= dt;
   const p = placeAt(cam.x+VW/2,cam.y+VH/2); if(p!==placeNow){ placeNow = p; placeT = 2.6; } placeT -= dt;
 }
-function drawWorld(){
-  const x0 = cam.x, y0 = cam.y;
+function drawGround(x0,y0){
   for(let b=0;b<6;b++){ g.fillStyle = PLACES[b].g; g.fillRect((b%3)*BW-x0-1,(b/3|0)*BH-y0-1,BW+2,BH+2); }
   for(const o of blobs){ const x = o.x-x0, y = o.y-y0; if(x<-100||x>VW+100||y<-100||y>VH+100) continue; g.beginPath(); g.arc(x,y,o.r,0,7); g.fillStyle = o.c; g.fill(); }
   for(const o of flat){ const x = o.x-x0, y = o.y-y0; if(x<-220||x>VW+220||y<-140||y>VH+140) continue;
@@ -361,6 +361,9 @@ function drawWorld(){
     else if(o.b===3){ el(x,y,o.rx,o.ry,'#8fe0ea',0,o.rot); el(x,y,o.rx*.8,o.ry*.78,PLACES[3].a,0,o.rot); }
     else el(x,y,o.rx,o.ry,PLACES[o.b].a,0,o.rot);
   }
+}
+function drawWorld(){
+  const x0 = cam.x, y0 = cam.y; drawGround(x0,y0);
   const list = [];
   for(const d of tall){ const x = d.x-x0, y = d.y-y0; if(x>-90&&x<VW+90&&y>-20&&y<VH+170) list.push({y:d.y,d}); }
   for(const w of wild){ const x = w.x-x0, y = w.y-y0; if(x>-90&&x<VW+90&&y>-20&&y<VH+140) list.push({y:w.y,w}); }
@@ -456,6 +459,13 @@ function leave(won){
   const w = B.w; iris(VW/2,VH/2,() => { setMode('world'); tweens = []; timers = []; B = null; buddy.wait = 1; buddy.tx = buddy.x; buddy.ty = buddy.y;
     if(won){ wild.splice(wild.indexOf(w),1); buddy.jump = .5; at(COME_BACK,() => spawn(w.b)); if(bagBounce){ bagBounce = 0; $('bag').classList.remove('pulse'); void $('bag').offsetWidth; $('bag').classList.add('pulse'); } } else w.wait = 1; });
 }
+// The bigger pictures inside the shows
+function drawWave(){ g.beginPath(); g.moveTo(-420,10); g.quadraticCurveTo(-300,-40,-180,-90); g.quadraticCurveTo(-60,-250,90,-230); g.quadraticCurveTo(190,-210,170,-130); g.quadraticCurveTo(120,-180,60,-140); g.quadraticCurveTo(20,-60,150,10); g.closePath(); g.fillStyle = '#39b8ee'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); for(const [bx,by,r] of [[90,-232,22],[130,-214,18],[165,-180,16],[40,-236,18],[170,-140,13]]) el(bx,by+Math.sin(T*20+bx)*3,r,r,'#fff',3); }
+function drawBoulder(){ poly([-70,30,-78,-20,-40,-66,20,-74,70,-36,76,22,30,62,-30,60],'#a8998c',6); g.lineWidth = 4; g.beginPath(); g.moveTo(-30,-30); g.lineTo(0,-6); g.lineTo(-10,24); g.moveTo(0,-6); g.lineTo(34,-14); g.stroke(); }
+function drawTwister(x,y){ for(let i=0;i<8;i++){ const yy = y-i*36, rx = 26+i*15, xx = x+Math.sin(T*14+i*.9)*(8+i*3); el(xx,yy,rx,15,i%2 ? '#e6c07a' : '#f3d99a',4); } }
+function drawFireball(x,y,r){ el(x,y,r*1.25,r*1.25,'#ff8a3c',5); el(x,y,r*.8,r*.8,'#ffd23c',0); el(x,y,r*.4,r*.4,'#fff',0); }
+function drawCloud(x,y){ for(const [bx,r] of [[-70,44],[-20,58],[40,52],[86,38]]) el(x+bx,y+(r<50 ? 8 : 0),r,r*.8,'#8a8aa8',5); for(const [bx,r] of [[-70,44],[-20,58],[40,52],[86,38]]) el(x+bx,y+(r<50 ? 8 : 0),r-3,r*.8-3,'#8a8aa8',0); }
+function drawBolt(pts){ g.beginPath(); for(let i=0;i<pts.length;i+=2) g.lineTo(pts[i],pts[i+1]); g.strokeStyle = INK; g.lineWidth = 26; g.stroke(); g.strokeStyle = '#ffe14d'; g.lineWidth = 16; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); }
 // The shows. Each gets the attacker A, the defender D and their middles a, d. It returns [when the hit lands, when it ends] in seconds.
 const FX = {
   bonk(A,D,a,d){ const dx = (D.x-A.x)*.78, dy = (D.y-A.y)*.78; tw(A,'ox',-40*Math.sign(dx),.18); tw(A,'ox',dx,.2,.2,eIn); tw(A,'oy',dy,.2,.2,eIn); at(.4,() => { burst(d.x,d.y,'star',10,'#ffd23c'); shake(16); snd.hit(); }); tw(A,'ox',0,.35,.45); tw(A,'oy',0,.35,.45); return [.4,.9]; },
@@ -467,28 +477,31 @@ const FX = {
   leaf(A,D,a,d){ snd.whoosh(); for(let i=0;i<26;i++){ const o = rnd(0,6.28), r = rnd(30,120), y2 = d.y+rnd(-60,60); P({type:'leaf',delay:i*.025,life:.6,s:rnd(1.2,2),vr:rnd(8,16),col:pick(['#5fc24a','#8fe06a','#3f9a3a']),nofade:1,f(p,u){ p.x = lerp(a.x,d.x,u)+Math.cos(o+u*9)*r*(1-u); p.y = lerp(a.y,y2,u)+Math.sin(o+u*9)*r*(1-u); }}); } at(.55,() => { shake(10); snd.hit(); burst(d.x,d.y,'leaf',10,'#5fc24a',360,1.4); }); return [.6,1.25]; },
   flower(A,D,a,d){ for(let i=0;i<7;i++){ const x = D.x+(i-3)*52*D.s*.5+rnd(-10,10), y = D.y+rnd(-20,26), col = pick(['#ff8fb8','#ffd23c','#fff','#b79bff']); at(i*.07,() => snd.pop(i)); P({type:'flower',x,y,delay:i*.07,life:.75-i*.07,s:.1,grow:5,vr:3,col,nofade:1,end(p){ for(let j=0;j<7;j++){ const an = j*.9; P({type:'petal',x:p.x,y:p.y,vx:Math.cos(an)*320,vy:Math.sin(an)*320-200,g:600,col,s:1.6,rot:an,vr:9,life:.6}); } }}); } at(.75,() => { shake(14); noise(.25,.25,1800); tw(D,'oy',-50,.12); tw(D,'oy',0,.25,.12,eIn); }); return [.75,1.3]; },
   bub(A,D,a,d){ for(let i=0;i<18;i++){ const y2 = d.y+rnd(-70,70), x2 = d.x+rnd(-50,50), wob = rnd(0,6); at(i*.04,() => i%3 || snd.pop(i%7)); P({type:'bubble',delay:i*.04,life:.55,s:rnd(1.2,2.6),nofade:1,f(p,u){ p.x = lerp(a.x,x2,u); p.y = lerp(a.y,y2,u)+Math.sin(u*10+wob)*26; },end(p){ burst(p.x,p.y,'ring',1,'#cdeeff',0,p.s*.8); }}); } at(.6,() => { shake(8); snd.splash(); }); return [.65,1.35]; },
-  wave(A,D,a,d){ const dir = Math.sign(D.x-A.x); snd.splash(); at(.4,() => snd.splash()); fx(1,u => { const x = lerp(A.x-dir*200,D.x+dir*520,eIn(u)), y = lerp(A.y,D.y,Math.min(1,u*1.3))+30; g.translate(x,y); g.scale(dir*1.5,1.5); g.globalAlpha = u>.8 ? (1-u)*5 : 1; g.beginPath(); g.moveTo(-420,10); g.quadraticCurveTo(-300,-40,-180,-90); g.quadraticCurveTo(-60,-250,90,-230); g.quadraticCurveTo(190,-210,170,-130); g.quadraticCurveTo(120,-180,60,-140); g.quadraticCurveTo(20,-60,150,10); g.closePath(); g.fillStyle = '#39b8ee'; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); for(const [bx,by,r] of [[90,-232,22],[130,-214,18],[165,-180,16],[40,-236,18],[170,-140,13]]) el(bx,by+Math.sin(T*20+bx)*3,r,r,'#fff',3); }); at(.55,() => { shake(20); burst(d.x,d.y,'bubble',14,null,420,1.6); tw(D,'oy',-70,.2); tw(D,'rot',dir*.5,.2); tw(D,'oy',0,.3,.25,eIn); tw(D,'rot',0,.3,.25); }); return [.6,1.3]; },
-  twist(A,D,a,d){ snd.whoosh(); at(.4,() => snd.whoosh()); fx(1.25,u => { const v = Math.min(1,u/.45), x = lerp(a.x,D.x,eIO(v)), y = lerp(A.y,D.y,eIO(v)); g.globalAlpha = u>.85 ? (1-u)*6.6 : 1; for(let i=0;i<8;i++){ const yy = y-i*36, rx = 26+i*15, xx = x+Math.sin(T*14+i*.9)*(8+i*3); el(xx,yy,rx,15,i%2 ? '#e6c07a' : '#f3d99a',4); } }); for(let i=0;i<14;i++) P({type:'dust',delay:.3+i*.05,life:.6,s:rnd(1,2),f(p,u){ const an = i+u*12, r = 60+u*90; p.x = D.x+Math.cos(an)*r; p.y = D.y-u*260+Math.sin(an)*20; }}); tw(D,'oy',-130,.3,.5); tw(D,'rot',12.566,.65,.5,eIO); tw(D,'oy',0,.25,.9,eIn); at(1.15,() => { D.rot = 0; shake(14); snd.hit(); }); return [.75,1.35]; },
-  rock(A,D,a,d){ tw(A,'oy',-40,.12); tw(A,'oy',0,.15,.12,eIn); fx(.5,u => { g.globalAlpha = u*.4; el(D.x,D.y,90*u,22*u,INK,0); g.globalAlpha = 1; const y = lerp(-140,d.y-30,eIn(u)); g.translate(d.x,y); g.rotate(u*2); poly([-70,30,-78,-20,-40,-66,20,-74,70,-36,76,22,30,62,-30,60],'#a8998c',6); g.lineWidth = 4; g.beginPath(); g.moveTo(-30,-30); g.lineTo(0,-6); g.lineTo(-10,24); g.moveTo(0,-6); g.lineTo(34,-14); g.stroke(); }); at(.5,() => { shake(34); snd.boom(); burst(d.x,d.y,'rock',14,'#a8998c',520,2); burst(D.x,D.y,'dust',8,'#d9c9a8',300,1.6); tw(D,'sy',.55,.08); tw(D,'sy',1,.45,.1,eBack); }); return [.5,1.15]; },
+  wave(A,D,a,d){ const dir = Math.sign(D.x-A.x); snd.splash(); at(.4,() => snd.splash()); fx(1,u => { const x = lerp(A.x-dir*200,D.x+dir*520,eIn(u)), y = lerp(A.y,D.y,Math.min(1,u*1.3))+30; g.translate(x,y); g.scale(dir*1.5,1.5); g.globalAlpha = u>.8 ? (1-u)*5 : 1; drawWave(); }); at(.55,() => { shake(20); burst(d.x,d.y,'bubble',14,null,420,1.6); tw(D,'oy',-70,.2); tw(D,'rot',dir*.5,.2); tw(D,'oy',0,.3,.25,eIn); tw(D,'rot',0,.3,.25); }); return [.6,1.3]; },
+  twist(A,D,a,d){ snd.whoosh(); at(.4,() => snd.whoosh()); fx(1.25,u => { const v = Math.min(1,u/.45), x = lerp(a.x,D.x,eIO(v)), y = lerp(A.y,D.y,eIO(v)); g.globalAlpha = u>.85 ? (1-u)*6.6 : 1; drawTwister(x,y); }); for(let i=0;i<14;i++) P({type:'dust',delay:.3+i*.05,life:.6,s:rnd(1,2),f(p,u){ const an = i+u*12, r = 60+u*90; p.x = D.x+Math.cos(an)*r; p.y = D.y-u*260+Math.sin(an)*20; }}); tw(D,'oy',-130,.3,.5); tw(D,'rot',12.566,.65,.5,eIO); tw(D,'oy',0,.25,.9,eIn); at(1.15,() => { D.rot = 0; shake(14); snd.hit(); }); return [.75,1.35]; },
+  rock(A,D,a,d){ tw(A,'oy',-40,.12); tw(A,'oy',0,.15,.12,eIn); fx(.5,u => { g.globalAlpha = u*.4; el(D.x,D.y,90*u,22*u,INK,0); g.globalAlpha = 1; const y = lerp(-140,d.y-30,eIn(u)); g.translate(d.x,y); g.rotate(u*2); drawBoulder(); }); at(.5,() => { shake(34); snd.boom(); burst(d.x,d.y,'rock',14,'#a8998c',520,2); burst(D.x,D.y,'dust',8,'#d9c9a8',300,1.6); tw(D,'sy',.55,.08); tw(D,'sy',1,.45,.1,eBack); }); return [.5,1.15]; },
   snow(A,D,a,d){ for(let i=0;i<7;i++){ const x2 = d.x+rnd(-60,60), y2 = d.y+rnd(-60,60), hgt = rnd(180,320); at(i*.1,() => snd.pop(1)); P({type:'snow',delay:i*.1,life:.45,s:rnd(1.8,2.6),nofade:1,f(p,u){ p.x = lerp(a.x,x2,u); p.y = lerp(a.y,y2,u)-Math.sin(u*3.14)*hgt; },end(p){ burst(p.x,p.y,'snow',5,null,260,.7); noise(.1,.2,900); shake(7); }}); } return [.75,1.4]; },
   freeze(A,D,a,d){ tone(2000,.7,'sine',.08,500); for(let i=0;i<10;i++) P({type:'shard',x:d.x+rnd(-140,140),y:d.y+rnd(-140,100),delay:i*.04,life:.5,s:.3,grow:2.5,vr:2}); tw(D,'ice',1,.5,.1,eBack); at(.85,() => { D.ice = 0; burst(d.x,d.y,'shard',16,'#c9f0ff',520,1.8); shake(22); noise(.3,.3,4000,0,1500); tone(1500,.2,'triangle',.12,3000); }); return [.85,1.35]; },
-  fire(A,D,a,d){ tone(200,.45,'sawtooth',.08,700); const ball = {r:0,x:a.x,y:a.y}; tw(ball,'r',46,.45); tw(ball,'x',d.x,.28,.5,eIn); tw(ball,'y',d.y,.28,.5,eIn); fx(.78,() => { el(ball.x,ball.y,ball.r*1.25,ball.r*1.25,'#ff8a3c',5); el(ball.x,ball.y,ball.r*.8,ball.r*.8,'#ffd23c',0); el(ball.x,ball.y,ball.r*.4,ball.r*.4,'#fff',0); if(Math.random()<.7) P({type:'flame',x:ball.x+rnd(-20,20),y:ball.y+rnd(-20,20),vy:-80,life:.3,s:1.3}); }); at(.5,() => snd.whoosh()); at(.78,() => { shake(30); snd.boom(); flashA = .5; burst(d.x,d.y,'flame',18,null,520,2.2); for(let i=0;i<2;i++) P({type:'ring',x:d.x,y:d.y,s:1,grow:14,life:.4,delay:i*.08,col:'#ffd23c'}); }); return [.78,1.4]; },
+  fire(A,D,a,d){ tone(200,.45,'sawtooth',.08,700); const ball = {r:0,x:a.x,y:a.y}; tw(ball,'r',46,.45); tw(ball,'x',d.x,.28,.5,eIn); tw(ball,'y',d.y,.28,.5,eIn); fx(.78,() => { drawFireball(ball.x,ball.y,ball.r); if(Math.random()<.7) P({type:'flame',x:ball.x+rnd(-20,20),y:ball.y+rnd(-20,20),vy:-80,life:.3,s:1.3}); }); at(.5,() => snd.whoosh()); at(.78,() => { shake(30); snd.boom(); flashA = .5; burst(d.x,d.y,'flame',18,null,520,2.2); for(let i=0;i<2;i++) P({type:'ring',x:d.x,y:d.y,s:1,grow:14,life:.4,delay:i*.08,col:'#ffd23c'}); }); return [.78,1.4]; },
   ring(A,D,a,d){ snd.whoosh(); tone(300,.8,'sawtooth',.06,900); for(let i=0;i<12;i++){ const an = i*.5236; P({type:'flame',life:.85,s:2.4,nofade:1,f(p,u){ const r = lerp(230,20,eIn(u)); p.x = d.x+Math.cos(an+u*7)*r; p.y = d.y+Math.sin(an+u*7)*r*.6; },end(p){ if(i%2) burst(p.x,p.y,'flame',3,null,420,1.6); }}); } at(.85,() => { shake(24); snd.boom(); flashA = .35; tw(D,'oy',-60,.12); tw(D,'oy',0,.25,.12,eIn); }); return [.85,1.4]; },
-  zap(A,D,a,d){ const cy = d.y-330, pts = []; fx(1.1,u => { g.globalAlpha = clamp(u*8,0,1)*clamp((1-u)*6,0,1); for(const [bx,r] of [[-70,44],[-20,58],[40,52],[86,38]]) el(d.x+bx,cy+(r<50 ? 8 : 0),r,r*.8,'#8a8aa8',5); for(const [bx,r] of [[-70,44],[-20,58],[40,52],[86,38]]) el(d.x+bx,cy+(r<50 ? 8 : 0),r-3,r*.8-3,'#8a8aa8',0); }); const bolt = () => { pts.length = 0; let x = d.x+rnd(-30,30); for(let y = cy+30;y<d.y+20;y+=46){ pts.push(x,y); x += rnd(-55,55); } pts.push(d.x,d.y+20); flashA = .6; shake(20); snd.zap(); burst(d.x,d.y,'spark',9,'#ffe14d',480,1.4); fx(.16,() => { g.beginPath(); for(let i=0;i<pts.length;i+=2) g.lineTo(pts[i],pts[i+1]); g.strokeStyle = INK; g.lineWidth = 26; g.stroke(); g.strokeStyle = '#ffe14d'; g.lineWidth = 16; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.stroke(); }); }; at(.4,bolt); at(.62,bolt); at(.4,() => { tw(D,'oy',-30,.06); tw(D,'oy',0,.1,.08); }); return [.62,1.2]; },
+  zap(A,D,a,d){ const cy = d.y-330, pts = []; fx(1.1,u => { g.globalAlpha = clamp(u*8,0,1)*clamp((1-u)*6,0,1); drawCloud(d.x,cy); }); const bolt = () => { pts.length = 0; let x = d.x+rnd(-30,30); for(let y = cy+30;y<d.y+20;y+=46){ pts.push(x,y); x += rnd(-55,55); } pts.push(d.x,d.y+20); flashA = .6; shake(20); snd.zap(); burst(d.x,d.y,'spark',9,'#ffe14d',480,1.4); fx(.16,() => { drawBolt(pts); }); }; at(.4,bolt); at(.62,bolt); at(.4,() => { tw(D,'oy',-30,.06); tw(D,'oy',0,.1,.08); }); return [.62,1.2]; },
   bugs(A,D,a,d){ snd.twinkle(8); for(let i=0;i<16;i++){ const an = i*.39, r0 = rnd(70,150), col = pick(['#d6ff7a','#fff59a','#9af0ff']); P({type:'dot',life:1,delay:i*.02,s:rnd(1.2,2),col,nofade:1,f(p,u){ const v = Math.min(1,u/.45), w = Math.max(0,(u-.45)/.55), r = r0*(1-w*.85); p.x = lerp(a.x,d.x,eIO(v))+Math.cos(an+u*14)*r*(v<1 ? v*.6+.2 : 1); p.y = lerp(a.y,d.y,eIO(v))+Math.sin(an+u*14)*r*.7*(v<1 ? v*.6+.2 : 1); },end(p){ burst(p.x,p.y,'spark',1,col,260,.9); }}); } at(1,() => { shake(14); snd.twinkle(5); noise(.15,.2,2500); }); return [1,1.45]; },
 };
 function btnRect(i){ const n = 3, gap = 18, w = Math.min(330,(VW-40-gap*(n-1))/n), x0 = (VW-(w*n+gap*(n-1)))/2; return [x0+i*(w+gap),VH-150,w,120]; }
-function drawBattle(){
-  const pl = PLACES[B.place], r = seeded(B.seed);
+function drawArena(pl,r){
   g.fillStyle = pl.g; g.fillRect(-40,-40,VW+80,VH+80);
   for(let i=0;i<7;i++) el(r()*VW,VH*(.2+r()*.75),120+r()*160,50+r()*50,B.place===2 ? '#5c3e50' : B.place===3 ? '#7fdbe8' : pl.a,0);
   for(let i=0;i<9;i++){ const type = DECO[B.place][r()*DECO[B.place].length|0]; deco({type,s:1.1+r()*.5,v:r()},VW*(i+.5)/9+r()*60-30,VH*.2+r()*VH*.09+(i%2)*26); }
+}
+function drawIce(){ g.globalAlpha = .72; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],'#bfeaff',0); g.globalAlpha = 1; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],null,6); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.moveTo(-80,-40); g.lineTo(-50,-100); g.moveTo(-60,10); g.lineTo(-44,-20); g.stroke(); }
+function drawBattle(){
+  drawArena(PLACES[B.place],seeded(B.seed));
   for(const a of [B.foe,B.me]) el(a.x,a.y+6,150*a.s*.5,34*a.s*.5,'rgba(43,26,46,.16)',0);
   for(const a of [B.foe,B.me]){
     const K = KINDS[a.k], show = a.blink<=0 || Math.floor(a.blink*18)%2;
     if(a.blink>0) a.blink -= 1/60;
     if(show && a.sc>.02){ g.save(); g.translate(a.x+a.ox,a.y+a.oy); g.scale(a.sc,a.sc*(a.sy??1)); { const wh = a.white && Math.floor(T*14)%2; critter(a.k,0,0,a.s,{t:T+(a.me ? 0 : 2),flip:a.me===(a.x<VW/2) ? false : true,rot:a.rot,joy:a.joy,faint:a.faint,noshadow:1,st:a.st,ev:a.ev,sil:wh,silc:'#fff'}); } g.restore(); }
-    if(a.ice>0){ const m = mid(a), s = a.ice*a.s*.5; g.save(); g.translate(m.x,m.y); g.scale(s,s); g.globalAlpha = .72; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],'#bfeaff',0); g.globalAlpha = 1; poly([-110,90,-124,-30,-70,-130,30,-150,110,-80,124,40,70,110],null,6); g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath(); g.moveTo(-80,-40); g.lineTo(-50,-100); g.moveTo(-60,10); g.lineTo(-44,-20); g.stroke(); g.restore(); }
+    if(a.ice>0){ const m = mid(a), s = a.ice*a.s*.5; g.save(); g.translate(m.x,m.y); g.scale(s,s); drawIce(); g.restore(); }
   }
   drawFx();
   for(const a of [B.foe,B.me]){ if(a.sc<.9) continue; const K = KINDS[a.k], x = a.x-130, y = a.y-(K.h*2+(K.ear==='long' ? 95 : 70))*a.s-26, f = clamp(a.shown/a.max,0,1);
@@ -513,9 +526,9 @@ function tapBag(x,y){
   if(save.own[sel] && Math.hypot(x-VW*.24,y-(G.bottom+(VH-G.bottom)*.5))<150){ selT = T; snd.cry(sel); }
 }
 const ORDER = KINDS.map((K,i) => i).sort((a,b) => [1,2,5,3,0,4][KINDS[a].p]-[1,2,5,3,0,4][KINDS[b].p] || a-b); let selT = 0;
+function drawCloth(){ g.fillStyle = '#ffe9a8'; g.fillRect(0,0,VW,VH); for(let i=0;i<14;i++) el((i*197)%VW,(i*331)%VH,60,60,'rgba(255,255,255,.25)',0); }
 function drawBag(){
-  g.fillStyle = '#ffe9a8'; g.fillRect(0,0,VW,VH); const G = bagGrid(), n = Object.keys(save.own).length;
-  for(let i=0;i<14;i++) el((i*197)%VW,(i*331)%VH,60,60,'rgba(255,255,255,.25)',0);
+  drawCloth(); const G = bagGrid(), n = Object.keys(save.own).length;
   txt('Backpack',VW/2,62,58,CREAM,14); txt(n+' of '+KINDS.length,VW/2,118,30,INK,0);
   ORDER.forEach((k,i) => { const x = G.gx+(i%G.cols)*G.ts, y = G.gy+(i/G.cols|0)*G.ts, own = save.own[k], m = 7, s = G.ts-m*2, on = sel===k;
     rr(x+m,y+m+5,s,s,22,INK,0); rr(x+m,y+m-(on ? 4 : 0),s,s,22,on ? '#ffd23c' : own ? PLACES[KINDS[k].p].g : '#e6d2a0',on ? 7 : 5);
@@ -579,5 +592,6 @@ if(document.fonts && document.fonts.load) document.fonts.load('30px "Lilita One"
 requestAnimationFrame(frame);
 window.__t = {get B(){ return B; },win,fx:k => useMove(B.me,B.foe,k,() => { B.foe.hp = B.foe.max; B.phase = 'choose'; }),lose,get mode(){ return mode; },wild,cam,save,buddy}; // for testing
 </script>
+<script>if(REAL) document.write('<script src="real.js?v=1"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

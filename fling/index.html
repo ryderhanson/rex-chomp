@@ -46,6 +46,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.card,#stars svg.got{animation:none}}
 </style>
+<script src="../real/real.js?v=1"></script>
 </head>
 <body>
 <canvas id="c" aria-label="A dinosaur in a slingshot. Drag back and let go to fling it at the grumps."></canvas>
@@ -332,22 +333,29 @@ function text(t,x,y,size,col = CREAM){ g.font = `${size}px "Lilita One","Arial R
 const say = (x,y,t) => words.push({text:t,x,y,t:0,life:1.1});
 function at(x,y,a,scale,fn){ g.save(); g.translate(px(x),py(y)); g.rotate(-a); g.scale(scale,scale); fn(g); g.restore(); }
 
+// Small pieces of the picture, each with a name of its own so the realistic look can swap them
+function post(x0,y0,x1,y1){ const fork = S*.3; g.lineCap = 'round'; g.beginPath(); g.moveTo(px(x0),py(y0)); g.lineTo(px(x1),py(y1)); g.lineWidth = fork+S*.14; g.strokeStyle = INK; g.stroke(); g.lineWidth = fork; g.strokeStyle = '#a8672b'; g.stroke(); }
+function band(x,y,hold){ const e = hold || {x:SX,y:SY-.1}; g.lineCap = 'round'; g.beginPath(); g.moveTo(px(x),py(y)); g.lineTo(px(e.x-.25),py(e.y-.1)); g.lineWidth = S*.26; g.strokeStyle = INK; g.stroke(); g.lineWidth = S*.15; g.strokeStyle = '#e8402f'; g.stroke(); }
+function slingBack(){ post(SX,1.3,SX+.5,SY+.15); }
+function slingFront(){ post(SX,0,SX,1.35); post(SX,1.3,SX-.5,SY+.15); }
+function drawBalloon(q){ g.lineWidth = S*.05; g.strokeStyle = INK; g.beginPath(); g.moveTo(px(q.x),py(q.y+.5)); g.lineTo(px(q.x),py(q.y+1.2)); g.stroke(); dot(g,px(q.x),py(q.y+1.95),S*.62,'#ff5f6e',S*.075,S*.75); dot(g,px(q.x-.2),py(q.y+2.25),S*.12,'#ffd0d4',0,S*.18); }
+function drawChip(b){ g.save(); g.translate(px(b.x),py(b.y)); g.rotate(b.a); g.fillStyle = b.col; g.fillRect(-b.r*S,-b.r*S*.6,b.r*S*2,b.r*S*1.2); g.restore(); }
+function drawCorn(b){ for(const [u,w] of [[-.5,0],[.5,.1],[0,-.6]]) dot(g,px(b.x)+u*b.r*S,py(b.y)+w*b.r*S,b.r*S*.7,'#fff3b0',S*.03); }
+
 function draw(dt){
   g.setTransform(1,0,0,1,0,0); g.drawImage(back,0,0); shake = Math.max(0,shake-dt); g.setTransform(dpr,0,0,dpr,shake ? rnd(-1,1)*shake*22*dpr : 0,shake ? rnd(-1,1)*shake*22*dpr : 0);
-  const p = pulled(), hold = held && {x:SX+p.x, y:SY+p.y}, fork = S*.3;
+  const p = pulled(), hold = held && {x:SX+p.x, y:SY+p.y};
   // slingshot, back half
-  const post = (x0,y0,x1,y1) => { g.lineCap = 'round'; g.beginPath(); g.moveTo(px(x0),py(y0)); g.lineTo(px(x1),py(y1)); g.lineWidth = fork+S*.14; g.strokeStyle = INK; g.stroke(); g.lineWidth = fork; g.strokeStyle = '#a8672b'; g.stroke(); };
-  const band = (x,y) => { const e = hold || {x:SX,y:SY-.1}; g.lineCap = 'round'; g.beginPath(); g.moveTo(px(x),py(y)); g.lineTo(px(e.x-.25),py(e.y-.1)); g.lineWidth = S*.26; g.strokeStyle = INK; g.stroke(); g.lineWidth = S*.15; g.strokeStyle = '#e8402f'; g.stroke(); };
-  post(SX,1.3,SX+.5,SY+.15); band(SX+.5,SY);
+  slingBack(); band(SX+.5,SY,hold);
   // dinos waiting their turn
   queue.forEach((k,i) => { const s = DINO[k].r*S/50*.8; at(SX-1.35-i*(queue.length>3 ? .78 : .95),.4+(calm ? 0 : Math.abs(Math.sin(time*3+i))*.12),0,s,c => drawDino(c,k,'calm')); });
   if(aim && held && p.d>.15){ const v = speed(p); let x = hold.x, y = hold.y, vy = v.y; const G = W.g||G0; for(let i=1;i<=DOTS*9;i++){ vy -= G/60; x += v.x/60; y += vy/60; if(y<.1) break; if(i%9===0){ g.globalAlpha = 1-i/(DOTS*9)*.65; dot(g,px(x),py(y),S*(.17-.07*i/(DOTS*9)),'#fff',S*.05); } } g.globalAlpha = 1; }
   if(held){ const q = Math.min(1,held.t*4), a = aim ? Math.atan2(-p.y,-p.x) : 0; at(hold.x,hold.y+(1-q)*-1.4,aim && p.d>.1 ? clamp(a,-1.2,1.2) : 0,DINO[held.k].r*S/50,c => drawDino(c,held.k,aim ? 'open' : 'calm')); }
-  post(SX,0,SX,1.35); post(SX,1.3,SX-.5,SY+.15); band(SX-.5,SY);
+  slingFront(); band(SX-.5,SY,hold);
   // things
   const f = balls.find(b => b.hit===undefined);
   for(const o of things){ const q = o.body.getPosition(), a = o.body.getAngle();
-    if(o.grump){ if(o.k==='b'){ g.lineWidth = S*.05; g.strokeStyle = INK; g.beginPath(); g.moveTo(px(q.x),py(q.y+.5)); g.lineTo(px(q.x),py(q.y+1.2)); g.stroke(); dot(g,px(q.x),py(q.y+1.95),S*.62,'#ff5f6e',S*.075,S*.75); dot(g,px(q.x-.2),py(q.y+2.25),S*.12,'#ffd0d4',0,S*.18); }
+    if(o.grump){ if(o.k==='b'){ drawBalloon(q); }
       const b = f && f.body.getPosition(), near = b && Math.hypot(b.x-q.x,b.y-q.y)<5 ? [(b.x-q.x)/3,(q.y-b.y)/3] : null; at(q.x,q.y,a,o.r*S/50*(calm ? 1 : 1+Math.sin(time*3+o.seed)*.02),c => drawGrump(c,o,near)); }
     else { g.save(); g.translate(px(q.x),py(q.y)); g.rotate(-a); drawBox(g,o); g.restore(); } }
   for(const b of balls){ const q = b.body.getPosition(), v = b.body.getLinearVelocity(); if(b.hit===undefined){ b.trail = (b.trail||0)+dt; if(b.trail>.045){ b.trail = 0; bits.push({x:q.x,y:q.y,vx:0,vy:0,r:b.zoom ? .3 : .16,t:0,life:.9,a:0,col:b.zoom ? '#ffd23c' : '#fff',float:1}); } }
@@ -357,7 +365,7 @@ function draw(dt){
   bits = bits.filter(b => (b.t += dt)<b.life); if(bits.length>400) bits.splice(0,bits.length-400);
   for(const b of bits){ const k = 1-b.t/b.life; if(b.ring){ g.globalAlpha = k; g.lineWidth = S*.4*k; g.strokeStyle = '#fff'; g.beginPath(); g.arc(px(b.x),py(b.y),S*b.r*(1-k*k),0,7); g.stroke(); g.globalAlpha = 1; continue; }
     if(!b.float){ b.vy -= (W.g||G0)*1.3*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.a += b.vx*dt; if(b.y<b.r && b.vy<0){ b.y = b.r; b.vy *= -.4; b.vx *= .7; } } g.globalAlpha = Math.min(1,k*2.5);
-    if(b.star) star(g,px(b.x),py(b.y),b.r*S,b.a,b.col); else if(b.corn){ for(const [u,w] of [[-.5,0],[.5,.1],[0,-.6]]) dot(g,px(b.x)+u*b.r*S,py(b.y)+w*b.r*S,b.r*S*.7,'#fff3b0',S*.03); } else if(b.float || !b.a) dot(g,px(b.x),py(b.y),b.r*S*(b.float ? k : 1),b.col); else { g.save(); g.translate(px(b.x),py(b.y)); g.rotate(b.a); g.fillStyle = b.col; g.fillRect(-b.r*S,-b.r*S*.6,b.r*S*2,b.r*S*1.2); g.restore(); } g.globalAlpha = 1; }
+    if(b.star) star(g,px(b.x),py(b.y),b.r*S,b.a,b.col); else if(b.corn){ drawCorn(b); } else if(b.float || !b.a) dot(g,px(b.x),py(b.y),b.r*S*(b.float ? k : 1),b.col); else { drawChip(b); } g.globalAlpha = 1; }
   words = words.filter(b => (b.t += dt)<b.life);
   for(const b of words){ const k = b.t/b.life; g.globalAlpha = Math.min(1,(1-k)*3); if(b.happy) at(b.x+Math.sin(b.t*4)*.25,b.y+b.t*2,Math.sin(b.t*5)*.15,b.o.r*S/50,c => { drawGrump(c,{...b.o,happy:1}); c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.arc(0,-6,78,0,7); c.stroke(); c.fillStyle = 'rgba(255,255,255,.18)'; c.fill(); }); else text(b.text,px(b.x),Math.max(110,py(b.y+b.t*.8)),S*.9*Math.min(1,b.t*8+.3)); g.globalAlpha = 1; }
   // show how to play: a hand pulling back, until the first fling
@@ -392,5 +400,6 @@ addEventListener('resize',resize); document.addEventListener('visibilitychange',
 let first = clamp(load('flingAt',0)|0,0,LEVELS.length-1); if(best[first] && first+1<LEVELS.length && !best[first+1]) first++; // carry on after the last level won
 start(first); resize(); requestAnimationFrame(frame);
 </script>
+<script>if(REAL) document.write('<script src="real.js?v=1"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>

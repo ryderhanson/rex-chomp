@@ -7,7 +7,7 @@ def S(name, fn, box, ppu, unit, frames=None, turn=0, tilt=0, spp=40, **k): JOBS[
 def puffy(pts, d, mat, bev=.05): # a flat outline made thick and round
     c = A(pts).mean(0); n = len(pts); V = [(x, -d, z) for x, z in pts]+[(x, d, z) for x, z in pts]+[(c[0], -d*2.1, c[1])]; F = [(i, (i+1) % n, 2*n) for i in range(n)]+[(i, n+i, n+(i+1) % n, (i+1) % n) for i in range(n)]+[tuple(range(n, 2*n))]; o = mesh(V, F, mat, smooth=False); b = o.modifiers.new('b', 'BEVEL'); b.width = bev; b.segments = 3; return o
 star5 = lambda r=1., q=.48: [(math.sin(i*math.pi/5)*(r if i % 2 == 0 else r*q), math.cos(i*math.pi/5)*(r if i % 2 == 0 else r*q)) for i in range(10)]
-def bstar(): puffy(star5(.95), .12, metal((1., .70, .20), .16))
+def bstar(): puffy(star5(.95), .12, shiny('#ffb810', .2, sss=.2, sscale=.05))
 def heart(): 
     P = [ell((-.32, 0, .28), (.42, .28, .42), rot=(0, 30, 0), k=.05), ell((.32, 0, .28), (.42, .28, .42), rot=(0, -30, 0), k=.05), cap((-.28, 0, .1), (0, 0, -.68), .38, .06, k=.08), cap((.28, 0, .1), (0, 0, -.68), .38, .06, k=.08)]; sm(P, shiny('#d8142c', .08, sss=.2, sscale=.05), 110)
 def feather():
@@ -23,10 +23,10 @@ def corn(): r = R_(5); m = plain('#f4ecd4', .7, .5, 9, sss=.5, sscale=.1); sm([e
 S('i_corn', corn, (-1.1, 1.1, -1.1, 1.1), 50, 14)
 # evolution finery, measured in pals units / 100
 S('e_spike', lambda: horn((0, 0, 0), (1., 0, .04), .24, '#cdbb98', .0, '#5a4630')({}), (-.3, 1.1, -.35, .35), 110, 30, spp=40); S('e_claw', lambda: spike((0, 0, .35), (0, -.35, -.5), .3, tooth(), .0), (-.4, .4, -.6, .6), 60, 16)
-S('e_star', lambda: puffy(star5(.95), .12, metal((1., .70, .20), .12)) and ball((0, -.22, 0), .22, shiny('#d8183a', .05)), (-1, 1, -1, 1.05), 100, 13)
+S('e_star', lambda: puffy(star5(.95), .12, shiny('#ffb810', .2, sss=.2, sscale=.05)) and ball((0, -.22, 0), .22, shiny('#d8183a', .05)), (-1, 1, -1, 1.05), 100, 13)
 def fw():
     m = Mat('fw'); e = m.vor(3.2, 'DISTANCE_TO_EDGE'); v = m.ramp(e, [(0, 1.), (.03, .9), (.05, 0.)]).outputs[0]; lw = m.n('LayerWeight', {0: .4}).outputs[1]; m.bsdf(col=m.mul(m.ramp(m.noise(1.8), [(.3, '#a8e8f8'), (.5, '#e8d0ff'), (.7, '#ffd8f0')]).outputs[0], (1, 1, 1), v, 'MIX'), rough=.1, alpha=m.math('ADD', .42, m.math('MULTIPLY', v, .5)), coat=1., emit=(.6, .8, 1), glow=.12); leafmesh((0, 0, 0), (1, 0, .62), 1.25, .36, m, 0, (0, -1, 0), .04); leafmesh((0, 0, -.05), (1, 0, -.22), .9, .26, m, 0, (0, -1, 0), .04)
-S('e_wing', fw, (-.1, 1.3, -.5, 1.2), 150, 48)
+S('e_wing', fw, (-.1, 1.5, -.8, 1.3), 140, 48)
 def cape():
     m = Mat('cp'); n = m.noise(30, 3); m.bsdf(col=m.mul(tuple(lin('#b0141f')), m.ramp(m.noise(3), [(.3, .75), (.7, 1.15)]).outputs[0]), rough=.8, sheen=1., normal=m.bump(n, .15, .01)); n = 90; V = []; K = 30
     for j in range(K+1):

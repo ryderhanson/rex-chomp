@@ -44,7 +44,7 @@ def dist(p, P):
     return np.sqrt(((pa-h[:, None]*ba)**2).sum(-1))-(p['ra']+(p['rb']-p['ra'])*h)
 def field(prims, P, attrs=False):
     """Blobs melt together (k = how much). mode 'cut' carves a hole; mode 'paint' only changes the color."""
-    d = np.full(len(P), 9.); col = np.zeros((len(P), 3)); fur = np.zeros(len(P)); wet = np.zeros(len(P))
+    prims = flat(prims); d = np.full(len(P), 9.); col = np.zeros((len(P), 3)); fur = np.zeros(len(P)); wet = np.zeros(len(P))
     for p in prims:
         m = p.get('mode'); e = dist(p, P); k = max(p['k'], 1e-4)
         if m == 'paint':
@@ -63,7 +63,7 @@ def flat(ps):
     for p in ps: out += flat(p) if isinstance(p, (list, tuple)) else [p]
     return out
 def sculpt(prims, res=150, rough=None):
-    lo = np.full(3, 9.); hi = -lo
+    prims = flat(prims); lo = np.full(3, 9.); hi = -lo
     for p in prims:
         if p.get('mode'): continue
         if p['t'] == 'e': R = p['r'].max() if p['R'] is not None else p['r']; lo = np.minimum(lo, p['c']-R); hi = np.maximum(hi, p['c']+R)

@@ -1,0 +1,7 @@
+/* The realistic look for buttons, cards and words. Loaded by real.js only when that look is on. */
+html.real{--ink:#26323a;--cream:#f4f2ec}
+html.real :is(#back,#snd,#hud>a,#hud>button,#count,#meter,.count,.belly,.meter,.round,.bin,.pill,.big,.card,.pic,.fly,#places button,#toast,#grid button,#ask>div,#stage div,#tools button){border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 1px 2px rgba(0,0,0,.35),0 5px 14px rgba(0,0,0,.32),inset 0 1px 1px rgba(255,255,255,.8),inset 0 -6px 12px rgba(0,0,0,.10)!important}
+html.real :is(#back,#snd,#hud>*:not(.belly,.meter,div:not(#count,#meter)),.count,.round,.bin){background:linear-gradient(rgba(255,255,255,.94),rgba(222,226,226,.88))!important}
+html.real :is(.belly,.meter){background:rgba(20,28,34,.55)!important;color:#fff}
+html.real .fill{background-image:linear-gradient(rgba(255,255,255,.45),rgba(255,255,255,0) 45%,rgba(0,0,0,.22))!important}
+html.real :is(button,a):active{filter:brightness(.92)}

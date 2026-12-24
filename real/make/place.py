@@ -53,14 +53,14 @@ def joined(fn): # many small meshes become one, which is much faster to copy
         out.append(mesh(np.concatenate([v for v, _, _ in q]), np.concatenate(F), q[0][2]))
     return out
 # ---------- Plants and things (about 1 unit = 1 metre, standing on z = 0) ----------
-def leafy(col, col2): m = Mat('fol'); oi = m.n('ObjectInfo').outputs['Random']; g = m.n('NewGeometry').outputs['Random Per Island']; c = m.ramp(m.math('ADD', m.math('MULTIPLY', g, .8), m.math('MULTIPLY', oi, .2)), [(0, col), (1, col2)]).outputs[0]; m.bsdf(col=c, rough=.5, sss=.3, sscale=.05, rad=(.6, 1, .2), spec=.3); return m
+def leafy(col, col2): m = Mat('fol'); oi = m.n('ObjectInfo').outputs['Random']; g = m.n('NewGeometry').outputs['Random Per Island']; c = m.ramp(m.math('ADD', m.math('MULTIPLY', g, .8), m.math('MULTIPLY', oi, .2)), [(0, col), (1, col2)]).outputs[0]; m.bsdf(col=c, rough=.5, spec=.3); return m
 def cards(P, N, size, mat, seed=0, up=.3): # a cloud of small leaves
     r = R_(seed); n = len(P); d = N+r.normal(size=(n, 3))*.7+A([0, 0, up]); d /= np.linalg.norm(d, axis=1)[:, None]; s = np.cross(d, r.normal(size=(n, 3))); s /= np.linalg.norm(s, axis=1)[:, None]; k = size*r.uniform(.6, 1.3, n)[:, None]; nn = np.cross(d, s); V = np.stack([P, P+d*k*.5+s*k*.32+nn*k*.08, P+d*k*1.05-nn*k*.1, P+d*k*.5-s*k*.32+nn*k*.08], 1).reshape(-1, 3); a = np.arange(n)*4; return mesh(V, np.stack([a, a+1, a+2, a+3], 1), mat, smooth=False)
 def blobcloud(C, n, seed=0):
     r = R_(seed); P = []; N = []
     for (c, q) in C: d = r.normal(size=(n, 3)); d /= np.linalg.norm(d, axis=1)[:, None]; k = r.uniform(.72, 1.03, n)[:, None]; P.append(A(c)+d*k*A(q)); N.append(d)
     return np.concatenate(P), np.concatenate(N)
-def tree(seed=1, h=4., col=('#1f4a14', '#5f9430'), trunk='#5a4028', leaf=.2, n=1500):
+def tree(seed=1, h=4., col=('#1f4a14', '#5f9430'), trunk='#5a4028', leaf=.13, n=3400):
     r = R_(seed); b = bark(trunk); top = h*.45; tube([(0, 0, -.1), (r.uniform(-.1, .1), 0, top*.5), (r.uniform(-.15, .15), 0, top), (0, 0, h*.8)], [.2*h/4, .13*h/4, .1*h/4, .03], b, 12); C = []
     for i in range(9): a = i*2.4+r.uniform(-.3, .3); q = r.uniform(.25, .95); c = (math.cos(a)*q*h*.26, math.sin(a)*q*h*.26, h*(.56+.30*(1-q)+r.uniform(-.05, .08))); C.append((c, (h*.17, h*.17, h*.13))); tube([(0, 0, top*r.uniform(.6, 1.)), (c[0]*.6, c[1]*.6, c[2]*.85), c], [.06*h/4, .04*h/4, .012], b, 8)
     P, N = blobcloud(C+[((0, 0, h*.86), (h*.17, h*.17, h*.13))], n, seed); cards(P, N, leaf, leafy(*col), seed)
@@ -101,8 +101,8 @@ def grass(n=1, seed=1, h=.3, r_=.16, col=('#3a6a1c', '#8ab440'), blades=70, w=.0
     mesh(V, F, leafy(*col), smooth=False)
 def boulder(seed=1, r_=.5, col='#8a8178', moss=None, sq=.7, snow=False):
     r = R_(seed); P = [ell((0, 0, r_*sq*.6), (r_, r_*.85, r_*sq))]; off = r.uniform(0, 9, 3); 
-    def rough(G): n = G/r_*1.3+off; q = abs(np.sin(n[:, 0]*2.1+np.sin(n[:, 1]*1.7)))+abs(np.sin(n[:, 1]*2.3+np.sin(n[:, 2]*2.1+1)))+abs(np.sin(n[:, 2]*2.6+np.sin(n[:, 0]*1.3+2))); return r_*(.13*q-.17+.03*np.sin(n@A([5., 7, 6])))
-    V, F = sculpt(P, 70, rough); V[:, 2] = np.maximum(V[:, 2], 0); mesh(V, F, rock(col, 1/r_*.7, moss or ('#e8eef6' if snow else None)))
+    def rough(G): n = G/r_*.9+off; return r_*.24*(fbm(n[:, 0], n[:, 1]+n[:, 2]*.6, seed, 5, True)*.6+fbm(n[:, 1]+4, n[:, 2]-n[:, 0]*.5, seed+3, 5)*.7+fbm(n[:, 2]*1.4+8, n[:, 0]+n[:, 1]*.4, seed+5, 5)*.7)
+    V, F = sculpt(P, 70, rough); mesh(V, F, rock(col, 1/r_*.7, moss or ('#e8eef6' if snow else None)))
 def daisy(col='#f8f6f0', mid='#f0b81c', h=.42, n=13, L=.13, w=.03):
     g = leafmat('#4a8a2a'); tube([(0, 0, 0), (.02, 0, h*.5), (0, -.02, h)], [.011, .010, .010], g, 6); m = leafmat(col, .55, veins=False); T = Vector((0, -.02, h)); [leafmesh(T, (math.cos(a), math.sin(a)*.75-.35, .15+math.sin(a)*.55), L, w, m, .12, (0, -.6, 1), .1, 7) for a in np.linspace(0, math.tau, n, endpoint=False)]; ball(tuple(T+Vector((0, -.02, .015))), .042, plain(mid, .8, .9, 70), seg=20); [leafmesh((0, 0, .03), (s, -.2, .6), .22, .045, g, .3, seg=7) for s in (-1, 1)]
 def toad(cap_='#c8281c', h=.55, dots=True):

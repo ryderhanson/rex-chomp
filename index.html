@@ -33,8 +33,14 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 @keyframes pop{from{transform:scale(.3)}}@media(prefers-reduced-motion:reduce){#update{animation:none}}
 #bubble{position:fixed;z-index:4;left:0;top:0;width:max-content;font-size:clamp(17px,2.5vmin,24px);line-height:1.15;text-align:center;text-wrap:balance;color:#5a4a63;opacity:0;transform:translateX(var(--from,-40px));transition:opacity .9s,transform 6s ease-out;pointer-events:none}
 #bubble svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#bubble p{position:relative;margin:0;padding:30px 28px}
+#look{position:absolute;z-index:3;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));display:flex;gap:6px;padding:6px;font:inherit;font-size:clamp(14px,2.1vmin,19px);line-height:1;color:var(--ink);background:var(--cream);border:4px solid var(--ink);border-radius:26px;box-shadow:0 5px 0 var(--ink);cursor:pointer}
+#look i{display:grid;justify-items:center;gap:5px;padding:6px 8px 7px;border-radius:17px;font-style:normal;opacity:.5}#look :is(img,svg){display:block;width:clamp(44px,7.4vmin,66px);height:clamp(44px,7.4vmin,66px);border-radius:30%}
+#look[aria-checked=false] i:first-child,#look[aria-checked=true] i:last-child{opacity:1;background:#ffd23c;box-shadow:0 0 0 3px var(--ink)}#look:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.real #look{border:0;background:linear-gradient(rgba(255,255,255,.92),rgba(222,226,226,.86));box-shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.45)}.real #look[aria-checked=true] i:last-child{background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+@media(max-width:900px) and (min-height:500px){main{padding-top:calc(max(24px,env(safe-area-inset-top)) + 100px)}}
 #bubble.on{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){#bubble{transform:none;transition:opacity .9s}}
 </style>
+<script src="real/real.js?v=1"></script>
 </head>
 <body>
 <div id="sun"></div>
@@ -54,6 +60,7 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="grow/"><img src="icon-grow.png" alt="" draggable="false"><span>Eat and grow</span></a>
 </nav>
 </main>
+<button id="look" role="switch" aria-checked="false" aria-label="Realistic pictures"><i><svg viewBox="0 0 200 200" aria-hidden="true" stroke="#2b1a2e" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" style="background:#aee7f5"><path d="M100 62V44"/><path d="M100 46Q134 8 156 40Q126 58 100 46ZM100 46Q72 16 54 38Q76 56 100 46Z" fill="#4fb84a"/><ellipse cx="100" cy="122" rx="70" ry="62" fill="#7fd858"/><ellipse cx="100" cy="154" rx="42" ry="24" fill="#d9f7b0" stroke="none"/><g fill="#2b1a2e" stroke="none"><ellipse cx="74" cy="110" rx="11" ry="13"/><ellipse cx="126" cy="110" rx="11" ry="13"/></g><path d="M84 134Q100 150 116 134" fill="none"/></svg>Cartoon</i><i><img src="real/icon-look.jpg" alt="" draggable="false">Real</i></button>
 <div id="bubble" aria-hidden="true"></div>
 <script>
 // Little clouds drift in at the edges of the screen and say something kind. Taps go straight through them.
@@ -66,7 +73,7 @@ function cloud(w,h){ // puffs around an oval, with a soft shadow underneath
   return `<svg aria-hidden="true"><g fill="#2b1a2e" opacity=".14" transform="translate(0 7)">${puffs}</g><g fill="#fffdf8">${puffs}</g></svg>`;
 }
 function place(text){ // try a few cloud widths all along the edges, and keep a spot that covers the least of the menu
-  const busy = [...document.querySelectorAll('nav a>*,h1,#update')].map(e => e.getBoundingClientRect()).filter(r => r.width), W = innerWidth, H = innerHeight; let best = null;
+  const busy = [...document.querySelectorAll('nav a>*,h1,#update,#look')].map(e => e.getBoundingClientRect()).filter(r => r.width), W = innerWidth, H = innerHeight; let best = null;
   for(const max of [150,190,240,300]){
     bubble.style.maxWidth = max+'px'; bubble.innerHTML = '<p></p>'; bubble.firstChild.textContent = text; const w = bubble.offsetWidth, h = bubble.offsetHeight;
     for(let i=0;i<40;i++){
@@ -84,6 +91,10 @@ function talk(){
   bubble.style.left = b.x+'px'; bubble.style.top = b.y+'px'; bubble.style.setProperty('--from',b.x+b.w/2<innerWidth/2 ? '-40px' : '40px');
   bubble.offsetWidth; bubble.classList.add('on'); setTimeout(() => bubble.classList.remove('on'),stay); setTimeout(talk,stay+2600);
 }
+// The switch between the cartoon look and the realistic one. It is remembered on this device, and every game reads it when it opens.
+const look = document.getElementById('look'); look.setAttribute('aria-checked',REAL);
+look.onclick = () => { try{ localStorage.setItem('look',REAL ? 'cartoon' : 'real'); }catch(e){} location.reload(); };
+
 setTimeout(talk,1200);
 addEventListener('resize',() => bubble.classList.remove('on'));
 
@@ -111,5 +122,6 @@ addEventListener('load',check); setInterval(() => { if(!document.hidden) check()
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>
+<script>if(REAL) document.write('<script src="menu-real.js?v=1"><\/script>');</script>
 </body>
 </html>

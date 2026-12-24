@@ -164,5 +164,5 @@ def frog(C, f):
 FN = dict(bass=bass, drum=drum, shake=shake, lead=lead, trio=trio, plink=plink, wub=wub, bop=bop, bird=bird, yeti=yeti, horn=elephant, owl=owl, cat=cat, robot=lambda C, f: Robot(C), ghost=ghost, croc=croc, diva=diva, strum=strum, chicks=chicks, frog=frog)
 def job(k, two):
     C = COL[k][two]; fr = [dict(), dict(hit=1), dict(hit=2), dict(shut=1)] if k in ('drum', 'shake') else [dict(who=i) for i in range(4)] if k == 'chicks' else [dict(), dict(m=.5), dict(m=1.), dict(shut=1)]
-    shoot(f'choir_{k}{two}', lambda f: FN[k](C, f).build(f), fr, (-1.25, 1.3, -.25, 2.45), 185, 8, 9, 22)
+    shoot(f'choir_{k}{two}', lambda f: FN[k](C, f).build(f), fr, (-1.25, 1.3, -.25, 2.45), 150, 8, 9, 15)
 JOBS = {f'choir_{k}{t}': (lambda k=k, t=t: job(k, t)) for k in FN for t in (0, 1)}

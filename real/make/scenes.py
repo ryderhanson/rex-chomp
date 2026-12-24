@@ -21,13 +21,13 @@ def spread(n, x, y, seed, keep=None, k=(.7, 1.3), H=None):
     return out
 def hills(H, seed, y0, y1, base=0, f=60., ridge=False, w=1.6): return lambda X, Y: base+H*np.clip((Y-y0)/(y1-y0), 0, 1)**w*np.maximum(-.1, .5+fbm(X/f, Y/f, seed, 8, ridge)*.75)
 # ---------- Skies with far land. The horizon sits just above the bottom edge. ----------
-W_, H_ = 1600, 720
-def back(name, body, hz=None, spp=26, **k):
-    def go(): reset(W_, H_, spp); body(); view(W_, H_, 58, .965); finish(name, W_, H_, spp, hz, **k)
+W_, H_ = 1360, 612
+def back(name, body, hz=None, spp=16, **k):
+    def go(): reset(W_, H_, spp); bpy.context.scene.cycles.max_bounces = 3; body(); view(W_, H_, 58, .965); finish(name, W_, H_, spp, hz, **k)
     JOBS[name] = go
 def meadow():
-    sky('day', top='#2f74c0', bot='#b8dcf0', clouds=.62, strength=1.); sunlight(38, 215, 4., '#fff0d8'); H = hills(26, 4, 30, 260, -.3, 95); g = land('#3f6a1f', '#7fa83c', '#7a7058', .25, d=.2); grid(-330, 330, 2, 420, 420, 260, H, g, 1.7); T1 = joined(lambda: tree(3, 6., n=500, leaf=.4)); T2 = joined(lambda: tree(9, 7., ('#2f5a1a', '#6f9c36'), n=500, leaf=.4)); copies(T1, spread(420, (-200, 200), (45, 230), 1, lambda x, y: fbm(A([x/40]), A([y/40]), 9)[0] > .05, (.8, 1.5), H)); copies(T2, spread(420, (-200, 200), (45, 230), 2, lambda x, y: fbm(A([x/40]), A([y/40]), 9)[0] > .0, (.8, 1.5), H)); M = land('#5a7a4a', '#7a8a6a', '#7d8088', .05, snow=62.); grid(-800, 800, 420, 1200, 420, 160, hills(150, 8, 420, 900, -4, 260, True, 1.), M)
-back('k_meadow', meadow, ('#bcd8ea', 520, .85))
+    sky('day', top='#2f74c0', bot='#b8dcf0', clouds=.62, strength=1.); sunlight(38, 215, 4., '#fff0d8'); H = hills(26, 4, 30, 260, -.3, 95); g = land('#3f6a1f', '#7fa83c', '#7a7058', .25, d=.2); grid(-330, 330, 2, 420, 420, 260, H, g, 1.7); T1 = joined(lambda: tree(3, 6., n=1500, leaf=.2)); T2 = joined(lambda: tree(9, 7., ('#2f5a1a', '#6f9c36'), n=1500, leaf=.2)); copies(T1, spread(420, (-200, 200), (75, 240), 1, lambda x, y: fbm(A([x/40]), A([y/40]), 9)[0] > .05, (.8, 1.5), H)); copies(T2, spread(420, (-200, 200), (75, 240), 2, lambda x, y: fbm(A([x/40]), A([y/40]), 9)[0] > .0, (.8, 1.5), H)); M = land('#5a7a4a', '#7a8a6a', '#7d8088', .05, snow=62.); grid(-800, 800, 420, 1200, 420, 160, hills(150, 8, 420, 900, -4, 260, True, 1.), M)
+back('k_meadow', meadow, ('#a8c8e0', 700, .7))
 def isle(night):
     def go():
         if night: sky('n', top='#050a24', bot='#1f3a6a', clouds=.35, cc='#3a4a78', stars=1.4, strength=.8); sunlight(34, 200, .9, '#a8c4ff'); 
@@ -61,7 +61,7 @@ def space(two):
     return go
 back('k_space', space(False)); back('k_space2', space(True))
 def jungleback():
-    sky('d', top='#4a90b8', bot='#e8f0c0', clouds=.5); sunlight(42, 200, 4., '#fff0c8'); H = hills(24, 3, 20, 170, -.4, 60); grid(-300, 300, 2, 300, 360, 220, H, land('#2a4a18', '#4f7a2c', '#5a4a34', .3), 1.7); T_ = [joined(lambda: tree(3, 9., ('#1a4412', '#4f8a2c'), n=600, leaf=.5)), joined(lambda: tree(5, 11., ('#24521a', '#74a03a'), n=600, leaf=.5)), joined(lambda: palm(1, 8.)), joined(lambda: palm(2, 9.))]; [copies(t, spread(n, (-200, 200), (26, 190), i, None, (.7, 1.4), H)) for i, (t, n) in enumerate(zip(T_, (520, 420, 170, 170)))]; grid(-800, 800, 300, 900, 420, 200, hills(170, 5, 300, 600, -4, 160, True, .9), land('#2f5a24', '#5a8040', '#5a5a48', .1, (.4, .6)))
+    sky('d', top='#4a90b8', bot='#e8f0c0', clouds=.5); sunlight(42, 200, 4., '#fff0c8'); H = hills(24, 3, 20, 170, -.4, 60); grid(-300, 300, 2, 300, 360, 220, H, land('#2a4a18', '#4f7a2c', '#5a4a34', .3), 1.7); T_ = [joined(lambda: tree(3, 9., ('#1a4412', '#4f8a2c'), n=1500, leaf=.28)), joined(lambda: tree(5, 11., ('#24521a', '#74a03a'), n=1500, leaf=.28)), joined(lambda: palm(1, 8.)), joined(lambda: palm(2, 9.))]; [copies(t, spread(n, (-200, 200), (26, 190), i, None, (.7, 1.4), H)) for i, (t, n) in enumerate(zip(T_, (520, 420, 170, 170)))]; grid(-800, 800, 300, 900, 420, 200, hills(170, 5, 300, 600, -4, 160, True, .9), land('#2f5a24', '#5a8040', '#5a5a48', .1, (.4, .6)))
 back('k_jungle', jungleback, ('#dcecc4', 330, .85))
 def volcanoback():
     sky('s', top='#2a1428', bot='#c8502c', clouds=.85, cc='#5a3038', strength=.9); sunlight(16, 130, 1.8, '#ff9a60'); grid(-300, 300, 2, 400, 500, 300, hills(16, 5, 20, 220, -.3, 40, True), land('#2a2024', '#4a383a', '#1f181c', .3, (.5, .7), 1.), 1.7); m = Mat('lv'); m.bsdf(col='#ff5a10', emit=(1, .2, .015), glow=2.4); 
@@ -93,8 +93,8 @@ def candyland(night):
 back('k_candy', candyland(False), ('#ffd8e0', 420, .75), sat=1.2); back('k_candynight', candyland(True), ('#a060a0', 420, .7), sat=1.2)
 
 # ---------- Whole pictures ----------
-def full(name, body, hor, hz=None, w=1600, h=1200, fov=60, z=1.7, spp=30, **k):
-    def go(): reset(w, h, spp); body(); view(w, h, fov, hor, z); finish(name, w, h, spp, hz, **k)
+def full(name, body, hor, hz=None, w=1360, h=1020, fov=60, z=1.7, spp=18, **k):
+    def go(): reset(w, h, spp); bpy.context.scene.cycles.max_bounces = 3; body(); view(w, h, fov, hor, z); finish(name, w, h, spp, hz, **k)
     JOBS[name] = go
 def rexland(kind):
     def go():
@@ -108,7 +108,7 @@ def rexland(kind):
         if kind == 3:
             P = joined(lambda: pine(1, 7.)); P2 = joined(lambda: pine(3, 8.)); copies(P, spread(160, (-120, 120), (16, 130), 1, near, (.7, 1.3), G)); copies(P2, spread(160, (-120, 120), (16, 130), 2, near, (.7, 1.3), G)); copies(joined(lambda: boulder(3, .5, '#7a8290', snow=True)), spread(40, (-14, 14), (6, 30), 4, None, (.5, 1.8), G))
         else:
-            T_ = [joined(lambda: palm(1, 7., C)), joined(lambda: palm(2, 8., C)), joined(lambda: tree(4, 8., C, n=500, leaf=.45)), joined(lambda: fern(1, C, 1.3)), joined(lambda: fern(2, C, 1.))]; [copies(t, spread(n, x, y, i, near, (.7, 1.3), G)) for i, (t, n, x, y) in enumerate(zip(T_, (60, 60, 170, 160, 160), ((-110, 110),)*3+((-22, 22),)*2, ((17, 110), (17, 110), (45, 170), (5, 34), (5, 34))))]; copies(joined(lambda: boulder(5, .5, '#7a7064', '#4a6a24' if kind == 0 else None)), spread(36, (-16, 16), (5, 32), 7, None, (.4, 1.6), G))
+            T_ = [joined(lambda: palm(1, 7., C)), joined(lambda: palm(2, 8., C)), joined(lambda: tree(4, 8., C, n=1500, leaf=.25)), joined(lambda: fern(1, C, 1.3)), joined(lambda: fern(2, C, 1.))]; [copies(t, spread(n, x, y, i, near, (.7, 1.3), G)) for i, (t, n, x, y) in enumerate(zip(T_, (60, 60, 170, 160, 160), ((-110, 110),)*3+((-22, 22),)*2, ((17, 110), (17, 110), (45, 170), (5, 34), (5, 34))))]; copies(joined(lambda: boulder(5, .5, '#7a7064', '#4a6a24' if kind == 0 else None)), spread(36, (-16, 16), (5, 32), 7, None, (.4, 1.6), G))
             if kind != 1: copies(joined(lambda: grass(1, 1, .5, .3, C, 60, .015)), spread(1500, (-12, 12), (3.4, 22), 8, lambda x, y: fbm(A([x/3]), A([y/3]), 5)[0] > .05, (.6, 1.3), G))
     return go
 for i, hzc in enumerate(('#c4e0e8', '#f09a5a', '#34386c', '#d8e8f4')): full(f'r_{i}', rexland(i), .74, (hzc, 420, .8), con=1.1 if i == 2 else 1.05)
@@ -129,9 +129,9 @@ def seamless(im, k=.22):
     for ax in (0, 1):
         n = a.shape[ax]; m = int(n*k); a = np.moveaxis(a, ax, 0); w = np.linspace(0, 1, m)[:, None, None]; w = w*w*(3-2*w); h = a[:n-m].copy(); h[:m] = a[:m]*w+a[n-m:]*(1-w); a = np.moveaxis(h, 0, ax)
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
-def tile(name, body, size=4., spp=24, px=656, **k):
+def tile(name, body, size=4., spp=16, px=656, **k):
     def go():
-        reset(px, px, spp); light('forest.exr', .6, 3.2, rim=0, keydir=(-.5, .55, 1.)); body(size); c = bpy.data.cameras.new('c'); o = link(bpy.data.objects.new('c', c)); c.type = 'ORTHO'; c.ortho_scale = size; o.location = (0, 0, 20); bpy.context.scene.camera = o; finish(name, px, px, spp, None, post=seamless, **k)
+        reset(px, px, spp); bpy.context.scene.cycles.max_bounces = 3; light('forest.exr', .6, 3.2, rim=0, keydir=(-.5, .55, 1.)); body(size); c = bpy.data.cameras.new('c'); o = link(bpy.data.objects.new('c', c)); c.type = 'ORTHO'; c.ortho_scale = size; o.location = (0, 0, 20); bpy.context.scene.camera = o; finish(name, px, px, spp, None, post=seamless, **k)
     JOBS[name] = go
 fl = lambda s, H, m, n=330: grid(-s*.6, s*.6, -s*.6, s*.6, n, n, H, m); sc_ = lambda n, s, seed, k=(.7, 1.3): [(x, y, 0, q, a) for x, y, q, a in zip(*(lambda r: (r.uniform(-s*.6, s*.6, n), r.uniform(-s*.6, s*.6, n), r.uniform(*k, n), r.uniform(0, 6.28, n)))(R_(seed)))]
 def g_grass(s): fl(s, lambda X, Y: 0*X, land('#2f4a18', '#4f6a24', '#4a3a24', 2.)); copies(joined(lambda: grass(1, 1, .22, .17, ('#3f7a1c', '#9cc84a'), 80, .012)), sc_(1100, s, 1)); copies(joined(lambda: grass(1, 5, .26, .17, ('#4a8a24', '#b0d85a'), 60, .012)), sc_(600, s, 2)); copies(joined(lambda: grass(1, 7, .14, .12, ('#6aa030', '#c8e070'), 40, .03)), sc_(160, s, 3))
