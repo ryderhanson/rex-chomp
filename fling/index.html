@@ -30,6 +30,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 .card{background:var(--cream);border:7px solid var(--ink);border-radius:40px;box-shadow:0 10px 0 var(--ink);padding:24px 30px 30px;text-align:center;animation:pop .45s cubic-bezier(.3,1.6,.5,1)}
 .card h2{font-weight:400;font-size:clamp(34px,6vmin,56px);line-height:1;margin:0 0 18px}
 @keyframes pop{from{transform:scale(.4)}}
+#pages{display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,40px);margin-bottom:14px}#pages h2{margin:0;min-width:6.6em;font-size:clamp(28px,5.4vmin,50px)}#pages button{border:5px solid var(--ink);background:#ffd23c}#pages button:disabled{opacity:.25}
 #grid{display:grid;grid-template-columns:repeat(10,auto);gap:clamp(8px,1.6vmin,16px)}
 #grid button{width:clamp(48px,7.2vw,104px);height:clamp(48px,min(7.2vw,16vh),104px);padding:0;border:5px solid var(--ink);border-radius:24%;box-shadow:0 5px 0 var(--ink);font-size:clamp(22px,4.4vmin,38px);line-height:1;color:var(--ink)}
 @media(orientation:portrait){#grid{grid-template-columns:repeat(5,auto)}#grid button{width:clamp(50px,min(14vw,9vh),120px);height:clamp(48px,min(14vw,8.6vh),120px)}}
@@ -56,64 +57,19 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
   <button id="again" class="round" aria-label="Start this level again"><svg viewBox="0 0 32 32"><path d="M26 17a10 10 0 1 1-3-8M24 3v7h-7"/></svg></button>
   <button id="snd" class="round" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32" style="stroke-width:3"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="on" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="off" d="M21 12l8 8M29 12l-8 8"/></svg></button>
 </div>
-<div id="map" class="over" hidden><div class="card"><h2>Pick a level</h2><div id="grid"></div></div></div>
+<div id="map" class="over" hidden><div class="card"><div id="pages"><button id="prev" class="round" aria-label="Levels before these"><svg viewBox="0 0 32 32" style="stroke-width:6"><path d="M20 6L10 16l10 10"/></svg></button><h2 id="range"></h2><button id="more" class="round" aria-label="More levels"><svg viewBox="0 0 32 32" style="stroke-width:6"><path d="M12 6l10 10-10 10"/></svg></button></div><div id="grid"></div></div></div>
 <div id="win" class="over" hidden style="background:none"><div class="card"><h2 id="yay">You did it!</h2><div id="stars"></div><div class="row">
   <button id="redo" class="big alt" aria-label="Play this level again"><svg viewBox="0 0 32 32"><path d="M26 17a10 10 0 1 1-3-8M24 3v7h-7"/></svg></button><button id="next" class="big">Next</button></div></div></div>
 <script src="planck-1.5.1.min.js"></script>
+<script src="levels.js?v=1"></script>
 <script>
 // ---------- Things to tweak ----------
 const PULL = 2.3;       // how far back the slingshot stretches
 const NEAR = .22;      // a near miss this close (in metres) still counts as a hit
 const DOTS = 13;        // how many aiming dots show where the dino will go
 
-// ---------- Levels ----------
-// Each level: the dinos you get (R grows big, D zooms, T splits in three, B sneezes), how many flings still earn three stars, and the things to build.
-// Things land on top of whatever is already below them. Letter + how far right : width x height
-//   w wood, i ice, s stone, r roof, t fixed ground, p popcorn box (bursts!), g grump, k king grump (two bonks), b grump on a balloon (right, up)
-//   m bouncy mushroom, o boulder that rolls, j wobbly jelly
-const LEVELS = [
-  ['RRR',2,'t13:2.4x1 g13'],
-  ['RRR',2,'g11.5 w14.5:1x1 w14.5:1x1 g14.5'],
-  ['RRR',2,'w12.2:.4x2 w15.2:.4x2 g13.7 w13.7:3.8x.4 r13.7:3x1.2'],
-  ['RRRR',3,'i12:1x1 i12:1x1 g12 g14 i16:1x1 i16:1x1 i16:1x1 g16'],
-  ['RRRR',2,'g12.9 p14.3 g15.7 w14.3:1.2x1 g14.3'],
-  ['DRD',2,'w13:.6x3 t16.5:3.4x2 g15.6 g17.2'],
-  ['DRDR',2,'w13:.4x2 w16:.4x2 g14.5 w14.5:3.8x.4 w13.4:.4x1.6 w15.6:.4x1.6 g14.5 w14.5:3x.4 r14.5:2.6x1'],
-  ['DDRDR',3,'b12,5 b15.5,7.5 b19,5'],
-  ['RDRD',3,'g11.5 i13:.6x2.6 t18:5x2.6 g16.6 p18 g19.2 i18:1x1 g18'],
-  ['DRDRD',3,'w12.4:.5x2.4 w16.6:.5x2.4 k14.5 w14.5:5x.4 g13.2 g15.8 w14.5:.6x1.6 r14.5:2x1'],
-  ['TRT',2,'i11:1x1 g11 i14:1x1 i14:1x1 g14 i17:1x1 i17:1x1 i17:1x1 g17'],
-  ['TRDT',3,'i12:.8x1 i16:.8x1 i12:.8x1 i16:.8x1 g13.3 g14.7 i14:5x.4 g14 g18'],
-  ['TDRTD',4,'t12.5:2x2 g12.5 g15 t18:2.4x4 g18 b15,7'],
-  ['TTDR',2,'g11.8 p13 g14.3 i14.3:1.5x.4 p15.7 g17 p18.3 i18.3:1x1 g18.3'],
-  ['TDRTRT',4,'s12:.6x2 s15:.6x2 g13.5 s13.5:4x.5 i12.4:.5x1.8 i14.6:.5x1.8 g13.5 i13.5:3.4x.4 g13.5 g17.5 b18,6'],
-  ['BRB',2,'s12:1x1 s13:1x1 s12:1x1 s13:1x1 g12.5 g14.8 g16.4'],
-  ['BDTR',3,'w12:.4x2.6 w14:.4x2.6 g13 w13:2.8x.4 g13 w17:.4x2.6 w19:.4x2.6 g18 w18:2.8x.4 g18'],
-  ['BTDBR',4,'b12,7 b15,4.5 b18,7 s14:.6x1.6 s17:.6x1.6 g15.5 s15.5:4x.5'],
-  ['BDTRB',3,'t12:2x1 p12 g12 t15.5:2x2.4 p15.5 g15.5 t19:2x3.8 p19 g19 g13.7 g17.2'],
-  ['BTDRBR',4,'s11.5:1x1 s11.5:1x1 w11.5:1x1 g11.5 w13.6:.5x2.2 w17.4:.5x2.2 k15.5 p14.4 w15.5:4.8x.4 g14.5 g16.5 w15.5:.5x1.8 r15.5:2.4x1.2 s19.5:1x1 s19.5:1x1 w19.5:1x1 g19.5'],
-  ['RDR',2,'m12.5 t17:3.4x2.4 g16.2 g17.8'],
-  ['DRTR',3,'w11.5:1x1 g11.5 m14 w17:.4x2 w19.4:.4x2 g18.2 w18.2:3.4x.4 g18.2'],
-  ['TDRTD',4,'b12,5 m14 b16.5,6.5 g16.5 t19.5:2x2.6 g19.5'],
-  ['RBDT',3,'t12.5:2x1.6 p12.5 g12.5 m15 t18.5:3.4x1 w17.4:.4x1.6 w19.6:.4x1.6 g18.5 w18.5:3x.4 g18.5'],
-  ['BDRTB',3,'w11.5:.5x2.6 w14:.5x2.6 g12.7 w12.7:3.6x.4 g12.7 m16 w18:1x1 w19.2:1x1 g18 g19.2'],
-  ['RDRB',3,'t13.5:3x1.8 o14.4 g16.6 g18.2'],
-  ['RDBRD',4,'t12.5:2x1.8 o12.7 g14.4 i16.5:1x1 i16.5:1x1 o16.5 g18.4'],
-  ['DRBT',3,'g11.4 p12.8 t16.5:3x1.8 o15.8 p17.3 g17.3 g18.8'],
-  ['BRTDB',4,'s13:.6x2 s16:.6x2 g14.5 s14.5:4x.5 g13.1 o14.5 g15.9 b19,5.5'],
-  ['BRDTB',4,'w12:.5x2.2 w15.6:.5x2.2 k13.8 w13.8:4.6x.4 g12.4 o13.8 g15.2 t19:2x2.8 p19 g19'],
-  ['TDRTD',4,'b12,4 b14.5,6 b17,4 b19.5,6'],
-  ['TRDB',3,'i12.5:1x1 i12.5:1x1 g12.5 g14.4 i17:.5x2.2 i19.4:.5x2.2 g18.2 i18.2:3.4x.4 g18.2'],
-  ['RTDRT',4,'t12.5:2x2.4 g12.5 m15 t18:2.4x1.4 g18 b18,6.5'],
-  ['BTRD',3,'s12.5:1x1 p12.5 g12.5 b15,5 g15 s17.5:1x1 p17.5 g17.5 g19.2'],
-  ['BTDRTB',5,'b11.5,6 t15.5:5x1 w13.8:.4x1.9 w17.2:.4x1.9 k15.5 w15.5:4.2x.4 g14.5 g16.5 b19.5,6'],
-  ['RTRB',3,'j12 j12 g12 g13.8 j15.6 j15.6 j15.6 g15.6'],
-  ['DBRT',3,'j12 j15 g13.5 w13.5:4.2x.4 j13.5 g13.5 m17.5 g19.4'],
-  ['TBDR',2,'p12 j12 g12 g13.8 p15.4 j15.4 g15.4 g17.2 p18.8 j18.8 g18.8'],
-  ['BRTDBT',5,'t12.5:2.4x1.2 o13 g15.4 j17.5 j18.5 j18:2x1 g18 g19.8 b18,7'],
-  ['BTDBRT',5,'s11.3:1x1 j11.3 g11.3 w13.2:.5x2.2 w16.8:.5x2.2 k15 w15:4.4x.4 g13.6 p15 g16.4 t19.5:2.4x2 k19.5'],
-];
-const WORLDS = [ // five levels each
+// ---------- Places ----------
+const WORLDS = [ // five levels each, then around again at another time of day
   {btn:'#8fd36a', sky:['#59bfe8','#d9f5e8'], sun:'#ffe36b', far:'#7cc9a0', mid:'#4fae7c', ground:'#b5793f', grass:'#5fbf3e', grump:'#b06be0', deco:'flower'},
   {btn:'#ffc75e', sky:['#ff9f6b','#ffe9b0'], sun:'#fff3b8', far:'#e08a6a', mid:'#d9795a', ground:'#d99a52', grass:'#f3cf7a', grump:'#2fb8a0', deco:'palm'},
   {btn:'#8fd8f7', sky:['#6aa6e0','#e6f6ff'], sun:'#fffbe0', far:'#b8d8f0', mid:'#8fbfe0', ground:'#6f8fb8', grass:'#ffffff', grump:'#ff7a8a', deco:'pine'},
@@ -123,15 +79,19 @@ const WORLDS = [ // five levels each
   {btn:'#5fd0d8', sky:['#0f5fa8','#58d6d8'], sun:'#d8fff8', far:'#2f98b8', mid:'#1f7698', ground:'#c9a266', grass:'#f1dc9a', grump:'#ffb13c', deco:'sea', g:5, v:13},
   {btn:'#ff9fd0', sky:['#ff9fcc','#fff0d8'], sun:'#fff6b8', far:'#ffc6de', mid:'#f59ac2', ground:'#8a5238', grass:'#fff6ec', grump:'#6a7cf0', deco:'candy'},
 ];
+WORLDS.forEach((w,i) => w.n = i);
+const ROUND = 40, MOODS = [ // one for each time around all the places: what the light does to the picture, from top to bottom
+  {}, {light:['#ff9c86','#ffdcae'], dim:'rgba(255,140,90,.16)'}, {light:['#36468f','#8290cc'], dim:'rgba(28,36,100,.38)', stars:1}, {light:['#a98be0','#ffd0ee'], dim:'rgba(140,90,200,.18)', lamps:1}, {bow:1}];
 const G0 = 10, V0 = 18, SX = 4, SY = 2.6; // gravity, top speed, where the slingshot holds the dino (metres, up is up)
 const DINO = {
   R:{r:.5, col:'#6cc544', dark:'#3f8f2a', say:'BIG!'},
   D:{r:.46, col:'#ff9f2e', dark:'#c8620f', say:'ZOOM!'},
   T:{r:.44, col:'#39b8ee', dark:'#1c6fb0', say:'Three!'},
   B:{r:.62, col:'#ff7ab8', dark:'#c43c80', say:'ACHOO!'},
+  G:{r:.5, col:'#ffd23c', dark:'#e8860f', say:'Got you!'},
 };
 const MAT = {w:{hp:15,d:.6,col:'#d9964e',dark:'#a8672b'}, i:{hp:5,d:.5,col:'#b8ecfb',dark:'#6fc3e4'}, s:{hp:45,d:1.4,col:'#b3b0bd',dark:'#827e92'}, r:{hp:15,d:.5,col:'#e8584a',dark:'#a8322b'}, p:{hp:3.5,d:.5,col:'#fff6dc',dark:'#e8402f'}, o:{hp:80,d:1.5,col:'#9a8f98',dark:'#6f6472'}, j:{hp:16,d:.5,col:'#ff8ad0',dark:'#d94fa0',bounce:.75}, m:{bounce:.95}, t:{}};
-const FIXED = k => k==='t' || k==='m'; // never moves or breaks
+const FIXED = k => 'tmeha'.includes(k); // never breaks or gets pushed
 
 const INK = '#2b1a2e', CREAM = '#fff6dc', $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -140,48 +100,55 @@ const load = (k,d) => { try{ return JSON.parse(localStorage.getItem(k)) ?? d; }c
 let best = load('fling',[]); if(!Array.isArray(best)) best = []; // stars earned on each level
 
 // ---------- Building a level ----------
-let world, W, things = [], balls = [], bits = [], words = [], level = 0, time = 0, queue = [], used = 0, held = null, wait = 0, over = 0, boom = [], helped = 0, shake = 0;
+let world, W, M = MOODS[0], rings = [], things = [], balls = [], bits = [], words = [], level = 0, time = 0, queue = [], used = 0, held = null, wait = 0, over = 0, born = 0, boom = [], helped = 0, shake = 0;
 const taught = {};
 function parse(text){ // turn the level text into boxes and grumps with real positions
   const out = [];
   for(const tok of text.split(' ')){
     const k = tok[0], [at,size] = tok.slice(1).split(':'), [x,up] = at.split(',').map(Number);
-    if(k==='b'){ out.push({k,x,y:up,r:.55}); continue; }
+    if(k==='b' || k==='u'){ out.push({k:'b',x,y:up,r:.55,side:k==='u'}); continue; }
+    if(k==='a'){ out.push({k,x,y:up,r:.7,w:1.4,h:1.4}); continue; }
+    if(k==='q'){ out.push({k,x,y:up}); continue; }
+    if(k==='h'){ const [w,h] = size ? size.split('x').map(Number) : [2.8,.7]; out.push({k,x,y:up,w,h}); continue; }
+    if(k==='e'){ const [w,tall] = size ? size.split('x').map(Number) : [2,6]; out.push({k,x,y:.25,w,h:.5,tall}); continue; }
     const r = {g:.55,k:.9,o:.7}[k]||0, [w,h] = r ? [r*2,r*2] : size ? size.split('x').map(Number) : k==='m' ? [1.8,1] : [1,1], half = r ? r*.6 : w/2;
-    let y = 0; for(const o of out) if(o.k!=='b' && Math.abs(o.x-x)<half+(o.r ? o.r*.6 : o.w/2)-.02) y = Math.max(y,o.y+(o.r||o.h/2));
+    let y = 0; for(const o of out) if(!'baq'.includes(o.k) && Math.abs(o.x-x)<half+(o.r ? o.r*.6 : o.w/2)-.02) y = Math.max(y,o.y+(o.r||o.h/2));
     out.push(r ? {k,x,y:y+r,r,w,h} : {k,x,y:y+h/2,w,h});
   }
   return out;
 }
 function start(n){
-  level = n; W = WORLDS[n/5|0]; world = new planck.World({gravity:V(0,-(W.g||G0)),allowSleep:true});
-  things = []; balls = []; bits = []; words = []; boom = []; used = 0; wait = 0; over = 0; helped = 0; held = null; aim = null; idle = 0;
+  level = n; W = WORLDS[(n/5|0)%WORLDS.length]; M = MOODS[(n/ROUND|0)%MOODS.length]; rings = []; world = new planck.World({gravity:V(0,-(W.g||G0)),allowSleep:true});
+  things = []; balls = []; bits = []; words = []; boom = []; used = 0; born = time; wait = 0; over = 0; helped = 0; held = null; aim = null; idle = 0;
   world.createBody().createFixture(new planck.Edge(V(-60,0),V(90,0)),{friction:.8});
   for(const o of parse(LEVELS[n][2])){
-    const grump = 'gkb'.includes(o.k), still = FIXED(o.k) || o.k==='b', m = MAT[o.k];
-    o.body = world.createBody({type:o.k==='b' ? 'kinematic' : still ? 'static' : 'dynamic',position:V(o.x,o.y),awake:false,angularDamping:grump ? 2.5 : o.k==='o' ? .1 : .3});
+    if(o.k==='q'){ rings.push(o); continue; }
+    const grump = 'gkb'.includes(o.k), still = FIXED(o.k) || o.k==='b', m = MAT[o.k]||{};
+    o.body = world.createBody({type:'bha'.includes(o.k) ? 'kinematic' : still ? 'static' : 'dynamic',position:V(o.x,o.y),awake:false,angularDamping:grump ? 2.5 : o.k==='o' ? .1 : .3});
     const shape = o.r ? new planck.Circle(o.r) : o.k==='r' ? new planck.Polygon([V(-o.w/2,-o.h/2),V(o.w/2,-o.h/2),V(0,o.h/2)]) : new planck.Box(o.w/2,o.h/2);
     o.body.createFixture(shape,{density:grump ? .9 : m.d||0,friction:.7,restitution:grump ? .15 : m.bounce||.03});
     o.grump = grump; o.hp = o.full = o.k==='k' ? 2 : grump ? 1 : m.hp||1e9; o.hurt = -9; o.seed = Math.random()*9; o.body.setUserData(o); things.push(o);
   }
   queue = [...LEVELS[n][0]]; nextDino();
-  world.on('begin-contact',touch); world.on('pre-solve',c => { if(c.getFixtureA().getBody().getUserData()?.dead || c.getFixtureB().getBody().getUserData()?.dead) c.setEnabled(false); });
+  world.on('begin-contact',touch); world.on('pre-solve',c => { if(ghost(c.getFixtureA().getBody().getUserData(),c.getFixtureB().getBody().getUserData()) || c.getFixtureA().getBody().getUserData()?.dead || c.getFixtureB().getBody().getUserData()?.dead) c.setEnabled(false); });
   $('num').textContent = 'Level '+(n+1); $('win').hidden = $('map').hidden = true; store('flingAt',n); paintBack();
 }
 function nextDino(){
-  if(!queue.length){ queue.push('RDTB'[Math.min(3,level/5|0)]); if(helped++<1 || helped%3===0) say(SX+1.6,SY+2.6,'Here comes a helper!'); } // never runs out, so every level can be won
+  if(!queue.length){ queue.push(helped>2 ? 'G' : 'RDTB'[Math.min(3,level/5|0)]); if(helped++<1 || helped%3===0) say(SX+1.6,SY+2.6,'Here comes a helper!'); } // never runs out, so every level can be won
   held = {k:queue.shift(),t:0}; wait = 0;
 }
 
 // ---------- Hits ----------
+const ghost = (a,b) => a?.home && !b?.grump || b?.home && !a?.grump; // a golden dino on its way to a grump goes straight through everything else
 function touch(c){
-  const A = c.getFixtureA().getBody(), B = c.getFixtureB().getBody(), a = A.getUserData(), b = B.getUserData(), m = c.getWorldManifold(null); if(!m) return;
+  const A = c.getFixtureA().getBody(), B = c.getFixtureB().getBody(), a = A.getUserData(), b = B.getUserData(), m = c.getWorldManifold(null); if(!m || ghost(a,b)) return;
   const p = m.points[0], va = A.getLinearVelocityFromWorldPoint(p), vb = B.getLinearVelocityFromWorldPoint(p), v = Math.abs((va.x-vb.x)*m.normal.x+(va.y-vb.y)*m.normal.y);
   if(a?.ball) a.hit ??= time; if(b?.ball) b.hit ??= time;
   if(v<1) return;
   for(const o of [a,b]) if(o?.k==='m') o.boing = time;
   const mass = q => q.getMass()||1e9, push = v*Math.sqrt(Math.min(mass(A),mass(B),4));
   if(a && !a.ball) damage(a,b?.ball ? push*1.25 : push,b?.ball); if(b && !b.ball) damage(b,a?.ball ? push*1.25 : push,a?.ball);
+  if(a?.ball && b?.k==='a') b.drop = 1; if(b?.ball && a?.k==='a') a.drop = 1;
   thud((a?.ball ? b : a)?.k,v);
 }
 function damage(o,d,byBall){
@@ -191,7 +158,7 @@ function damage(o,d,byBall){
   if(o.hp<=0){ o.dead = 1; if(o.k==='p') boom.push({at:o.body.getPosition().clone(),r:3.4,power:9,pop:1}); }
 }
 function burst(e){ // popcorn and sneezes push everything nearby away
-  for(const o of [...things,...balls]){ if(o.dead || FIXED(o.k)) continue; const p = o.body.getPosition(), dx = p.x-e.at.x, dy = p.y-e.at.y, d = Math.hypot(dx,dy); if(d>e.r || o===e.by) continue;
+  for(const o of [...things,...balls]){ if(o.k==='a' && Math.hypot(o.body.getPosition().x-e.at.x,o.body.getPosition().y-e.at.y)<e.r) o.drop = 1; if(o.dead || FIXED(o.k)) continue; const p = o.body.getPosition(), dx = p.x-e.at.x, dy = p.y-e.at.y, d = Math.hypot(dx,dy); if(d>e.r || o===e.by) continue;
     const f = 1-d/e.r*.7, n = Math.max(d,.3); o.body.setAwake(true); if(o.k!=='b') o.body.applyLinearImpulse(V(dx/n*e.power*f*o.body.getMass(),(dy/n*.8+.5)*e.power*f*o.body.getMass()),p,true); if(!o.ball) damage(o,e.power*f*1.3,0); }
   if(!calm) shake = .35; bits.push({ring:1,x:e.at.x,y:e.at.y,r:e.r,t:0,life:.4});
   if(e.pop){ for(let i=0;i<34;i++) bits.push({corn:1,x:e.at.x,y:e.at.y,vx:rnd(-8,8),vy:rnd(1,12),r:rnd(.12,.24),t:0,life:rnd(1,2),a:rnd(0,6)}); for(let i=0;i<9;i++) hiss(i*.035+rnd(0,.02),.07,3500,900,.5); tone(0,.35,170,45,.7); say(e.at.x,e.at.y+1.5,'POP!'); }
@@ -220,19 +187,34 @@ function power(){ // tapping while the dino is in the air
   if(b.k==='D'){ const s = Math.hypot(v.x,v.y)||1; b.body.setLinearVelocity(V(v.x/s*Math.max(24,s*1.5),v.y/s*Math.max(24,s*1.5))); b.zoom = 1; tone(0,.3,500,1800,.35,'square'); hiss(0,.35,800,4000,.4); }
   if(b.k==='T'){ for(const s of [-1,1]){ const a = s*.17, c = Math.cos(a), n = Math.sin(a), o = ball('T',p.x,p.y,v.x*c-v.y*n,v.x*n+v.y*c); o.done = 1; } for(let i=0;i<3;i++) tone(i*.07,.14,600+i*200,900+i*200,.3); }
   if(b.k==='B') sneeze(b);
+  if(b.k==='G') chase(b);
+}
+function chase(b){ // the golden dino flies to the closest grump, by itself if nobody tapped
+  const p = b.body.getPosition(); let near = null, d = 1e9; for(const o of things) if(o.grump && !o.dead){ const q = o.body.getPosition(), e = Math.hypot(q.x-p.x,q.y-p.y); if(e<d){ d = e; near = q; } } if(!near) return;
+  if(!b.home){ b.home = b.zoom = b.done = 1; b.hit = undefined; b.body.setGravityScale(0); for(let i=0;i<4;i++) tone(i*.06,.14,700+i*180,900+i*220,.3); } b.body.setLinearVelocity(V((near.x-p.x)/d*20,(near.y-p.y)/d*20));
 }
 function sneeze(b){ if(b.sneezed) return; b.sneezed = b.done = 1; boom.push({at:b.body.getPosition().clone(),r:4,power:11,by:b}); for(let i=0;i<22;i++) bits.push({x:b.body.getPosition().x,y:b.body.getPosition().y,vx:rnd(-9,9),vy:rnd(-7,9),r:rnd(.08,.2),t:0,life:rnd(.4,.8),a:0,col:'#d9f7ff'}); tone(0,.12,300,700,.4,'sawtooth'); hiss(.08,.4,3000,300,.8); tone(.08,.4,140,50,.7); }
+
+// Fans blow dinos up, and a dino that flies into one magic ring comes out of the other. The aiming dots know about both.
+const lift = (x,y) => things.some(o => o.k==='e' && Math.abs(x-o.x)<o.w/2+.2 && y<o.tall) ? (W.g||G0)*2.1 : 0;
+const through = (x,y) => { if(rings.length>1) for(let i=0;i<2;i++) if(Math.hypot(x-rings[i].x,y-rings[i].y)<.85) return rings[1-i]; };
+function drop(o){ const p = o.body.getPosition(); o.k = 'o'; o.drop = 0; o.hp = o.full = MAT.o.hp; o.body.setType('dynamic'); o.body.setAwake(true); o.body.setLinearVelocity(V(0,-2)); bits.push({ring:1,x:p.x,y:p.y+1.95,r:1.2,t:0,life:.3}); tone(0,.12,900,200,.5,'square'); hiss(0,.1,3000,600,.5); }
 
 const STEP = 1/120;
 function step(){
   time += STEP;
-  for(const o of things) if(o.k==='b') o.body.setLinearVelocity(V(0,Math.cos(time*1.6+o.x)*.45));
+  for(const o of things){ if(o.k==='b') o.body.setLinearVelocity(o.side ? V(Math.cos((time-born)*1.1)*2,Math.cos(time*1.6+o.x)*.3) : V(0,Math.cos(time*1.6+o.x)*.45)); if(o.k==='h') o.body.setLinearVelocity(V(0,Math.cos((time-born)*1.3)*.8)); }
+  for(const b of balls){ const p = b.body.getPosition(), up = b.home ? 0 : lift(p.x,p.y); if(up){ const v = b.body.getLinearVelocity(); b.body.setLinearVelocity(V(v.x,Math.min(v.y+up*STEP,11))); }
+    for(const o of things) if(o.k==='a'){ const q = o.body.getPosition(); if(Math.hypot(p.x-q.x,p.y-q.y-1.95)<b.r+.75) o.drop = 1; }
+    const to = !(time-b.via<.6) && through(p.x,p.y); if(to){ b.via = time; b.body.setTransform(V(to.x,to.y),b.body.getAngle()); for(const r of rings) bits.push({ring:1,x:r.x,y:r.y,r:1.7,t:0,life:.4}); tone(0,.25,300,1200,.35); tone(.1,.25,500,1600,.2); } }
   world.step(STEP,8,4);
   for(const b of balls) if(b.k==='B' && !b.sneezed && b.hit!==undefined && time-b.hit>.12) sneeze(b); // sneezes by itself if nobody tapped
   const near = NEAR+clamp((used-8)*.15,0,1.2); // after many tries, near misses count more and more
-  for(const b of balls){ const p = b.body.getPosition(); for(const o of things) if(o.grump && !o.dead){ const q = o.body.getPosition(); if(Math.hypot(p.x-q.x,p.y-q.y)<b.r+o.r+near && Math.hypot(b.body.getLinearVelocity().x,b.body.getLinearVelocity().y)>4) damage(o,9,1); } }
+  for(const b of balls){ const p = b.body.getPosition(); for(const o of things) if(o.grump && !o.dead){ const q = o.body.getPosition(); if(Math.hypot(p.x-q.x,p.y-q.y)<b.r+o.r+near && Math.hypot(b.body.getLinearVelocity().x,b.body.getLinearVelocity().y)>4){ damage(o,9,1); if(b.home){ b.home = 0; b.hit ??= time; b.body.setGravityScale(1); } } } }
+  for(const b of balls) if(b.k==='G' && (b.home || !b.done && (b.hit!==undefined || time-b.born>1.1))) chase(b);
   while(boom.length) burst(boom.shift());
-  for(const o of things) if(!o.dead){ const p = o.body.getPosition(); if(p.x<-12 || p.x>36 || p.y<-3) o.dead = 1; }
+  for(const o of things) if(o.drop) drop(o);
+  for(const o of things) if(!o.dead){ const p = o.body.getPosition(); if(p.x<-12 || p.x>36 || p.y<-3 || o.grump && (p.x>22.8 || p.x<3)) o.dead = 1; /* a grump that rolls out of the picture is beaten too */ }
   for(const o of things) if(o.dead) smash(o); things = things.filter(o => !o.dead);
   for(const b of balls){ const p = b.body.getPosition(); if((b.hit!==undefined && time-b.hit>3.2) || time-b.born>9 || p.x>32 || p.x<-10){ b.dead = 1; for(let i=0;i<8;i++) bits.push({x:p.x,y:p.y,vx:rnd(-2,2),vy:rnd(-1,3),r:rnd(.15,.35),t:0,life:.5,a:0,col:'#fff'}); world.destroyBody(b.body); } }
   balls = balls.filter(b => !b.dead);
@@ -287,6 +269,17 @@ function paintBack(){
   c.fillStyle = W.ground; c.fillRect(0,GY,sw,sh-GY); c.fillStyle = 'rgba(43,26,46,.13)'; for(let i=0;i<26;i++){ c.beginPath(); c.ellipse(r(0,sw),r(GY+34*U,sh),r(8,26)*U,r(5,11)*U,0,0,7); c.fill(); }
   c.fillStyle = W.grass; c.beginPath(); c.moveTo(0,GY); c.lineTo(sw,GY); c.lineTo(sw,GY+16*U); const n = Math.ceil(sw/(26*U)); for(let i=n;i>0;i--) c.quadraticCurveTo((i-.5)*sw/n,GY+34*U,(i-1)*sw/n,GY+15*U); c.fill(); c.fillStyle = INK; c.fillRect(0,GY-2*U,sw,4*U);
   if(W.deco==='flower') for(let i=0;i<14;i++){ const x = r(0,sw), y = GY+r(6,14)*U; for(let j=0;j<5;j++) dot(c,x+Math.cos(j*1.257)*5*U,y+Math.sin(j*1.257)*5*U,3.6*U,['#fff','#ffd23c','#ff8fc0'][i%3]); dot(c,x,y,3*U,'#ff9f2e'); }
+  mood(c);
+}
+function mood(c){ // the time of day, painted over the finished view (both looks use this)
+  const U = S/40; let seed = 77+level*3; const r = (a,b) => { seed = (seed*16807)%2147483647; return a+(seed%10000)/10000*(b-a); }, spot = (x,y,q,f) => { c.fillStyle = f; c.beginPath(); c.arc(x,y,q,0,7); c.fill(); }; for(let i=0;i<5;i++) r(0,1);
+  c.save();
+  if(M.light){ const q = c.createLinearGradient(0,0,0,sh); q.addColorStop(0,M.light[0]); q.addColorStop(.8,M.light[1]); c.globalCompositeOperation = 'multiply'; c.fillStyle = q; c.fillRect(0,0,sw,sh); c.globalCompositeOperation = 'source-over'; }
+  if(M.stars && !'moon sea'.includes(W.deco)){ const x = sw*.82, y = GY*.26; for(const [q,f] of [[96,.07],[76,.12]]) spot(x,y,q*U,`rgba(255,246,214,${f})`); spot(x,y,55*U,'#fbf3d6'); for(const [a,b,q] of [[-18,-12,13],[16,8,17],[-6,24,9],[22,-24,8]]) spot(x+a*U,y+b*U,q*U,'#e6dab4'); }
+  if(M.stars) for(let i=0;i<70;i++) spot(r(0,sw),r(0,GY*.62),r(.8,2.4)*Math.max(1,U*.8),`rgba(255,250,220,${r(.5,1)})`);
+  if(M.lamps) for(let row=0;row<2;row++){ const y0 = GY*(.2+row*.13), sag = GY*.07, n = 14; c.lineWidth = 2.5*U; c.strokeStyle = '#3a2648'; c.beginPath(); for(let i=0;i<=60;i++){ const t = i/60*2%1; c.lineTo(i/60*sw,y0+4*sag*t*(1-t)); } c.stroke(); for(let i=0;i<n;i++){ const f = (i+.5)/n, t = f*2%1, x = f*sw, y = y0+4*sag*t*(1-t)+9*U, k = ['#ffd23c','#ff7ab8','#6fe0ff','#9be86a'][(i+row)%4]; c.globalAlpha = .28; spot(x,y,19*U,k); c.globalAlpha = 1; spot(x,y,7.5*U,k); spot(x-2*U,y-2.5*U,2.4*U,'#fff'); } }
+  if(M.bow){ const R0 = Math.min(sw*.46,GY*.8); c.beginPath(); c.rect(0,0,sw,GY); c.clip(); c.globalAlpha = .42; ['#ff5f6e','#ff9f45','#ffe14d','#6cd66a','#4fb4ff','#a77bf0'].forEach((k,i) => { c.lineWidth = 15*U; c.strokeStyle = k; c.beginPath(); c.arc(sw*.5,GY,R0-i*14.5*U,Math.PI,0); c.stroke(); }); c.globalAlpha = 1; for(let i=0;i<26;i++){ const x = r(0,sw), y = r(GY*.08,GY*.75), q = r(3,8)*U; c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); for(let j=0;j<8;j++) c.lineTo(x+Math.sin(j*.785)*(j%2 ? q*.25 : q),y-Math.cos(j*.785)*(j%2 ? q*.25 : q)); c.fill(); } }
+  c.restore();
 }
 
 // ---------- Characters (drawn 100 wide, y down) ----------
@@ -297,6 +290,7 @@ function drawDino(c,k,mood,look = [1,0]){
   if(k==='R') shape(c,'M-44 -22L-52 -42L-32 -37L-34 -58L-14 -48L-8 -66L8 -48Z',d.dark,5);
   if(k==='D') shape(c,'M-6 -46C-14 -70 -40 -76 -56 -66C-44 -62 -40 -56 -38 -48C-50 -52 -60 -48 -66 -40C-52 -40 -44 -34 -40 -26Z',d.dark,5);
   if(k==='T') for(const [x,y,a] of [[-42,-26,-1.1],[-22,-45,-.5],[4,-51,.05]]){ c.save(); c.translate(x,y); c.rotate(a); shape(c,'M-13 6L-15 -14L0 -28L15 -14L13 6Z',d.dark,5); c.restore(); }
+  if(k==='G'){ shape(c,'M-44 -22L-58 -40L-34 -40L-30 -62L-12 -46Z',d.dark,5); star(c,16,-62,25,.15,'#fff3a0'); }
   if(k==='B') shape(c,'M-30 -30C-62 -40 -58 -72 -36 -66C-32 -86 -4 -88 2 -72C20 -86 42 -72 36 -52L30 -30Z',d.dark,5);
   shape(c,'M-26 40L-28 56L-4 56L-6 44ZM8 44L8 56L32 56L28 40Z',d.dark,5);
   dot(c,0,0,48,d.col,6); dot(c,8,20,28,'#fff6dc',0,22);
@@ -313,10 +307,12 @@ function drawGrump(c,o,near){
   if(scared) dot(c,0,24,9,'#c23350',5,11); else { c.lineWidth = 7; c.strokeStyle = INK; c.beginPath(); c.moveTo(-34,-26); c.lineTo(-7,-15); c.moveTo(34,-26); c.lineTo(7,-15); c.stroke(); shape(c,'M-16 26Q0 12 16 26',0,5.5); }
 }
 function drawBox(c,o){ // in metres, y up
-  const w = o.w*S, h = o.h*S, m = MAT[o.k], l = Math.max(2,S*.075); c.lineJoin = 'round'; c.lineWidth = l; c.strokeStyle = INK;
+  const w = o.w*S, h = o.h*S, m = MAT[o.k==='a' ? 'o' : o.k]||{}, l = Math.max(2,S*.075); c.lineJoin = 'round'; c.lineWidth = l; c.strokeStyle = INK;
   if(o.k==='t'){ c.fillStyle = W.ground; c.beginPath(); c.roundRect(-w/2,-h/2,w,h+2,[S*.25,S*.25,0,0]); c.fill(); c.stroke(); c.fillStyle = W.grass; c.beginPath(); c.roundRect(-w/2+l/2,-h/2+l/2,w-l,S*.32,[S*.2,S*.2,S*.15,S*.15]); c.fill(); return; }
   if(o.k==='r'){ c.fillStyle = m.col; c.beginPath(); c.moveTo(-w/2,h/2); c.lineTo(w/2,h/2); c.lineTo(0,-h/2); c.closePath(); c.fill(); c.stroke(); c.lineWidth = l*.7; c.strokeStyle = m.dark; c.beginPath(); c.moveTo(-w*.22,h*.2); c.lineTo(w*.22,h*.2); c.stroke(); return; }
-  if(o.k==='o'){ const r = o.r*S-l/2; dot(c,0,0,r,m.col); c.fillStyle = m.dark; for(const [f,q,k] of [[-.4,-.3,.2],[.35,.1,.26],[-.15,.5,.16],[.2,-.55,.12]]){ c.beginPath(); c.arc(f*r,q*r,k*r,0,7); c.fill(); } dot(c,0,0,r,0,l); return; }
+  if(o.k==='h'){ const puffs = [[-.34,.12,.3],[-.12,-.1,.36],[.14,-.06,.38],[.36,.12,.28]]; for(const [q,f] of [[l,INK],[0,'#fff']]){ c.fillStyle = f; c.beginPath(); c.roundRect(-w/2-q,-h*.3-q,w+q*2,h*.8+q*2,h*.4+q); c.fill(); for(const [x,y,r] of puffs){ c.beginPath(); c.ellipse(x*w,y*h+h*.25,r*w*.62+q,h*.52+q,0,0,7); c.fill(); } } c.fillStyle = '#fff'; c.fillRect(-w*.46,-h*.5,w*.92,h*.4); c.fillStyle = INK; c.fillRect(-w*.46,-h*.5-l*.5,w*.92,l*.7); c.fillStyle = '#cfe6f5'; c.beginPath(); c.ellipse(0,h*.55,w*.34,h*.12,0,0,7); c.fill(); return; }
+  if(o.k==='e'){ c.fillStyle = '#5f8fd8'; c.beginPath(); c.roundRect(-w/2,-h/2,w,h+2,S*.14); c.fill(); c.stroke(); c.fillStyle = '#2f4a80'; c.beginPath(); c.roundRect(-w*.4,-h*.3,w*.8,h*.42,S*.08); c.fill(); const q = calm ? .7 : Math.cos(time*22); c.fillStyle = '#ffd23c'; c.beginPath(); c.ellipse(0,-h*.1,w*.36*Math.abs(q)+S*.08,h*.12,0,0,7); c.fill(); return; }
+  if(o.k==='o' || o.k==='a'){ const r = o.r*S-l/2; dot(c,0,0,r,m.col); c.fillStyle = m.dark; for(const [f,q,k] of [[-.4,-.3,.2],[.35,.1,.26],[-.15,.5,.16],[.2,-.55,.12]]){ c.beginPath(); c.arc(f*r,q*r,k*r,0,7); c.fill(); } dot(c,0,0,r,0,l); return; }
   if(o.k==='m'){ const e = time-(o.boing??-9), q = e<.5 ? Math.sin(e*25)*(.5-e)*.4 : 0; c.translate(0,h/2); c.scale(1+q,1-q); c.fillStyle = CREAM; c.beginPath(); c.roundRect(-w*.17,-h*.5,w*.34,h*.5+2,S*.1); c.fill(); c.stroke(); c.fillStyle = '#ff5f6e'; c.beginPath(); c.moveTo(-w/2,-h*.42); c.bezierCurveTo(-w*.5,-h*1.14,w*.5,-h*1.14,w/2,-h*.42); c.quadraticCurveTo(0,-h*.26,-w/2,-h*.42); c.closePath(); c.fill(); c.stroke(); dot(c,0,-h*.72,S*.15,'#fff',0,S*.12); dot(c,-w*.27,-h*.6,S*.1,'#fff'); dot(c,w*.27,-h*.6,S*.1,'#fff'); return; }
   if(o.k==='j'){ const q = calm ? 0 : Math.sin(time*5+o.seed)*S*.025; c.fillStyle = m.col; c.beginPath(); c.roundRect(-w/2+l/2-q,-h/2+l/2+q,w-l+q*2,h-l-q,S*.24); c.fill(); c.stroke(); c.strokeStyle = '#ffd3ee'; c.lineCap = 'round'; c.lineWidth = l*1.3; c.beginPath(); c.moveTo(-w/2+S*.24,-h/2+S*.42); c.lineTo(-w/2+S*.24,-h/2+S*.28); c.lineTo(-w/2+S*.5,-h/2+S*.26); c.stroke(); return; }
   const x = -w/2+l/2, y = -h/2+l/2, a = w-l, b = h-l; c.fillStyle = m.col; c.beginPath(); c.roundRect(x,y,a,b,S*.08); c.fill();
@@ -342,6 +338,14 @@ function drawBalloon(q){ g.lineWidth = S*.05; g.strokeStyle = INK; g.beginPath()
 function drawChip(b){ g.save(); g.translate(px(b.x),py(b.y)); g.rotate(b.a); g.fillStyle = b.col; g.fillRect(-b.r*S,-b.r*S*.6,b.r*S*2,b.r*S*1.2); g.restore(); }
 function drawCorn(b){ for(const [u,w] of [[-.5,0],[.5,.1],[0,-.6]]) dot(g,px(b.x)+u*b.r*S,py(b.y)+w*b.r*S,b.r*S*.7,'#fff3b0',S*.03); }
 
+function drawWind(o){ // streaks rising from a fan
+  g.lineCap = 'round'; g.strokeStyle = '#fff'; for(let i=0;i<7;i++){ const f = ((calm ? 0 : time*1.1)+i*.37)%1, x = o.x+((i*.61)%1-.5)*o.w*.9, y = .6+f*(o.tall-1); g.globalAlpha = .6*Math.sin(f*Math.PI); g.lineWidth = S*.09; g.beginPath(); g.moveTo(px(x),py(y)); g.lineTo(px(x),py(y+.8)); g.stroke(); } g.globalAlpha = 1;
+}
+function drawRing(r,i){ // a magic ring
+  const X = px(r.x), Y = py(r.y), q = S*(1+(calm ? 0 : Math.sin(time*3+i*2)*.04)), a = calm ? 0 : time*(i ? -2 : 2), k = i ? '#ff9f2e' : '#3fa8ff'; g.fillStyle = i ? 'rgba(255,190,90,.5)' : 'rgba(120,200,255,.5)'; g.beginPath(); g.arc(X,Y,q*.9,0,7); g.fill();
+  g.lineCap = 'round'; for(const [w,f] of [[.3,INK],[.18,k]]){ g.lineWidth = S*w; g.strokeStyle = f; g.beginPath(); g.arc(X,Y,q,0,7); g.stroke(); } g.lineWidth = S*.09; g.strokeStyle = '#fff'; for(let j=0;j<3;j++){ g.beginPath(); for(let n=0;n<=10;n++){ const t = a+j*2.094+n*.18, d = q*(.12+n*.065); g.lineTo(X+Math.cos(t)*d,Y+Math.sin(t)*d); } g.stroke(); }
+}
+
 function draw(dt){
   g.setTransform(1,0,0,1,0,0); g.drawImage(back,0,0); shake = Math.max(0,shake-dt); g.setTransform(dpr,0,0,dpr,shake ? rnd(-1,1)*shake*22*dpr : 0,shake ? rnd(-1,1)*shake*22*dpr : 0);
   const p = pulled(), hold = held && {x:SX+p.x, y:SY+p.y};
@@ -349,15 +353,16 @@ function draw(dt){
   slingBack(); band(SX+.5,SY,hold);
   // dinos waiting their turn
   queue.forEach((k,i) => { const s = DINO[k].r*S/50*.8; at(SX-1.35-i*(queue.length>3 ? .78 : .95),.4+(calm ? 0 : Math.abs(Math.sin(time*3+i))*.12),0,s,c => drawDino(c,k,'calm')); });
-  if(aim && held && p.d>.15){ const v = speed(p); let x = hold.x, y = hold.y, vy = v.y; const G = W.g||G0; for(let i=1;i<=DOTS*9;i++){ vy -= G/60; x += v.x/60; y += vy/60; if(y<.1) break; if(i%9===0){ g.globalAlpha = 1-i/(DOTS*9)*.65; dot(g,px(x),py(y),S*(.17-.07*i/(DOTS*9)),'#fff',S*.05); } } g.globalAlpha = 1; }
+  if(aim && held && p.d>.15){ const v = speed(p); let x = hold.x, y = hold.y, vy = v.y; const G = W.g||G0; let went = 0; for(let i=1;i<=DOTS*9;i++){ const up = lift(x,y); vy -= G/60; if(up) vy = Math.min(vy+up/60,11); const to = !went && through(x,y); if(to){ went = 1; x = to.x; y = to.y; } x += v.x/60; y += vy/60; if(y<.1) break; if(i%9===0){ g.globalAlpha = 1-i/(DOTS*9)*.65; dot(g,px(x),py(y),S*(.17-.07*i/(DOTS*9)),'#fff',S*.05); } } g.globalAlpha = 1; }
   if(held){ const q = Math.min(1,held.t*4), a = aim ? Math.atan2(-p.y,-p.x) : 0; at(hold.x,hold.y+(1-q)*-1.4,aim && p.d>.1 ? clamp(a,-1.2,1.2) : 0,DINO[held.k].r*S/50,c => drawDino(c,held.k,aim ? 'open' : 'calm')); }
   slingFront(); band(SX-.5,SY,hold);
+  rings.forEach(drawRing); for(const o of things) if(o.k==='e') drawWind(o);
   // things
   const f = balls.find(b => b.hit===undefined);
   for(const o of things){ const q = o.body.getPosition(), a = o.body.getAngle();
     if(o.grump){ if(o.k==='b'){ drawBalloon(q); }
       const b = f && f.body.getPosition(), near = b && Math.hypot(b.x-q.x,b.y-q.y)<5 ? [(b.x-q.x)/3,(q.y-b.y)/3] : null; at(q.x,q.y,a,o.r*S/50*(calm ? 1 : 1+Math.sin(time*3+o.seed)*.02),c => drawGrump(c,o,near)); }
-    else { g.save(); g.translate(px(q.x),py(q.y)); g.rotate(-a); drawBox(g,o); g.restore(); } }
+    else { g.save(); g.translate(px(q.x),py(q.y)); g.rotate(-a); drawBox(g,o); if(o.k==='t' && M.dim){ g.fillStyle = M.dim; g.beginPath(); g.roundRect(-o.w*S/2,-o.h*S/2,o.w*S,o.h*S,[S*.2,S*.2,0,0]); g.fill(); } g.restore(); if(o.k==='a') drawBalloon(q); } }
   for(const b of balls){ const q = b.body.getPosition(), v = b.body.getLinearVelocity(); if(b.hit===undefined){ b.trail = (b.trail||0)+dt; if(b.trail>.045){ b.trail = 0; bits.push({x:q.x,y:q.y,vx:0,vy:0,r:b.zoom ? .3 : .16,t:0,life:.9,a:0,col:b.zoom ? '#ffd23c' : '#fff',float:1}); } }
     at(q.x,q.y,b.hit===undefined ? Math.atan2(v.y,v.x)*.6 : b.body.getAngle(),b.r*S/50,c => drawDino(c,b.k,'open'));
     if(!b.done && b.hit===undefined && !held && (taught[b.k]||0)<2){ const k = 1+(calm ? 0 : Math.sin(time*14)*.12); g.lineWidth = S*.1; g.strokeStyle = '#fff'; g.beginPath(); g.arc(px(q.x),py(q.y),S*1.1*k,0,7); g.stroke(); text('Tap!',px(q.x),py(q.y)-S*1.35,S*.8*k,'#ffd23c'); } }
@@ -382,7 +387,13 @@ for(const t of ['gesturestart','contextmenu','dblclick']) document.addEventListe
 // ---------- Buttons ----------
 const STAR = '<svg viewBox="0 0 32 32"><path d="M16 3l4 9 9 .8-7 6.200 2.200 9.300L16 23.300 7.800 28.300 10 19 3 12.800 12 12z"/></svg>';
 const upNext = () => { for(let i=0;i<LEVELS.length;i++) if(!best[i]) return i; return -1; };
-function openMap(){ aim = null; const n = upNext(); $('grid').replaceChildren(...LEVELS.map((_,i) => { const b = document.createElement('button'); b.style.background = WORLDS[i/5|0].btn; b.textContent = i+1; b.setAttribute('aria-label',`Level ${i+1}, ${best[i]||0} stars`); if(i===n) b.className = 'next'; const s = document.createElement('small'); s.textContent = '★'.repeat(best[i]||0); b.append(s); b.onclick = () => { audio(); start(i); }; return b; })); $('win').hidden = true; $('map').hidden = false; }
+let page = 0;
+function openMap(p = level/ROUND|0){ // forty levels to a page
+  aim = null; page = p; const n = upNext(), from = p*ROUND, to = Math.min(LEVELS.length,from+ROUND); $('range').textContent = `Levels ${from+1}–${to}`; $('prev').disabled = !p; $('more').disabled = to>=LEVELS.length;
+  $('grid').replaceChildren(...LEVELS.slice(from,to).map((_,j) => { const i = from+j, b = document.createElement('button'); b.style.background = WORLDS[(i/5|0)%WORLDS.length].btn; b.textContent = i+1; b.setAttribute('aria-label',`Level ${i+1}, ${best[i]||0} stars`); if(i===n) b.className = 'next'; if(i>98) b.style.letterSpacing = '-.04em'; const s = document.createElement('small'); s.textContent = '★'.repeat(best[i]||0); b.append(s); b.onclick = () => { audio(); start(i); }; return b; }));
+  $('win').hidden = true; $('map').hidden = false;
+}
+$('prev').onclick = () => { audio(); openMap(page-1); }; $('more').onclick = () => { audio(); openMap(page+1); };
 function showWin(){ const last = level===LEVELS.length-1; $('yay').textContent = last ? 'You beat all '+LEVELS.length+'!' : LEVELS[level][2].includes('k') ? 'You beat the king!' : ['You did it!','Good job!','Amazing!'][won-1]; $('stars').innerHTML = STAR.repeat(3); [...$('stars').children].forEach((s,i) => i<won && s.classList.add('got')); $('next').textContent = last ? 'Levels' : 'Next'; $('win').hidden = false; fanfare(); if(!calm) for(let i=0;i<(last ? 160 : 60);i++) bits.push({star:1,x:rnd(0,22),y:rnd(9,16),vx:rnd(-2,2),vy:rnd(-2,5),r:rnd(.15,.35),t:0,life:rnd(1.5,3),a:rnd(0,6),col:['#ffd23c','#ff7ab8','#39b8ee','#6cc544'][i%4]}); }
 $('num').onclick = () => { audio(); openMap(); };
 $('map').onclick = e => { if(e.target===$('map')){ if(over) start(level); else $('map').hidden = true; } };
@@ -400,6 +411,6 @@ addEventListener('resize',resize); document.addEventListener('visibilitychange',
 let first = clamp(load('flingAt',0)|0,0,LEVELS.length-1); if(best[first] && first+1<LEVELS.length && !best[first+1]) first++; // carry on after the last level won
 start(first); resize(); requestAnimationFrame(frame);
 </script>
-<script>if(REAL) document.write('<script src="real.js?v=3"><\/script>'); // the realistic look, chosen on the main menu</script>
+<script>if(REAL) document.write('<script src="real.js?v=4"><\/script>'); // the realistic look, chosen on the main menu</script>
 </body>
 </html>
