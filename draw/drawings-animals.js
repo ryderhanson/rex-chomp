@@ -1,7 +1,6 @@
 /* Animals on land and under the sea. lines.js explains how they are written. */
 {
-const {p,e,c,box,both,star,hide,keep,on,tube,bumpy,Group,add,two} = Lines, INK = '#2b1a2e', W = '#ffffff';
-const grin = (x,y,w,d) => p(`M${x-w} ${y} Q${x} ${y+d*2} ${x+w} ${y}`), cat3 = (y,w = 40) => both(p(`M300 ${y} Q${300-w*.45} ${y+22} ${300-w} ${y+6}`)); // a smile; a cat's mouth
+const {p,e,c,box,both,star,hide,keep,on,tube,bumpy,grin,cat3,cloud,wheel,Group,add,two} = Lines, INK = '#2b1a2e', W = '#ffffff';
 Group('Animals');
 { const head = e(300,225,130,105), paw = both(e(252,528,38,21)), body = e(300,420,112,118), G = '#9aa0b8';
   add('cat','cat','Meow!',[

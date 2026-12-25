@@ -1,7 +1,7 @@
 /* Dinosaurs, magic, vehicles, food and other things. lines.js explains how they are written. */
 {
-const {p,e,c,box,both,star,hide,keep,on,tube,bumpy,Group,add,two} = Lines, INK = '#2b1a2e', W = '#ffffff';
-const grin = (x,y,w,d) => p(`M${x-w} ${y} Q${x} ${y+d*2} ${x+w} ${y}`), cloud = (x,y,r) => { const f = (...l) => l.map((v,i) => (i%2 ? y : x)+v*r).join(' '); return p(`M${f(-1.1,.5)} C${f(-1.9,.5,-1.8,-.4,-1,-.3)} C${f(-.9,-1.1,.3,-1.2,.5,-.5)} C${f(1.3,-.8,1.8,.5,1.1,.5)} Z`); }, wheel = (x,y,r,h) => [...c(x,y,r),...c(x,y,h)], TIRE = '#4a4550', RIM = '#e6e9ee', SKY = '#e8f7fd';
+const {p,e,c,box,both,star,hide,keep,on,tube,bumpy,grin,cat3,cloud,wheel,Group,add,two} = Lines, INK = '#2b1a2e', W = '#ffffff';
+const TIRE = '#4a4550', RIM = '#e6e9ee', SKY = '#e8f7fd';
 Group('Dinosaurs and magic');
 { const face = e(410,275,92,82), horn = p('M362 215 L330 85 L402 198 Z M458 215 L490 85 L418 198 Z'), frill = bumpy(410,240,128,11,18), body = e(200,385,150,95), G = '#5fb0a0', O = '#ff9a5a', B = '#fff2dc';
   add('triceratops','triceratops','Three horns! Stomp stomp!',[

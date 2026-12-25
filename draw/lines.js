@@ -9,6 +9,9 @@
      keep(line, shape)        only the part inside the shape
      tube(line, r, end)       an outline around a line, r to each side, getting thinner (or wider) towards "end"
      bumpy(x, y, r, n, b)     a cloud-like ring with n bumps of height b;  star(x, y, r)
+     spiky(x, y, r, R, n)     a ring with n points;  pair(line, x)  like both, around another middle
+     band(line, t, r)         a short line across, for stripes on a tube;  legs(xs, w, top, bottom)  legs side by side
+     grin, cat3, cloud, wheel for the usual ones
      on(line, t)              the point a part t (0 to 1) of the way along a line
    The pictures are in the drawings-....js files. Group says where the ones after it go on the picking screen. */
 const DRAWINGS = [], Lines = (() => {
@@ -45,8 +48,14 @@ const DRAWINGS = [], Lines = (() => {
       if(!i) for(let k=1;k<12;k++){ const u = d+Math.PI/2+k*Math.PI/12; R.unshift([x+Math.cos(u)*w,y+Math.sin(u)*w]); } });
     const o = [...L,...R.reverse()]; return [[...o,o[0]]]; };
   const bumpy = (x,y,r,n,b,flat = 1) => { const l = []; for(let i=0;i<=360;i++){ const a = i*Math.PI/180-Math.PI/2, k = r+b*Math.abs(Math.sin(n*(a+Math.PI/2)/2)); l.push([x+Math.cos(a)*k,y+Math.sin(a)*k*flat]); } return [l]; };
+  const pair = (l,x) => [...l,...l.map(a => a.map(([u,v]) => [2*x-u,v]))]; // like both, around another middle
+  const spiky = (x,y,r,R,n,flat = 1) => { const q = []; for(let i=0;i<n*2;i++){ const a = (i+.5)*Math.PI/n-Math.PI/2, k = i%2 ? r : R; q.push((x+Math.cos(a)*k).toFixed(1)+' '+(y+Math.sin(a)*k*flat).toFixed(1)); } return p('M'+q.join(' L')+' Z'); };
+  const band = (l,t,r) => { const a = l[0], i = Math.round(t*(a.length-1)), q = a[Math.max(0,i-2)], z = a[Math.min(a.length-1,i+2)], d = Math.atan2(z[1]-q[1],z[0]-q[0]), [x,y] = a[i], u = Math.sin(d)*r, v = Math.cos(d)*r; return p(`M${(x+u).toFixed(1)} ${(y-v).toFixed(1)} L${(x-u).toFixed(1)} ${(y+v).toFixed(1)}`); };
+  const grin = (x,y,w,d) => p(`M${x-w} ${y} Q${x} ${y+d*2} ${x+w} ${y}`), cat3 = (y,w = 40) => both(p(`M300 ${y} Q${300-w*.45} ${y+22} ${300-w} ${y+6}`)); // a smile; a cat's mouth
+  const cloud = (x,y,r) => { const f = (...l) => l.map((v,i) => (i%2 ? y : x)+v*r).join(' '); return p(`M${f(-1.1,.5)} C${f(-1.9,.5,-1.8,-.4,-1,-.3)} C${f(-.9,-1.1,.3,-1.2,.5,-.5)} C${f(1.3,-.8,1.8,.5,1.1,.5)} Z`); };
+  const wheel = (x,y,r,h) => [...c(x,y,r),...c(x,y,h)], legs = (xs,w,y0,y1) => xs.flatMap(x => p(`M${x} ${y0} L${x} ${y1} L${x+w} ${y1} L${x+w} ${y0}`));
   let group = ''; const Group = g => group = g;
   const add = (id,name,hello,steps,fills) => DRAWINGS.push({id,name,hello,group,fills,steps:steps.map(([say,...l]) => ({say,lines:l.flat()}))});
   const two = (x,y,color) => [[x,y,color],[600-x,y,color]]; // the same fill on both sides
-  return {p,e,c,box,both,star,hide,keep,on,tube,bumpy,Group,add,two};
+  return {p,e,c,box,both,pair,star,hide,keep,on,tube,band,bumpy,spiky,grin,cat3,cloud,wheel,legs,Group,add,two};
 })();
