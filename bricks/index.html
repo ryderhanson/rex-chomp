@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Say and build</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--mic:clamp(88px,15vmin,136px);--card:clamp(58px,13.5vmin,124px)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#7fd0f2;color:var(--ink);font:20px/1.15 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.round{pointer-events:auto;flex:none;width:60px;height:60px;padding:10px;border-radius:50%;border:4px solid var(--ink);background:var(--cream)}
+.round:active{transform:scale(.92)}
+#top{position:fixed;z-index:3;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));display:flex;gap:12px;pointer-events:none}
+#top i{flex:1}
+#bar{position:fixed;z-index:3;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:12px;pointer-events:none}
+#row{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.6vmin,18px)}
+#say{max-width:min(92vw,900px);padding:.3em 1em;font-size:clamp(20px,3.6vmin,36px);text-align:center;text-wrap:balance;background:var(--cream);border:4px solid var(--ink);border-radius:32px}
+.card{pointer-events:auto;width:var(--card);padding:0 0 .25em;border:4px solid var(--ink);border-radius:18%/16%;background:#fff;font-size:clamp(11px,1.9vmin,18px);box-shadow:0 5px 0 var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.card canvas{display:block;width:100%;height:auto;pointer-events:none}
+.card:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.ask .card{background:#fff3a8;animation:nudge .5s ease-in-out 2}@keyframes nudge{50%{transform:translateY(-12px)}}
+#mic{pointer-events:auto;position:relative;flex:none;width:var(--mic);height:var(--mic);margin:0 6px;padding:calc(var(--mic)*.2);border-radius:50%;border:6px solid var(--ink);background:#ff5a4a;box-shadow:0 7px 0 var(--ink)}
+#mic:active{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+#mic svg{stroke:#fff;stroke-width:3.2}#mic path.fill{fill:#fff}
+#mic::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:#ff5a4a;opacity:0;transform:scale(calc(1 + var(--level,0)*.55));z-index:-1}
+.listening #mic{background:#26b34b}.listening #mic::before{opacity:.45;background:#26b34b}
+.thinking #mic svg{animation:think .7s linear infinite}@keyframes think{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
+.waking #mic,.deaf #mic{background:#b9aeb8}.waking #mic{background:conic-gradient(#26b34b calc(var(--p,0)*1%),#b9aeb8 0)}
+#shelf{position:fixed;z-index:5;inset:0;display:none;flex-direction:column;background:#8fdcf5}
+#shelf.open{display:flex}
+#find{flex:none;display:flex;gap:12px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left))}
+#find input{flex:1;min-width:0;height:60px;padding:0 22px;font:inherit;font-size:26px;color:var(--ink);background:#fff;border:4px solid var(--ink);border-radius:32px;outline-offset:2px;-webkit-user-select:text;user-select:text}
+#find input::placeholder{color:#7a6b7c}
+#go{height:60px;padding:0 24px;font-size:24px;background:#ffd23c;border:4px solid var(--ink);border-radius:32px}
+#all{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 40px}
+#all h2{margin:14px 6px 8px;font-size:26px;font-weight:400}
+#all div{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px}
+#all .card{width:100%;font-size:16px}#all .card canvas{aspect-ratio:1}
+#load{position:fixed;z-index:9;inset:0;display:grid;place-items:center;background:#7fd0f2;font-size:clamp(28px,6vmin,48px);transition:opacity .5s;pointer-events:none}.ready #load{opacity:0}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+html.real body{background:#b9a78f}html.real :is(.round,#say,.card,#find input,#go){border:0;background:linear-gradient(rgba(255,255,255,.96),rgba(226,229,228,.92));box-shadow:0 1px 3px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.28)}
+html.real .ask .card{background:linear-gradient(#fff,#ffe9a0)}html.real #mic{border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.5)}html.real #shelf,html.real #load{background:#d9cfc0}html.real #go{background:linear-gradient(#ffe07a,#f2b92c)}
+@media(prefers-reduced-motion:reduce){.ask .card,.thinking #mic svg{animation:none}}
+</style>
+<script src="../real/real.js?v=2"></script>
+</head>
+<body class="waking">
+<canvas id="gl" aria-label="A big plate with everything you built. Drag to look around, tap a thing to see what it does."></canvas>
+<div id="load">Tipping out the bricks…</div>
+<div id="top">
+  <a id="back" class="round" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><i></i>
+  <button id="smash" class="round" aria-label="Smash it"><svg viewBox="0 0 32 32"><path d="M14 13l4 4L8 28q-2 2-4 0t0-4z" fill="#c8875a"/><path d="M12 6q7-5 13 1l2 3 2 0 1 3-6 6-3-1v-2l-3-3q-3-4-6-4z" fill="#a9b0b6"/></svg></button>
+  <button id="open" class="round" aria-label="See everything you can build"><svg viewBox="0 0 32 32"><g fill="#d8231f"><rect x="3" y="18" width="12" height="10"/></g><rect x="17" y="18" width="12" height="10" fill="#1f6fd6"/><rect x="10" y="8" width="12" height="10" fill="#ffcf1f"/><path d="M13 8V5M19 8V5"/></svg></button>
+</div>
+<div id="bar"><div id="say" role="status">Waking up my ears…</div><div id="row"><button class="card"></button><button class="card"></button><button id="mic" aria-label="Talk"><svg viewBox="0 0 32 32"><path class="fill" d="M16 2a5 5 0 0 1 5 5v9a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z"/><path d="M6 15a10 10 0 0 0 20 0M16 25v5M11 30h10"/></svg></button><button class="card"></button><button class="card"></button></div></div>
+<form id="shelf" action="#"><div id="find"><button type="button" id="close" class="round" aria-label="Close"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M7 7l18 18M25 7L7 25"/></svg></button><input id="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type anything, or your name" aria-label="Type what to build"><button id="go">Build!</button></div><div id="all"></div></form>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>

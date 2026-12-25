@@ -66,6 +66,7 @@ a:focus-visible{outline:5px solid #ffd23c;outline-offset:8px;border-radius:30px}
 <a href="sumo/"><img src="icon-sumo.png" alt="" draggable="false"><span>Belly bump</span></a>
 <a href="tanks/"><img src="icon-tanks.png" alt="" draggable="false"><span>Splat tanks</span></a>
 <a href="music/"><img src="icon-music.png" alt="" draggable="false"><span>Music room</span></a>
+<a href="bricks/"><img src="icon-bricks.png" alt="" draggable="false"><span>Say and build</span></a>
 </nav>
 </main>
 <button id="look" role="switch" aria-checked="false" aria-label="Realistic pictures"><i><svg viewBox="0 0 200 200" aria-hidden="true" stroke="#2b1a2e" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" style="background:#aee7f5"><path d="M100 62V44"/><path d="M100 46Q134 8 156 40Q126 58 100 46ZM100 46Q72 16 54 38Q76 56 100 46Z" fill="#4fb84a"/><ellipse cx="100" cy="122" rx="70" ry="62" fill="#7fd858"/><ellipse cx="100" cy="154" rx="42" ry="24" fill="#d9f7b0" stroke="none"/><g fill="#2b1a2e" stroke="none"><ellipse cx="74" cy="110" rx="11" ry="13"/><ellipse cx="126" cy="110" rx="11" ry="13"/></g><path d="M84 134Q100 150 116 134" fill="none"/></svg>Cartoon</i><i><img src="real/icon-look.jpg" alt="" draggable="false">Real</i></button>
@@ -130,6 +131,6 @@ addEventListener('load',check); setInterval(() => { if(!document.hidden) check()
 document.addEventListener('visibilitychange',() => { if(!document.hidden) check(); });
 addEventListener('pageshow',e => { if(e.persisted) check(); });
 </script>
-<script>if(REAL) document.write('<script src="menu-real.js?v=10"><\/script>');</script>
+<script>if(REAL) document.write('<script src="menu-real.js?v=11"><\/script>');</script>
 </body>
 </html>
