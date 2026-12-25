@@ -38,7 +38,7 @@ button.big{font:inherit;color:var(--ink);background:var(--cream);border:5px soli
 button.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
 .go{background:#ffd23c!important}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,4vmin,40px);padding-top:70px;background:#2b1a2e77}
-#start>div{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4vmin,44px)}
+#start>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:clamp(16px,4vmin,44px)}
 .pick{position:relative;font:inherit;padding:0;border:6px solid var(--ink);border-radius:34px;box-shadow:0 8px 0 var(--ink);cursor:pointer;color:#fff;font-size:clamp(20px,3.6vmin,34px);width:clamp(150px,38vmin,340px)}
 .pick:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
 #k0{background:var(--p0)}#k1{background:var(--p1)}
@@ -65,12 +65,13 @@ button.big:active{transform:translateY(6px);box-shadow:0 2px 0 var(--ink)}
 <div class="push" id="b0" hidden>Hold!</div><div class="push" id="b1" hidden>Hold!</div>
 <div id="start">
   <div><button class="pick" id="k0" aria-label="Change the orange wrestler"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button><button class="pick" id="k1" aria-label="Change the blue wrestler"><canvas width="480" height="480"></canvas><b></b><svg viewBox="0 0 32 32"><path d="M27 13A12 12 0 0 0 6 10M5 19a12 12 0 0 0 21 3M6 3v7h7M26 29v-7h-7"/></svg></button></div>
-  <div><button class="big go" id="p2">2 players</button><button class="big" id="p1">1 player</button></div>
+  <div><button class="big go" id="p2">2 players</button><button class="big" id="p1">1 player</button><button class="big" id="net">2 screens</button></div>
 </div>
 <div id="end" hidden><button class="big" id="swap">Change animals</button><button class="big go" id="next">Play again</button></div>
 <script src="../real/real.js"></script>
+<script src="../link/link.js?v=2"></script>
 <script src="wrestlers.js"></script>
 <script src="../lunch/food.js"></script>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>

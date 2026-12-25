@@ -17,7 +17,7 @@
    Nothing is loaded and no other website is contacted until Link.open. Then PeerJS's free server (0.peerjs.com) introduces the two devices,
    and after that the game goes straight from one to the other. */
 const Link = (() => {
-  const here = document.currentScript.src.replace(/link\.js.*$/, ''), GAMES = ['hockey', 'tanks'];
+  const here = document.currentScript.src.replace(/link\.js.*$/, ''), GAMES = { hockey: 'hockey/', tanks: 'tanks/', lunch: 'lunch/', sumo: 'sumo/', rex: 'rex/?2', adventures: 'adventures/' }; // every game that can do this, and where it is
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' /* no I, O, 0 or 1: they look alike */, LONG = 8, SERVER = '0.peerjs.com', GONE = 2500; // GONE = silence, in thousandths of a second, before the game stands still
   const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => ABC[v % 32]).join('');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } return null; };
@@ -50,7 +50,7 @@ const Link = (() => {
     if (v === 'lost') box.innerHTML = `${PAIR}<h2>Waiting for the other screen…</h2><p class="sub">The game will go on when it is back.</p><p class="bad" hidden></p><div class="row"><button data-do="stop">Stop playing</button></div>`;
     if (v === 'type') box.querySelector('input').focus(); help();
   }
-  const square = () => { if (typeof qrcode === 'undefined') return ''; const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#' + code); q.make(); return q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }); };
+  const square = () => { if (typeof qrcode === 'undefined') return ''; const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + location.search + '#' + code); q.make(); return q.createSvgTag({ cellSize: 4, margin: 16, scalable: true }); };
   function help() { // what a grown-up can do when it doesn't work
     const p = box && box.querySelector('.bad'); if (!p) return; let t = '';
     if (trouble) t = navigator.onLine === false ? 'There is no internet here right now.' : `This device can’t reach the helper that connects the two screens. Grown-ups: if websites are limited on it, add <b>https://${SERVER}</b> to the allowed ones.`;
@@ -100,8 +100,10 @@ const Link = (() => {
   }
   // Two devices have a line to each other. The one that asked says who it is; the one in charge says whether the game can start
   function meet(c, me) {
-    c.on('data', o => { if (!o || typeof o !== 'object') return; if (o.t === 'who' && !me) return answer(c, o); if (me && c === trying && o.t === 'yes') return begin(c, 1); if (me && c === trying && o.t === 'other') { if (GAMES.includes(o.game) && o.game !== game) location.replace(`../${o.game}/#${friend}`); return; }
-      if (c !== con) return; heard = Date.now(); if (o.t === 'bye') return stop(); if (o.t !== 'hi' && L.on) on.got(o); });
+    const early = []; // messages can overtake each other: what comes before the "yes" waits for it
+    const take = o => { heard = Date.now(); if (o.t === 'bye') return stop(); if (o.t !== 'hi' && L.on) on.got(o); };
+    c.on('data', o => { if (!o || typeof o !== 'object') return; if (o.t === 'who' && !me) return answer(c, o); if (me && c === trying && o.t === 'yes') { begin(c, 1); for (const e of early) if (c === con) take(e); return; } if (me && c === trying && o.t === 'other') { if (Object.hasOwn(GAMES, o.game) && o.game !== game) location.replace(`../${GAMES[o.game]}#${friend}`); return; }
+      if (c === con) take(o); else if (me && c === trying && early.length < 50) early.push(o); });
     c.on('close', () => { if (c === trying) trying = null; if (c === con) heard = 0; });
     if (me) c.send({ t: 'who', id: self, code, game });
     else setTimeout(() => { if (c !== con) c.close(); }, 5000);
@@ -123,6 +125,7 @@ const Link = (() => {
     setTimeout(() => { if (c) c.close(); if (p) p.destroy(); }, 300); if (was) on.stop(); // a moment, so that the goodbye gets there
   }
   L.leave = () => { L.send({ t: 'bye' }); stop(); };
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href="../"]'); if (!a || !L.on) return; e.preventDefault(); L.leave(); setTimeout(() => { location.href = a.href; }, 200); }); // going back to all games says goodbye first
   addEventListener('pagehide', () => { if (peer) peer.destroy(); peer = null; ready = false; made = 0; });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && timer && !ready && !live()) made = 0; });
 

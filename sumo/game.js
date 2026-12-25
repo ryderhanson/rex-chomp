@@ -67,9 +67,9 @@ function setPlace(){
 let players = [], bits = [], words = [], mode = 'pick', solo = false, time = 0, clock = 0, R = RING, snack = null, snackT = 5, shake = 0, sayT = 0, wait = 0, winner = null, last = 0, slow = 1, first = true;
 let kind = ['panda','dino']; try{ const s = JSON.parse(store('sumo1')); if(Array.isArray(s) && s.length===2 && s[0]!==s[1] && s.every(k => WRESTLERS[k])) kind = s; }catch(e){}
 const held = [false,false], fingers = {}, score = [0,0];
-const newPlayer = i => ({i,k:kind[i],x:i ? 150 : -150,y:0,vx:0,vy:0,z:0,vz:0,a:i ? Math.PI : 0,spin:i ? -1 : 1,run:0,going:false,used:false,stun:0,teeter:0,big:0,fast:0,cold:0,size:1,out:0,hop:rnd(0,6),think:rnd(.5,1.2),squash:0});
-const say = (text,sec) => { if(text) $('say').textContent = text; $('say').classList.toggle('on',!!text); sayT = sec; };
-const word = (t,x,y,c) => words.push({t,x,y,c,l:.8});
+const newPlayer = i => ({i,k:kind[i],x:i ? 150 : -150,y:0,vx:0,vy:0,z:0,vz:0,a:i ? Math.PI : 0,spin:i ? -1 : 1,run:0,going:false,used:false,stun:0,teeter:0,big:0,fast:0,cold:0,size:1,out:0,hop:rnd(0,6),think:rnd(.5,1.2),squash:0,ox:0,oy:0}); // ox, oy: only for two screens
+let say = (text,sec) => { if(text) $('say').textContent = text; $('say').classList.toggle('on',!!text); sayT = sec; };
+let word = (t,x,y,c) => words.push({t,x,y,c,l:.8});
 const sprite = p => .88*p.size;
 const body = p => 50*p.size, mass = p => p.big>0 ? 2.6 : 1;
 
@@ -85,20 +85,21 @@ function cards(){ for(const i of [0,1]){ icon($('k'+i).firstElementChild,i); ico
 function choose(){ mode = 'pick'; say('',0); R = RING; players = []; bits = []; snack = null; score.fill(0); stars(); $('end').hidden = $('b0').hidden = $('b1').hidden = true; $('start').hidden = false; cards(); }
 for(const i of [0,1]) $('k'+i).onclick = () => { audio(); do kind[i] = KINDS[(KINDS.indexOf(kind[i])+1)%KINDS.length]; while(kind[i]===kind[1-i]); store('sumo1',JSON.stringify(kind)); sfx.pop(); speak(voice(i)); load().then(() => { if(mode==='pick') cards(); }); };
 const voice = i => WRESTLERS[kind[i]].name.replace('T. rex','Tyrannosaurus rex');
-function match(n){ solo = n===1; score.fill(0); stars(); first = true; $('start').hidden = $('end').hidden = true; $('b0').hidden = false; $('b1').hidden = solo; for(const i of [0,1]){ $('b'+i).classList.add('hint'); $('b'+i).classList.remove('down'); } loading.then(() => { cards(); round(); }); }
+function match(n){ solo = n===1; mode = 'ready'; wait = 9; players = []; score.fill(0); stars(); first = true; $('start').hidden = $('end').hidden = true; buttons(); for(const i of [0,1]){ $('b'+i).classList.add('hint'); $('b'+i).classList.remove('down'); } loading.then(() => { cards(); round(); }); }
+const buttons = () => { for(const i of [0,1]) $('b'+i).hidden = mode==='end' || (Link.on ? i!==Link.me : solo && i===1); };
 function round(){
   place = (place+1)%PLACES.length; setPlace(); players = [newPlayer(0),newPlayer(1)]; bits = []; words = []; snack = null; snackT = rnd(...SNACK); clock = 0; R = RING; winner = null; slow = 1; held.fill(false); for(const k in fingers) held[fingers[k]] = true;
   mode = 'ready'; wait = first ? 2.6 : 1.5; const p = PLACES[place]; say(p.name||'Ready?',wait-.2); speak(first ? (solo ? 'Hold the button to run. Let go to turn!' : 'Hold your button to run. Let go to turn!') : p.name||'Ready?'); sfx.drum(); first = false;
 }
-$('p1').onclick = () => { audio(); match(1); }; $('p2').onclick = () => { audio(); match(2); }; $('next').onclick = () => { audio(); match(solo ? 1 : 2); }; $('swap').onclick = () => { audio(); choose(); };
+$('p1').onclick = () => { audio(); match(1); }; $('p2').onclick = () => { audio(); match(2); }; $('next').onclick = () => { audio(); Link.me ? Link.send({again:1}) : match(solo ? 1 : 2); }; $('swap').onclick = () => { audio(); Link.on ? Link.leave() : choose(); }; $('net').onclick = () => { audio(); Link.open('sumo',TWO); };
 
 // ---------- Buttons: anywhere on your half of the screen works ----------
 const count = i => { held[i] = Object.values(fingers).includes(i); };
-cv.addEventListener('pointerdown',e => { audio(); if(mode==='pick'||mode==='end') return; const i = solo||e.clientX<W/2 ? 0 : 1; fingers[e.pointerId] = i; held[i] = true; });
+cv.addEventListener('pointerdown',e => { audio(); if(mode==='pick'||mode==='end') return; const i = Link.on ? Link.me : solo||e.clientX<W/2 ? 0 : 1; fingers[e.pointerId] = i; held[i] = true; });
 for(const n of ['pointerup','pointercancel']) addEventListener(n,e => { audio(); const i = fingers[e.pointerId]; if(i===undefined) return; delete fingers[e.pointerId]; count(i); });
 addEventListener('blur',() => { for(const k in fingers) delete fingers[k]; held.fill(false); });
 const KEY = {a:0,' ':0,l:1,enter:1}; // for trying it on a computer
-addEventListener('keydown',e => { const i = KEY[e.key.toLowerCase()]; if(i===undefined||e.metaKey||e.ctrlKey||mode==='pick'||mode==='end') return; e.preventDefault(); if(!e.repeat){ audio(); held[solo ? 0 : i] = true; fingers['key'+e.key] = solo ? 0 : i; } });
+addEventListener('keydown',e => { let i = KEY[e.key.toLowerCase()]; if(i!==undefined && Link.on) i = Link.me; if(i===undefined||e.metaKey||e.ctrlKey||mode==='pick'||mode==='end') return; e.preventDefault(); if(!e.repeat){ audio(); held[solo ? 0 : i] = true; fingers['key'+e.key] = solo ? 0 : i; } });
 addEventListener('keyup',e => { const i = fingers['key'+e.key]; if(i===undefined) return; delete fingers['key'+e.key]; count(i); });
 function robot(p,o,dt){ // the computer waits for its arrow to come around, is a bit slow, and takes it easy when it is ahead
   p.think -= dt; if(p.pressing){ if(p.think<0){ p.pressing = false; p.think = rnd(.8,1.8)+Math.max(0,score[1]-score[0])*.5; } return p.pressing; }
@@ -106,12 +107,12 @@ function robot(p,o,dt){ // the computer waits for its arrow to come around, is a
 }
 
 // ---------- Every frame ----------
-function burst(x,y,z,n,colors,v = 260,up = 1){ if(calm) n = n/3|0; for(let i=0;i<n;i++){ const a = rnd(0,TAU), r = rnd(.3,1)*v; bits.push({x,y,z,vx:Math.cos(a)*r,vy:Math.sin(a)*r,vz:rnd(.3,1)*v*up,s:rnd(5,12),c:colors[i%colors.length],l:rnd(.4,.9),g:700}); } }
+let burst = (x,y,z,n,colors,v = 260,up = 1) => { if(calm) n = n/3|0; for(let i=0;i<n;i++){ const a = rnd(0,TAU), r = rnd(.3,1)*v; bits.push({x,y,z,vx:Math.cos(a)*r,vy:Math.sin(a)*r,vz:rnd(.3,1)*v*up,s:rnd(5,12),c:colors[i%colors.length],l:rnd(.4,.9),g:700}); } };
 function step(dt){
   time += dt; shake *= Math.exp(-dt*7); if(sayT>0 && (sayT -= dt)<=0) $('say').classList.remove('on');
   for(const b of bits){ b.l -= dt; b.vz -= b.g*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; } bits = bits.filter(b => b.l>0); for(const w of words) w.l -= dt; words = words.filter(w => w.l>0);
   if(mode==='pick') return;
-  const pl = PLACES[place], [a,b] = players; if(!a) return;
+  const pl = PLACES[place], [a,b] = players; if(!a) return; if(Link.me) return copy(dt,pl);
   if(mode==='ready'){ wait -= dt; for(const p of players){ p.hop += dt*7; p.z = Math.max(0,Math.sin(p.hop))*9; } if(wait<=0){ mode = 'play'; a.z = b.z = 0; say('Bump!',.8); sfx.go(); } return; }
   if(mode==='play'){
     clock += dt; const was = R; R = RING-(RING-SMALL)*clamp((clock-CALM)/SHRINK,0,1); if(clock>=CALM && clock-dt<CALM){ say('Shrinking!',1); sfx.crumble(); }
@@ -120,7 +121,7 @@ function step(dt){
     if(snack){ snack.t += dt; snack.z = Math.max(0,snack.z-dt*520); if(Math.hypot(snack.x,snack.y)>R-20){ snack.x *= .97; snack.y *= .97; } }
   }
   for(const p of players){
-    const o = players[1-p.i], on = p.cold<=0 && !p.out && (mode==='play') && (solo&&p.i ? robot(p,o,dt) : held[p.i]); if(!(solo&&p.i)) $('b'+p.i).classList.toggle('down',held[p.i]);
+    const o = players[1-p.i], on = p.cold<=0 && !p.out && (mode==='play') && (solo&&p.i ? robot(p,o,dt) : held[p.i]); if(Link.on ? p.i===Link.me : !(solo&&p.i)) $('b'+p.i).classList.toggle('down',held[p.i]);
     if(p.big>0 && (p.big -= dt)<=0) sfx.shrink(); p.fast = Math.max(0,p.fast-dt); p.cold = Math.max(0,p.cold-dt); p.stun = Math.max(0,p.stun-dt); p.teeter = Math.max(0,p.teeter-dt); p.squash *= Math.exp(-dt*9); p.size = mix(p.size,p.big>0 ? 1.5 : 1,1-Math.exp(-dt*7));
     if(p.out){ fall(p,dt,pl); continue; }
     if(!on){ if(p.going){ p.spin = -p.spin; p.going = false; } p.used = false; }
@@ -171,26 +172,29 @@ function fall(p,dt,pl){
   p.out += dt; if(pl.space){ p.x += p.vx*.55*dt; p.y += p.vy*.55*dt; p.z += p.vz*.5*dt; p.a += dt*5; p.tilt = (p.tilt||0)+dt*1.4; return; }
   if(p.wet){ p.wet += dt; p.a += near(Math.PI/2-p.a)*Math.min(1,dt*4); const s = Math.exp(-dt*3); p.vx *= s; p.vy *= s; p.x += p.vx*dt; p.y += p.vy*dt; return; }
   p.vz -= 1000*dt; p.z += p.vz*dt; p.x += p.vx*dt; p.y += p.vy*dt; p.a += dt*9;
-  if(p.z<-DEEP && p.vz<0){ p.wet = .001; p.z = -DEEP; p.vx *= .3; p.vy *= .3; const q = (R+EDGE+62)/Math.hypot(p.x,p.y); if(q>1){ p.x *= q; p.y *= q; } const lim = (W/2-60)/K, low = (H-cy-40)/K/LEAN; /* in sight, and not under the big buttons */ p.x = clamp(p.x,-lim,lim); p.y = Math.min(p.y,low); if(cy+Y(p.y)>H-320 && Math.abs(X(p.x))>W/2-240) p.y = (H-320-cy)/K/LEAN; burst(p.x,p.y,-DEEP,34,pl.drops,330,1.6); word('SPLASH!',p.x,p.y,'#fff'); shake = calm ? 0 : 10; sfx.splash(); }
+  if(p.z<-DEEP && p.vz<0){ p.wet = .001; p.z = -DEEP; p.vx *= .3; p.vy *= .3; const q = (R+EDGE+62)/Math.hypot(p.x,p.y); if(q>1){ p.x *= q; p.y *= q; } inSight(p); burst(p.x,p.y,-DEEP,34,pl.drops,330,1.6); word('SPLASH!',p.x,p.y,'#fff'); shake = calm ? 0 : 10; sfx.splash(); }
 }
+function inSight(p){ const lim = (W/2-60)/K, low = (H-cy-40)/K/LEAN; /* in sight, and not under the big buttons */ p.x = clamp(p.x,-lim,lim); p.y = Math.min(p.y,low); if(W>700 && cy+Y(p.y)>H-320 && Math.abs(X(p.x))>W/2-240) p.y = (H-320-cy)/K/LEAN; }
 function finish(){
-  mode = 'end'; $('b0').hidden = $('b1').hidden = true; const n = WRESTLERS[winner.k].name; say(`${n} wins!`,9999); speak(`${voice(winner.i)} wins! Great match!`); sfx.win(); snack = null;
-  for(let i=0;i<(calm ? 20 : 110);i++) bits.push({x:rnd(-60,60),y:0,z:120,vx:rnd(-420,420),vy:rnd(-260,260),vz:rnd(200,700),s:rnd(6,12),c:pick(['#ffd23c','#ff5f7e','#4fc3f0','#8be04e','#b87aff','#fff']),l:rnd(1.2,2.4),g:560}); setTimeout(() => { if(mode==='end') $('end').hidden = false; },1300);
+  mode = 'end'; buttons(); const n = WRESTLERS[winner.k].name; say(`${n} wins!`,9999); speak(`${voice(winner.i)} wins! Great match!`); sfx.win(); snack = null;
+  confetti(); ending();
 }
+let confetti = () => { for(let i=0;i<(calm ? 20 : 110);i++) bits.push({x:rnd(-60,60),y:0,z:120,vx:rnd(-420,420),vy:rnd(-260,260),vz:rnd(200,700),s:rnd(6,12),c:pick(['#ffd23c','#ff5f7e','#4fc3f0','#8be04e','#b87aff','#fff']),l:rnd(1.2,2.4),g:560}); };
+const ending = () => setTimeout(() => { if(mode==='end') $('end').hidden = false; },1300);
 
 // ---------- Drawing ----------
 const foods = {}; for(const k in MAGIC){ const q = document.createElement('canvas'), x = q.getContext('2d'); q.width = q.height = 285; x.scale(1.5,1.5); x.translate(95,95); x.lineJoin = 'round'; FOOD[k].draw(x); foods[k] = q; }
 const foodPic = (x,k,s) => { if(!Real.draw(x,'food_'+k,0,s)) x.drawImage(foods[k],-95*s,-95*s,190*s,190*s); };
 const shadow = (x,y,r,a = .22) => { if(REAL) Real.shadow(g,X(x),Y(y),r*1.3*K,r*1.3*LEAN*K,a*2.2); else { g.fillStyle = `rgba(43,26,46,${a})`; g.beginPath(); g.ellipse(X(x),Y(y),r*K,r*LEAN*K,0,0,7); g.fill(); } };
 function mark(p){ // a ring in the player's color under the feet, and the arrow
-  const r = 66*p.size, c = BELT[p.i]; g.save(); g.scale(K,K*LEAN); g.translate(p.x,p.y); g.globalAlpha = .45; g.fillStyle = c; g.beginPath(); g.arc(0,0,r,0,7); g.fill(); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = c; g.stroke();
+  const r = 66*p.size, c = BELT[p.i]; g.save(); g.scale(K,K*LEAN); g.translate(p.x+p.ox,p.y+p.oy); g.globalAlpha = .45; g.fillStyle = c; g.beginPath(); g.arc(0,0,r,0,7); g.fill(); g.globalAlpha = 1; g.lineWidth = 6; g.strokeStyle = c; g.stroke();
   if(p.big>0||p.fast>0){ const q = p.big>0 ? p.big/MAGIC.broccoli : p.fast/MAGIC.pepper; g.lineWidth = 9; g.strokeStyle = '#ffffffdd'; g.beginPath(); g.arc(0,0,r+12,Math.PI/2-Math.PI*q,Math.PI/2+Math.PI*q); g.stroke(); }
   if(p.cold<=0 && !p.stun && (mode==='play'||mode==='ready')){ g.rotate(p.a); const s = p.going ? 26*p.run : Math.sin(time*7)*4; g.translate(r+16+s,0); g.beginPath(); g.moveTo(0,-15); g.lineTo(26,-15); g.lineTo(26,-36); g.lineTo(66,0); g.lineTo(26,36); g.lineTo(26,15); g.lineTo(0,15); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 11; g.strokeStyle = REAL ? 'rgba(255,255,255,.9)' : INK; g.stroke(); g.fillStyle = c; g.fill(); }
   g.restore();
 }
 function drawPlayer(p){
   const s = sprite(p)*K*(p.out && PLACES[place].space ? Math.max(.25,1-p.out*.22) : 1), won = p===winner && (mode==='over'||mode==='end'), pose = won||p.out||p.teeter>0 ? 2 : p.going||mode==='ready'&&Math.sin(p.hop)>.4 ? 1 : 0;
-  g.save(); g.translate(X(p.x),Y(p.y)-p.z*RISE*K);
+  g.save(); g.translate(X(p.x+p.ox),Y(p.y+p.oy)-p.z*RISE*K);
   if(p.wet){ // bobbing in the water: only the top half shows
     const up = Math.sin(p.wet*4)*5, sink = 60*Math.min(1,p.wet*5); g.strokeStyle = REAL ? 'rgba(255,255,255,.5)' : '#ffffffcc'; g.lineWidth = 5*K; for(const q of [0,.5]){ const t = (p.wet*.8+q)%1; g.globalAlpha = 1-t; g.beginPath(); g.ellipse(0,0,(50+50*t)*K,(50+50*t)*LEAN*K,0,0,7); g.stroke(); } g.globalAlpha = 1; g.beginPath(); g.ellipse(0,0,62*K,30*K,0,0,Math.PI); g.lineTo(-150*K,0); g.lineTo(-150*K,-260*K); g.lineTo(150*K,-260*K); g.lineTo(150*K,0); g.clip(); g.translate(0,(sink-up)*K); g.scale(s,s); wrestler(g,p.k,p.i,p.a,2); g.restore(); return; }
   const waddle = p.going ? Math.sin(p.hop)*.12 : p.teeter>0 ? Math.sin(time*26)*.16 : 0; g.rotate(waddle+(p.tilt||0)); if(p.going) g.translate(0,-Math.abs(Math.sin(p.hop))*7*K); const q = p.squash+(p.going||p.out ? 0 : Math.sin(time*4+p.i*2)*.015); g.scale(s*(1+q),s*(1-q)); if(p.cold>0) g.translate(Math.sin(time*60)*1.5,0);
@@ -213,7 +217,7 @@ function draw(){
   for(const p of lost) if(p.wet ? p.y>=0 : !p.back) drawPlayer(p); drawBits(false);
   for(const w of words){ const t = 1-w.l/.8, z = 1-Math.pow(1-Math.min(1,t*4),3); g.globalAlpha = Math.min(1,w.l*4); const size = Math.round(54*Math.max(.7,K)); g.save(); const side = W/2-size*2.6; g.translate(clamp(X(w.x),-side,side),Y(w.y)-(135+t*50)*K); g.scale(z,z); text(w.t,0,0,size,w.c); g.restore(); } g.globalAlpha = 1;
 }
-function frame(now){ requestAnimationFrame(frame); const dt = Math.min(.05,(now-last)/1000||.016); last = now; if(window.HOLD) return; try{ step(dt*slow); draw(); }catch(e){ console.error(e); } }
+function frame(now){ requestAnimationFrame(frame); const dt = Math.min(.05,(now-last)/1000||.016); last = now; if(window.HOLD) return; try{ if(!Link.wait) step(dt*slow); draw(); if(Link.on) report(); }catch(e){ console.error(e); } }
 
 // ---------- Sound, all made in code ----------
 let ac, out, hiss, muted = store('sumomute')==='1';
@@ -233,11 +237,45 @@ const sfx = {
   zoom(){ tone(200,1400,.5,.22,'sawtooth'); noise(2200,.5,.4); }, grow(){ for(let i=0;i<6;i++) tone(180*1.2**i,220*1.2**i,.12,.28,'triangle',i*.07); }, shrink(){ for(let i=0;i<4;i++) tone(440/1.2**i,400/1.2**i,.1,.16,'triangle',i*.06); },
   freeze(){ for(const [i,n] of [1568,2093,1760,2637].entries()) tone(n,n*.98,.35,.13,'sine',i*.07); }, win(){ for(const [i,n] of [0,4,7,12,16,19,24].entries()) tone(523*2**(n/12),523*2**(n/12),.4,.2,'triangle',i*.09); },
 };
-function speak(text){ if(muted||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.2; speechSynthesis.speak(u); }catch(e){} }
+let speak = text => { if(muted||!window.speechSynthesis) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.2; speechSynthesis.speak(u); }catch(e){} };
 const snd = $('snd'); snd.setAttribute('aria-pressed',!muted);
 snd.onclick = () => { muted = !muted; store('sumomute',muted ? '1' : '0'); audio(); if(out) out.gain.value = muted ? 0 : .45; if(muted && window.speechSynthesis) speechSynthesis.cancel(); snd.setAttribute('aria-pressed',!muted); };
 document.addEventListener('visibilitychange',() => { if(ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
 
+// ---------- Two screens. Screen 0 plays the whole game; screen 1 sends whether its button is down, and shows what it is told ----------
+({say,word,burst,confetti,speak} = Link.share({say,word,burst,confetti,speak})); Object.assign(sfx,Link.share({...sfx},false,'sound '));
+let sent = 0, seen = 0, began = false, own = null; const n2 = v => Math.round(v*100)/100;
+const NUMS = ['x','y','vx','vy','z','a','run','stun','teeter','big','fast','cold','size','out','squash','tilt','wet'];
+function report(){
+  if(Link.me){ if(!Link.wait) Link.send({c:++sent,held:held[1]}); return; }
+  const e = Link.said(); if(!began) return;
+  Link.send({c:++sent,e:e.length ? e : undefined,mode:players.length ? mode : 'ready',place,kind,score,R:n2(R),slow:n2(slow),shake:shake>2 ? n2(shake) : 0,win:winner ? winner.i : -1,snack:snack && {k:snack.k,x:n2(snack.x),y:n2(snack.y),z:n2(snack.z)},
+    p:players.map(p => { const o = {k:p.k,going:p.going,back:!!p.back}; for(const k of NUMS) o[k] = n2(p[k]||0); return o; })});
+}
+function copy(dt,pl){ // screen 1, between two messages
+  const ease = Math.exp(-dt*14); $('b1').classList.toggle('down',held[1]); if(held[1]) $('b1').classList.remove('hint');
+  for(const p of players){ p.ox *= ease; p.oy *= ease; if(!p.wet){ p.x += p.vx*dt; p.y += p.vy*dt; } else p.wet += dt; p.hop += dt*(p.going ? 9+p.run*9 : 7);
+    if(p.going && Math.random()<dt*22*p.run){ const cos = Math.cos(p.a), sin = Math.sin(p.a); bits.push(p.fast>0 ? {x:p.x-cos*40,y:p.y-sin*40,z:20,vx:0,vy:0,vz:70,s:rnd(9,16),c:pick(['#ffb01f','#ff6a1f','#ffd23c']),l:.4,g:0,fire:1} : {x:p.x-cos*40,y:p.y-sin*40,z:6,vx:-cos*40,vy:-sin*40,vz:30,s:rnd(7,13),c:pl.top2,l:.35,g:0,fire:1}); } }
+}
+const TWO = {
+  start(me){ own = [...kind]; seen = 0; began = false; solo = false; $('start').hidden = $('end').hidden = true; for(const k in fingers) delete fingers[k]; held.fill(false); if(me){ mode = 'ready'; players = [newPlayer(0),newPlayer(1)]; winner = snack = null; score.fill(0); stars(); buttons(); $('b1').classList.add('hint'); Link.send({face:own}); } },
+  back(me){ seen = 0; if(me) Link.send({face:own}); else held[1] = false; },
+  stop(){ kind = own||kind; slow = 1; winner = null; held.fill(false); choose(); load().then(() => { if(mode==='pick') cards(); }); },
+  got(o){
+    if(!Link.me){
+      if('face' in o && !began){ const k = Array.isArray(o.face) && o.face.find(k => KINDS.includes(k) && k!==own[0]); kind = [own[0],k||own[1]]; began = true; load(); match(2); } // everyone brings the animal from their own left card, or the right one if both have the same
+      if(o.again && mode==='end') match(2); if('held' in o && o.c>seen){ seen = o.c; held[1] = !!o.held; } return; }
+    if(o.c>seen){
+      seen = o.c; if(o.kind.join()!==kind.join()){ kind = o.kind; load().then(cards); cards(); } if(o.place!==place){ place = o.place; setPlace(); }
+      if(o.mode!==mode){ const was = mode; mode = o.mode; buttons(); if(mode==='end') ending(); else $('end').hidden = true; if(mode==='ready'){ bits = []; words = []; if(was==='end') $('b1').classList.add('hint'); } }
+      if(o.score.join()!==score.join()){ score[0] = o.score[0]; score[1] = o.score[1]; stars(); }
+      R = o.R; slow = o.slow; if(o.shake) shake = Math.max(shake,calm ? 0 : o.shake); snack = o.snack;
+      o.p.forEach((q,i) => { const p = players[i], x = p.x+p.ox-q.x, y = p.y+p.oy-q.y, far = Math.hypot(x,y)>150; if(p.wet && q.wet) q.wet = p.wet; Object.assign(p,q); if(p.wet) inSight(p); p.ox = far||p.wet ? 0 : x; p.oy = far||p.wet ? 0 : y; }); winner = players[o.win]||null;
+    }
+    Link.replay(o.e);
+  },
+};
+
 // ---------- Start ----------
-function start(){ resize(); addEventListener('resize',resize); choose(); requestAnimationFrame(frame); }
+function start(){ resize(); addEventListener('resize',resize); choose(); requestAnimationFrame(frame); Link.asked('sumo',TWO); }
 if(!REAL) start(); else Real.load(['rex_crown','k_space2',...Object.keys(MAGIC).map(k => 'food_'+k),...Object.values(PICS).flat(),...PLACES.flatMap(p => [p.tile,p.under]).filter(Boolean),...wrestlerPics(kind[0],0),...wrestlerPics(kind[1],1)],true).then(start);

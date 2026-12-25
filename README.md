@@ -22,12 +22,13 @@ A small website of games for a child's iPad. No build step.
 
 ## Two screens
 
-Air hockey and Splat tanks can also be played on two devices, such as an iPad and a phone, with the "2 screens" button. One shows a code; the other scans it with its camera (or types it) and is in the game. The code stays the same, so the next time both only tap "2 screens". If the other device opened a different game, it is taken to the right one.
+Every two player game (Air hockey, Splat tanks, Runaway lunch, Belly bump, Rex for two and Adventures) can also be played on two devices, such as an iPad and a phone, with the "2 screens" button. One shows a code; the other scans it with its camera (or types it) and is in the game. The code stays the same, so the next time both only tap "2 screens". If the other device opened a different game, it is taken to the right one.
 
-- `link/link.js` finds the other device, shows the messages on the way, and passes the game's messages on; its first comment lists what it offers. After changing it, raise its `?v=` number in both games.
+- `link/link.js` finds the other device, shows the messages on the way, and passes the game's messages on; its first comment lists what it offers. After changing it, raise its `?v=` number in every game that loads it. A game that joins in also goes into `GAMES` there.
 - `link/peerjs.js` and `link/qrcode.js` are copies of PeerJS and qrcode-generator (MIT license, see `link/LICENSES.txt`). They are only loaded after "2 screens" is tapped.
 - PeerJS's free server, `https://0.peerjs.com`, introduces the two devices, and after that the game goes straight between them (or through PeerJS's relay when a network doesn't allow that). An iPad that only allows certain websites may need that address added to them.
-- In Air hockey each device works out the pucks on its own side, so hits are felt at once, and the device that showed the code keeps the score. In Splat tanks that device plays the whole game and the other sends its finger.
+- In Air hockey each device works out the pucks on its own side, so hits are felt at once, and the device that showed the code keeps the score. In Adventures each device runs its own animal and the one that showed the code runs the race. In the other games that device plays the whole game, and the other sends its finger and shows what it is told.
+- Runaway lunch and Rex for two use a field of a fixed size on two screens, because the screens have different shapes: each shows the part around its own animal, and in Rex for two everybody sees their own Rex on the left.
 - To test without that server, set `window.LINK_SERVER` (options for a PeerJS `Peer`) before `link.js` loads.
 
 ## The two looks

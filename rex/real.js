@@ -17,7 +17,7 @@ drawRex = function(){
   const [up,jaw,arm,neck] = sick ? need(i).map(n => Real.tint(n,'rgba(150,196,40,.34)')) : need(i), U = -r.open*.42, J = r.open*.58;
   const at = (x,y) => { const [a,b] = rot(x*HS,y*HS,r.tilt); return [r.x+a,r.y+b]; };
   // the neck is one straight picture, laid in thin slices along a curve from the body to the back of the head
-  const [hx,hy] = at(-20,-30), [px,py] = at(-190,20), base = H+90, bx = 50, m = lerp(hy,base,.45), {a} = Real.pics[neck], im = Real.frame(neck,0,Math.min(1,cv.width/W*1.1)), N = 64, sw = (im.width-2)/N, mid = a.y;
+  const [hx,hy] = at(-20,-30), [px,py] = at(-190,20), base = H+90, bx = 50, m = lerp(hy,base,.45), {a} = Real.pics[neck], im = Real.frame(neck,0,Math.min(1,cv.width/VW*1.1)), N = 64, sw = (im.width-2)/N, mid = a.y;
   const pt = t => { const u = 1-t; return [u*u*u*bx+3*u*u*t*(bx-80)+3*u*t*t*(px-10)+t*t*t*hx, u*u*u*base+3*u*u*t*m+3*u*t*t*(py+30)+t*t*t*hy]; };
   for(let k=0;k<N;k++){ const [x,y] = pt(k/N), [X,Y] = pt((k+1)/N), len = Math.hypot(X-x,Y-y), R = lerp(285,112*HS/.86,Math.pow(k/N,.8))/100;
     g.save(); g.translate(x,y); g.rotate(Math.atan2(Y-y,X-x)); g.drawImage(im,1+k*sw,1,sw,im.height-2,-2,-mid*a.s*R,len+3,a.h*a.s*R); g.restore(); }
@@ -34,16 +34,18 @@ drawRex = function(){
   g.restore();
 };
 draw = function(){
-  const q = cv.width/W; g.setTransform(1,0,0,1,0,0); g.drawImage(bg,0,0); g.setTransform(q,0,0,q,0,0);
+  const q = cv.width/VW; g.setTransform(1,0,0,1,0,0); g.drawImage(bg,0,0); g.setTransform(q,0,0,q,OX*q,OY*q);
   if(shake && !calm) g.translate(rnd(-shake,shake),rnd(-shake,shake));
-  for(const r of rexes) as(r,() => { g.save(); if(flipped = !!r.side){ g.translate(W,0); g.scale(-1,1); }
+  for(const r of rexes) as(r,() => { g.save(); if(flipped = !!r.side!==!!Link.me){ g.translate(W,0); g.scale(-1,1); }
     if(rex.mode==='roar'){ const [x,y] = mouthAt(); for(let i=0;i<4;i++){ const k = (time*1.6+i/4)%1; g.globalAlpha = (1-k)*.35; g.lineWidth = 26*(1-k)+4; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x,y,120+k*1100,-1.15,.75); g.stroke(); } g.globalAlpha = 1; } // rings of roaring air
     drawRex(); g.restore(); flipped = false; });
+  if(Link.me) mirror(); // on two screens, everyone sees their own Rex on the left
   for(const f of foods) if(!rexes.some(r=>r.food===f)) drawFood(f);
   g.save(); for(const b of bits) if(b.fire){ const k = 1-b.t/b.life; g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1,k*1.4)*.8; Real.puff(g,b.x,b.y,b.r*(2.6-k*1.2),k>.6?'#ffc850':k>.3?'#ff7a1c':'#a82a10'); } g.restore();
   for(const b of bits) if(!b.fire) Real.bead(g,b.x,b.y,b.r*.75*Math.min(1,(1-b.t/b.life)*2),b.c);
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  for(const w of words){ const p = Math.min(1,w.t*9), z = p<1 ? p*1.2 : 1+.2*Math.max(0,1-(w.t-.11)*8), size = w.size; g.font = `${size}px "Lilita One","Arial Rounded MT Bold",sans-serif`; const wide = g.measureText(w.text).width+40, fit = Math.min(1,(W-40)/wide), half = wide*fit/2;
-    g.save(); g.translate(clamp(w.x,half,W-half),w.y-w.t*50); g.rotate(w.a*.7); g.scale(z*fit,z*fit); Real.text(g,w.text,0,0,size,w.col); g.restore(); }
+  for(const w of words){ const p = Math.min(1,w.t*9), z = p<1 ? p*1.2 : 1+.2*Math.max(0,1-(w.t-.11)*8), size = w.size; g.font = `${size}px "Lilita One","Arial Rounded MT Bold",sans-serif`; const wide = g.measureText(w.text).width+40, fit = Math.min(1,(VW-40)/wide), half = wide*fit/2;
+    g.save(); g.translate(clamp(w.x,half-OX,VW-OX-half),w.y-w.t*50); g.rotate(w.a*.7); g.scale(z*fit,z*fit); Real.text(g,w.text,0,0,size,w.col); g.restore(); }
+  if(Link.me) mirror();
 };
 Real.load([...Object.keys(FOOD).map(k => 'food_'+k),...(DUO?[...need(0),...need(2),'rex_crown']:need(0)),'r_0'],true).then(makeBg);
