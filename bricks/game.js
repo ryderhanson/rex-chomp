@@ -1,10 +1,11 @@
 // Say and build: say what you want, and it gets built out of bricks.
-//   things.js: what can be built   words.js: what a sentence means   ears.js: the microphone   scene.js: the 3D bricks   sculpt.js: shapes into bricks
-import {THREE,makeScene,Build,Photos,PLATE} from './scene.js?v=1';
-import {THINGS,sculpt,wordThing} from './things.js?v=1';
-import {bricks,recolor} from './sculpt.js?v=1';
-import {understand,read,title,wish,find} from './words.js?v=1';
-import {ears,wakeEars,listen,stopListening} from './ears.js?v=1';
+//   things.js: what can be built   words.js: what a sentence means   ears.js: the microphone   man.js: the little man who walks around   scene.js: the 3D bricks   sculpt.js: shapes into bricks
+import {THREE,makeScene,Build,Photos,PLATE} from './scene.js?v=2';
+import {THINGS,sculpt,wordThing} from './things.js?v=2';
+import {bricks,recolor} from './sculpt.js?v=2';
+import {understand,read,title,wish,find} from './words.js?v=2';
+import {makeMan} from './man.js?v=2';
+import {ears,wakeEars,listen,stopListening} from './ears.js?v=2';
 
 // ---------- Things to tweak ----------
 const BUILDTIME = [2.6,.016,7.5]; // seconds: at least, more for every brick, at most
@@ -24,7 +25,7 @@ const tada = () => [523,659,784,1047].forEach((f,i) => tone(f,i*.09,.45,.16)), b
 let voice = null; const voices = () => { const v = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); voice = v.find(v => /samantha|ava|allison/i.test(v.name)) || v.find(v => v.default) || v[0] || null; };
 if('speechSynthesis' in window){ voices(); speechSynthesis.addEventListener?.('voiceschanged',voices); }
 function speak(t){ if(!('speechSynthesis' in window)) return; try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; if(voice) u.voice = voice; u.pitch = 1.25; u.rate = .98; speechSynthesis.speak(u); }catch(e){} }
-const say = (t,aloud) => { $('say').textContent = t; if(aloud) speak(aloud===true ? t : aloud); };
+const say = (t,aloud) => { $('say').textContent = t; $('say').classList.remove('gone'); hush = 2.8; if(aloud) speak(aloud===true ? t : aloud); };
 
 // ---------- The plate ----------
 let world = [], queue = [], focus = null, dirty = true, busyUntil = 0; const wake = (s=.3) => { busyUntil = Math.max(busyUntil,performance.now()+s*1000); dirty = true; };
@@ -35,7 +36,11 @@ const STAGE = 24, H2 = PLATE/2, odd = v => (v%2)/2, clear = (x,z,w,d,skip) => wo
 function room(o,edge){ // the free place nearest to the stage, lined up with the studs, all of it behind the edge
   const {w,d} = o.build; let best = null; for(let gx=-H2;gx<=H2;gx+=2) for(let gz=-H2;gz<=edge;gz+=2){ const x = gx+odd(w), z = gz+odd(d); if(Math.abs(x)+w/2>H2 || z-d/2<-H2 || z+d/2>edge) continue; const q = Math.hypot(x*.8,edge-z-d/2); if((!best || q<best.q) && clear(x,z,w,d,o)) best = {q,x,z}; } return best;
 }
+function near(w,d){ // while the little man is out: the free place that is nearest to the front of him
+  const m = man, r = Math.hypot(w,d)/2+5, fx = m.x-Math.sin(goal.a)*r, fz = m.z-Math.cos(goal.a)*r; let best = null; for(let gx=-H2;gx<=H2;gx+=2) for(let gz=-H2;gz<=H2;gz+=2){ const x = gx+odd(w), z = gz+odd(d); if(Math.abs(x)+w/2>H2 || Math.abs(z)+d/2>H2 || (Math.abs(x-m.x)<w/2+2.5 && Math.abs(z-m.z)<d/2+2.5)) continue; const q = Math.hypot(x-fx,z-fz); if((!best || q<best.q) && clear(x,z,w,d)) best = {q,x,z}; } return best;
+}
 function put(w,at,time){
+  if(!at && man.out){ const here = () => world.filter(o => !o.leaving), {lo,hi} = made(w), size = [hi[0]-lo[0],hi[1]-lo[1]]; while(here().length>=MOST) away(here()[0]); at = near(...size); while(!at && here().length){ away(here()[0]); at = near(...size); } }
   const b = new Build(made(w),{time}), p = at || {x:odd(b.w),z:Math.min(STAGE,Math.floor(H2-b.d/2-1))+odd(b.d)}, edge = p.z-b.d/2-2;
   if(!at){ const here = () => world.filter(o => !o.leaving); while(here().length>=MOST) away(here()[0]);
     for(const o of here().reverse()){ if(o.z+o.build.d/2<=edge) continue; o.x = 999; let r = room(o,edge); while(!r && here().length>1){ away(here().find(q => q!==o)); r = room(o,edge); } if(!r){ away(o); continue; } const g = o.build.group; o.act = null; g.rotation.set(0,0,0); g.scale.setScalar(1); o.move = {t:calm ? 1 : 0,x:g.position.x,z:g.position.z}; o.x = r.x; o.z = r.z; } }
@@ -60,22 +65,45 @@ const ACTS = {hop:[1.1,(g,p) => { const h = Math.abs(Math.sin(p*Math.PI*2))*(1-p
   wobble:[1.7,(g,p) => { const f = (1-p)*.22; g.rotation.z = Math.sin(p*26)*f; g.position.y = Math.abs(Math.sin(p*26))*f*4; }],
   swim:[3,(g,p,o) => { const u = Math.sin(p*Math.PI); g.position.y = u*4+Math.sin(p*19)*1.1*u; g.position.z = o.z+u*8; g.rotation.set(Math.sin(p*19+1)*-.14*u,Math.sin(p*13)*.22*u,Math.sin(p*9)*.12*u); }],
   grow:[1.4,(g,p) => { const s = 1+Math.sin(p*Math.PI)*.16+Math.sin(p*Math.PI*5)*.05*(1-p); g.scale.set(2-s>.8 ? 1+(s-1)*.4 : 1,s,1+(s-1)*.4); }]};
-function act(o,kind){ if(!o || o.leaving || !o.build.done || o.act) return; const k = kind || (ACTS[o.wish.thing.act] ? o.wish.thing.act : 'wobble'), [len,f] = ACTS[k]; o.act = {t:0,len:calm ? Math.min(len,1) : len,f:calm ? ACTS.grow[1] : f}; wake(len+.3); if(k==='launch') hiss(0,2.2,.5,320,.5); if(k==='drive') tone(90,0,2.4,.14,'sawtooth',150); if(k==='hop'||k==='spin') tone(300,0,.25,.16,'sine',760); if(k==='fly') hiss(0,1.6,.2,900,.8); if(k==='swim') for(let i=0;i<5;i++) tone(rnd(300,500),i*.3,.12,.12,'sine',rnd(800,1100)); }
+function act(o,kind){ if(!o || o.leaving || !o.build.done || o.act) return; const k = kind || (ACTS[o.wish.thing.act] ? o.wish.thing.act : 'wobble'), [len,f] = ACTS[k]; if(man.out && man.on===o && man.ground) man.ride = o; o.act = {t:0,len:calm ? Math.min(len,1) : len,f:calm ? ACTS.grow[1] : f}; wake(len+.3); if(k==='launch') hiss(0,2.2,.5,320,.5); if(k==='drive') tone(90,0,2.4,.14,'sawtooth',150); if(k==='hop'||k==='spin') tone(300,0,.25,.16,'sine',760); if(k==='fly') hiss(0,1.6,.2,900,.8); if(k==='swim') for(let i=0;i<5;i++) tone(rnd(300,500),i*.3,.12,.12,'sine',rnd(800,1100)); }
 
 // ---------- Looking around: one finger turns, two fingers zoom ----------
 const eye = {x:0,y:6,z:0,d:70,a:.55,p:.42}, goal = {...eye}, fingers = new Map(); let W = 0, H = 0, DPR = 1, moved = 0, pinch = 0, slow = 0, seen = 0;
-function look(o,near=1){ focus = o; if(o && o.z<STAGE-14) goal.p = Math.max(goal.p,.72); else if(o && goal.p>.7) goal.p = .42; if(!o){ Object.assign(goal,{x:0,z:STAGE-6,y:4,d:far(22)}); wake(1.5); return; } const b = o.build, r = Math.hypot(b.w,b.h,b.d)/2; Object.assign(goal,{x:o.x,z:o.z,y:b.h/2-r*.3,d:far(Math.max(10,r))*near}); wake(1.6); }
+function look(o,near=1){ focus = o; if(man.out){ watch = o && !o.build.done ? o : null; wake(1); return; } if(o && o.z<STAGE-14) goal.p = Math.max(goal.p,.72); else if(o && goal.p>.7) goal.p = .42; if(!o){ Object.assign(goal,{x:0,z:STAGE-6,y:4,d:far(22)}); wake(1.5); return; } const b = o.build, r = Math.hypot(b.w,b.h,b.d)/2; Object.assign(goal,{x:o.x,z:o.z,y:b.h/2-r*.3,d:far(Math.max(10,r))*near}); wake(1.6); }
 const far = r => r/Math.sin(17*Math.PI/180)/Math.min(1,W/H*1.02)*1.22;
-function resize(){ W = innerWidth; H = innerHeight; S.gl.setPixelRatio(DPR); S.gl.setSize(W,H,false); S.cam.aspect = W/H; S.cam.updateProjectionMatrix(); if(focus) look(focus,focus.wish.n>1 ? 1.45 : 1); wake(); }
+function resize(){ W = innerWidth; H = innerHeight; S.gl.setPixelRatio(DPR); S.gl.setSize(W,H,false); S.cam.aspect = W/H; S.cam.updateProjectionMatrix(); if(focus && !man.out) look(focus,focus.wish.n>1 ? 1.45 : 1); wake(); }
 function aim(){ const c = S.cam, d = eye.d, h = Math.cos(eye.p); c.position.set(eye.x+Math.sin(eye.a)*h*d,Math.max(1.5,eye.y+Math.sin(eye.p)*d),eye.z+Math.cos(eye.a)*h*d); c.lookAt(eye.x,eye.y,eye.z); }
 const ray = new THREE.Raycaster(), box = new THREE.Box3();
 function under(x,y){ ray.setFromCamera(new THREE.Vector2(x/W*2-1,1-y/H*2),S.cam); let best = null, near = 1e9; const hit = new THREE.Vector3(); for(const o of world){ if(o.leaving) continue; const b = o.build, g = b.group.position; box.min.set(g.x-b.w/2,g.y,g.z-b.d/2); box.max.set(g.x+b.w/2,g.y+b.h,g.z+b.d/2); if(ray.ray.intersectBox(box,hit)){ const d = hit.distanceTo(ray.ray.origin); if(d<near){ near = d; best = o; } } } return best; }
-canvas.addEventListener('pointerdown',e => { sound(); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(fingers.size===1) moved = 0; else moved = 99; pinch = 0; });
+canvas.addEventListener('pointerdown',e => { sound(); if(man.out) body.classList.remove('ask'); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY}); if(fingers.size===1) moved = 0; else moved = 99; pinch = 0; });
 canvas.addEventListener('pointermove',e => { const f = fingers.get(e.pointerId); if(!f) return; const dx = e.clientX-f.x, dy = e.clientY-f.y; f.x = e.clientX; f.y = e.clientY; moved += Math.abs(dx)+Math.abs(dy);
+  if(man.out){ if(f!==[...fingers.values()][0]){ goal.a -= dx*.0075; wake(); return; } const d = Math.hypot(f.x-f.ox,f.y-f.oy); if(d>REACH){ f.ox = f.x-(f.x-f.ox)*REACH/d; f.oy = f.y-(f.y-f.oy)*REACH/d; } wake(); return; }
   if(fingers.size===1){ if(moved>9){ goal.a -= dx*.0075; goal.p = Math.max(.08,Math.min(1.35,goal.p+dy*.006)); wake(); } } else { const [a,b] = [...fingers.values()], d = Math.hypot(a.x-b.x,a.y-b.y); if(pinch) goal.d = Math.max(16,Math.min(210,goal.d*pinch/d)); pinch = d; wake(); } });
 const up = e => { if(!fingers.delete(e.pointerId)) return; pinch = 0; if(e.type==='pointerup' && moved<10){ const o = under(e.clientX,e.clientY); if(o){ if(!o.build.done){ o.build.finish(); wake(); return; } if(!o.act && !o.move){ if(focus!==o) look(o); act(o); speak(o.wish.thing.yell||title(o.wish)); } } } moved = fingers.size ? 99 : 0; };
 canvas.addEventListener('pointerup',up); canvas.addEventListener('pointercancel',up);
-canvas.addEventListener('wheel',e => { goal.d = Math.max(16,Math.min(210,goal.d*Math.exp(e.deltaY*.0012))); wake(); },{passive:true});
+canvas.addEventListener('wheel',e => { if(man.out) return; goal.d = Math.max(16,Math.min(210,goal.d*Math.exp(e.deltaY*.0012))); wake(); },{passive:true});
+
+// ---------- The little man: one finger walks him, a second finger turns the view, the button makes him jump (twice, if you like) ----------
+const REACH = 62, keys = new Set(), stick = $('stick'), man = makeMan(S.scene,world,PLATE/2,w => { if(w==='jump') tone(260,0,.18,.16,'sine',620); if(w==='land'){ hiss(0,.07,.35,700,1); tone(140,0,.09,.2,'sine',80); } if(w==='foot') hiss(0,.03,.12,1900,2); });
+let watch = null, still = 0, hush = 0;
+function outside(on){
+  sound(); if(on===man.out) return; fingers.clear(); watch = null; body.classList.toggle('walking',on); $('walk').setAttribute('aria-pressed',on); body.classList.remove('ask');
+  if(on){ const o = focus && !focus.leaving ? focus : null; for(const b of world) if(!b.build.done) b.build.finish(); man.show(o ? o.x : 0,o ? o.z+o.build.d/2+7 : STAGE); goal.a = Math.round(goal.a/Math.PI/2)*Math.PI*2; still = 0; say('Slide your finger to walk!',true); wake(1); }
+  else { man.hide(); stick.style.display = 'none'; goal.p = .42; look(focus && !focus.leaving ? focus : world.filter(b => !b.leaving).pop()||null); say(HINT); }
+}
+function walk(dt){
+  const f = [...fingers.values()][0]; let x = 0, y = 0; if(f){ x = (f.x-f.ox)/REACH; y = (f.oy-f.y)/REACH; const d = Math.hypot(x,y); if(d<.16) x = y = 0; else { const k = Math.min(1,(d-.1)/.6)/d; x *= k; y *= k; } }
+  if(keys.has('ArrowLeft')) x = -1; if(keys.has('ArrowRight')) x = 1; if(keys.has('ArrowUp')) y = 1; if(keys.has('ArrowDown')) y = -1; const l = Math.hypot(x,y); if(l>1){ x /= l; y /= l; }
+  stick.style.display = f && l>.05 ? 'block' : 'none'; if(f){ stick.style.transform = `translate(${f.ox}px,${f.oy}px)`; stick.firstElementChild.style.transform = `translate(${f.x-f.ox}px,${f.y-f.oy}px)`; }
+  const a = goal.a, go = {x:-Math.sin(a)*y+Math.cos(a)*x,z:-Math.cos(a)*y-Math.sin(a)*x}, before = man.y; man.step(dt,go); if(!man.ride) goal.a -= x*dt*1.25; // the view slowly swings around behind him
+  still = l>.05 || man.vy || man.y!==before || man.ride ? 0 : still+dt; if(still<.6) wake(.2); if(l>.05 && hush<=0) hush = 2.5; if(hush>0 && (hush -= dt)<=0 && !mode) $('say').classList.add('gone');
+  if(watch && (watch.leaving || watch.build.done || l>.3)) watch = null; const p = man.where();
+  if(watch){ const b = watch.build, w = Math.hypot(b.w,b.h,b.d)/2; Object.assign(goal,{x:(p.x+watch.x*2)/3,y:b.h*.4,z:(p.z+watch.z*2)/3,d:far(Math.max(9,w))*1.05,p:.4}); return; }
+  Object.assign(goal,{x:p.x,y:p.y+3.4,z:p.z}); let best = -1, tilt = .34; for(const t of [.34,.62,.9,1.2]){ const free = sight(p,t); if(free>best+4){ best = free; tilt = t; } if(free>=FAR) break; } goal.d = Math.max(7,best); goal.p = tilt; if(eye.d>goal.d) eye.d += (goal.d-eye.d)*(1-Math.exp(-dt*14)); // never behind a wall
+}
+const FAR = 24, sight = (p,t) => { const h = Math.cos(t), c = Math.min(1,W/H*1.1), max = FAR/c; for(let d=2.5;d<max;d+=.8) if(man.hit(p.x+Math.sin(goal.a)*h*d,p.y+3.4+Math.sin(t)*d-.5,p.z+Math.cos(goal.a)*h*d,.7,1)) return d-1.2; return max; };
+$('walk').onclick = () => outside(!man.out); $('jump').addEventListener('pointerdown',e => { e.preventDefault(); sound(); man.jump(); wake(1); });
+addEventListener('keydown',e => { if(!man.out || e.target===$('text')) return; if(e.key===' '){ e.preventDefault(); if(!e.repeat) man.jump(); } if(/^Arrow/.test(e.key)) keys.add(e.key); wake(1); }); addEventListener('keyup',e => keys.delete(e.key)); addEventListener('blur',() => { keys.clear(); fingers.clear(); });
 
 // ---------- The clock ----------
 let last = 0;
@@ -84,15 +112,16 @@ function frame(ms){
   if(raw<.2 && !document.hidden){ seen++; if(raw>.027) slow++; if(seen>=90){ if(slow>45 && DPR>.8){ DPR = Math.max(.8,DPR*.8); resize(); } seen = slow = 0; } } // too much for this device: fewer dots
 }
 function step(dt){
-  let change = false; const k = 1-Math.exp(-dt*5); for(const q of ['x','y','z','d']) eye[q] += (goal[q]-eye[q])*k; for(const q of ['a','p']) eye[q] += (goal[q]-eye[q])*(1-Math.exp(-dt*16));
+  let change = false; const k = 1-Math.exp(-dt*(man.out && !watch ? 8 : 5)); for(const q of ['x','y','z','d']) eye[q] += (goal[q]-eye[q])*k; for(const q of ['a','p']) eye[q] += (goal[q]-eye[q])*(1-Math.exp(-dt*16));
   if(Object.keys(eye).some(q => Math.abs(goal[q]-eye[q])>.003)) wake(.1);
   for(const o of [...world]){ const b = o.build;
     if(o.leaving){ change = true; wake(.1); if(!b.falling(dt)){ b.dispose(); world.splice(world.indexOf(o),1); } }
     else if(!b.done){ change = true; wake(.1); if(b.step(dt)) click(b.placed/b.order.length); }
-    if(b.done && !o.leaving && !o.told){ o.told = true; if(o.fresh!==false) finished(o); }
-    if(o.move && !o.leaving){ change = true; wake(.1); const m = o.move, p = Math.min(1,m.t += dt/.8), e = p*p*(3-2*p); b.group.position.set(m.x+(o.x-m.x)*e,Math.sin(p*Math.PI)*7,m.z+(o.z-m.z)*e); if(p>=1) o.move = null; }
+    if(b.done && !o.leaving && !o.told){ o.told = true; if(man.out) man.lift(o); if(o.fresh!==false) finished(o); }
+    if(o.move && !o.leaving){ change = true; wake(.1); const m = o.move, p = Math.min(1,m.t += dt/.8), e = p*p*(3-2*p); b.group.position.set(m.x+(o.x-m.x)*e,Math.sin(p*Math.PI)*7,m.z+(o.z-m.z)*e); if(p>=1){ o.move = null; if(man.out) man.lift(o); } }
     if(o.act && !o.move){ change = true; wake(.1); const g = b.group, p = Math.min(1,(o.act.t += dt)/o.act.len); g.position.set(o.x,0,o.z); g.rotation.set(0,0,0); g.scale.setScalar(1); if(p<1) o.act.f(g,p,o); else o.act = null; }
   }
+  if(man.out) walk(dt);
   if(change) S.gl.shadowMap.needsUpdate = true;
 }
 function draw(){ dirty = false; aim(); S.gl.render(S.scene,S.cam); }
@@ -100,11 +129,12 @@ function draw(){ dirty = false; aim(); S.gl.render(S.scene,S.cam); }
 // ---------- Cards: ideas, or "which one did you mean?" ----------
 const cards = [...document.querySelectorAll('#row .card')], shots = new Map();
 function photo(w){ const key = w.thing.id+w.color; if(!shots.has(key)) shots.set(key,photos.take(made({...w,size:1}),S.scene.environment)); const c = document.createElement('canvas'); c.width = c.height = 200; c.getContext('2d').drawImage(shots.get(key),0,0); return c; }
-function deal(list){ cards.forEach((c,i) => { const w = list[i]; c.style.visibility = w ? '' : 'hidden'; if(!w) return; c.replaceChildren(photo(w),w.said||w.thing.name); c.setAttribute('aria-label',title(w)); c.onclick = () => make(w); }); wake(); }
+function deal(list){ cards.forEach((c,i) => { const w = list[i]; c.style.visibility = w ? '' : 'hidden'; if(!w) return; c.replaceChildren(photo(w),w.said||w.thing.name); c.setAttribute('aria-label',title(w)); c.onclick = () => { if(man.out) body.classList.remove('ask'); make(w); }; }); wake(); }
 let bag = []; function ideas(){ body.classList.remove('ask'); const l = []; while(l.length<4){ if(!bag.length) bag = THINGS.filter(t => t.id!=='poop').sort(() => Math.random()-.5); const t = bag.pop(); l.push(wish(t,{color:Math.random()<.22 ? pick(['b','r','p','k','l','rainbow'].filter(c => c!=='l')) : null})); } deal(l); }
 
 // ---------- Talking ----------
 let mode = ''; function setMode(m){ mode = m; body.classList.toggle('listening',m==='listening'); body.classList.toggle('thinking',m==='thinking'); }
+const target = () => { const l = world.filter(b => !b.leaving); if(man.out && l.length){ const gap = o => Math.hypot(Math.max(0,Math.abs(o.x-man.x)-o.build.w/2),Math.max(0,Math.abs(o.z-man.z)-o.build.d/2)); return man.on && !man.on.leaving ? man.on : l.sort((a,b) => gap(a)-gap(b))[0]; } return focus && !focus.leaving ? focus : l.pop(); };
 const HINT = 'Tap the microphone and say what to build!'; let misses = 0, wants = false;
 ears.change = () => { body.classList.toggle('waking',!ears.ready && !ears.failed); body.classList.toggle('deaf',!!ears.failed); body.style.setProperty('--p',Math.round(ears.progress*100)); if(ears.ready && !mode && /ears/.test($('say').textContent)) say(HINT); if(ears.ready && wants){ wants = false; say('I\'m ready! Tap and talk.'); } if(ears.failed && !mode) say('My ears didn\'t load. Tap a picture, or tap the microphone to try again.'); };
 $('mic').onclick = async () => {
@@ -118,11 +148,11 @@ $('mic').onclick = async () => {
 };
 function miss(){ misses++; if(misses>1) ideas(); say(misses>1 ? 'Try saying: '+title(wish(pick(THINGS)))+'!' : 'I didn\'t hear you. Tap and say it again!',true); }
 function command(u){
-  const o = focus && !focus.leaving ? focus : world.filter(b => !b.leaving).pop(); if(u.what==='clear'){ sweep(); return say('All clean!',true); } if(!o) return say(HINT);
+  const o = target(); if(u.what==='clear'){ sweep(); return say('All clean!',true); } if(!o) return say(HINT);
   if(u.what==='smash') return smash(); if(u.what==='again') return make({...o.wish,n:1});
   const w = {...o.wish,n:1}; if(u.what==='color') w.color = u.color; if(u.what==='bigger') w.size = w.size<.9 ? 1 : 1.55; if(u.what==='smaller') w.size = w.size>1.2 ? 1 : .66; away(o); make(w);
 }
-function smash(){ sound(); const o = focus && !focus.leaving ? focus : world.filter(b => !b.leaving).pop(); if(!o) return say('Nothing left to smash!',true); queue = []; boom(); away(o); keep(); say('Crash!',true); const n = world.filter(b => !b.leaving).pop(); setTimeout(() => { if(!focus) look(n||null); },1100); }
+function smash(){ sound(); const o = target(); if(!o) return say('Nothing left to smash!',true); queue = []; boom(); away(o); keep(); say('Crash!',true); const n = world.filter(b => !b.leaving).pop(); setTimeout(() => { if(!focus) look(n||null); },1100); }
 function sweep(){ queue = []; boom(); for(const o of [...world]) away(o); keep(); setTimeout(() => { if(!focus) look(null); },1000); }
 $('smash').onclick = smash;
 
@@ -143,4 +173,4 @@ for(const q of store()||[]){ const t = q.word ? wordThing(q.word) : find(q.t); i
 look(world[world.length-1]||null); Object.assign(eye,goal); S.gl.shadowMap.needsUpdate = true; ideas(); wakeEars(); ears.change();
 Promise.all([document.fonts?.load('20px "Lilita One"').catch(() => {}),typeof Real!=='undefined' ? Real.load([],true) : 0]).then(() => { draw(); body.classList.add('ready'); });
 requestAnimationFrame(frame);
-if(/test/.test(location.hash)) window.game = {make,read,step,draw,S,world,act,look,command,THINGS,eye,goal,get mode(){ return mode; }};
+if(/test/.test(location.hash)) window.game = {make,read,step,draw,S,world,act,look,command,THINGS,eye,goal,man,outside,fingers,keys,get mode(){ return mode; }};

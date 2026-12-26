@@ -1,5 +1,5 @@
 // What can be said, and what a sentence means. Used for talking and for typing.
-import {THINGS,canSpell,wordThing} from './things.js?v=1';
+import {THINGS,canSpell,wordThing} from './things.js?v=2';
 export const COLOR = {r:'red',o:'orange',y:'yellow',g:'green',b:'blue',p:'purple',k:'pink',w:'white',K:'black',n:'brown',s:'gray',d:'gold',c:'light blue',rainbow:'rainbow'};
 const COLORSAY = {s:'grey|silver',p:'violet',rainbow:'rainbow colored|colorful|all the colors'}, NUM = {2:'two',3:'three',4:'four',5:'five'};
 const SIZE = {big:['giant',1.55,'big|huge|giant|gigantic|enormous|ginormous|really big'],small:['tiny',.66,'tiny|little|small|teeny|itty bitty']};

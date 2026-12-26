@@ -37,6 +37,12 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 .listening #mic{background:#26b34b}.listening #mic::before{opacity:.45;background:#26b34b}
 .thinking #mic svg{animation:think .7s linear infinite}@keyframes think{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 .waking #mic,.deaf #mic{background:#b9aeb8}.waking #mic{background:conic-gradient(#26b34b calc(var(--p,0)*1%),#b9aeb8 0)}
+#walk[aria-pressed=true]{background:#ffd23c;box-shadow:0 0 0 4px #fff}
+#jump{position:fixed;z-index:4;display:none;right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));width:clamp(92px,17vmin,150px);height:clamp(92px,17vmin,150px);border-radius:50%;border:6px solid var(--ink);background:#ffd23c;box-shadow:0 7px 0 var(--ink);font-size:clamp(22px,4vmin,36px);touch-action:none}
+#jump:active{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+.walking #jump{display:block}.walking:not(.ask) #row .card{display:none}#say{transition:opacity .4s}.walking #say.gone{opacity:0}
+.walking.ask #jump{display:none}
+#stick{position:fixed;z-index:2;left:-62px;top:-62px;width:124px;height:124px;display:none;border-radius:50%;background:rgba(255,255,255,.35);border:4px solid rgba(43,26,46,.45);pointer-events:none}#stick i{position:absolute;left:28px;top:28px;width:60px;height:60px;border-radius:50%;background:var(--cream);border:4px solid var(--ink)}
 #shelf{position:fixed;z-index:5;inset:0;display:none;flex-direction:column;background:#8fdcf5}
 #shelf.open{display:flex}
 #find{flex:none;display:flex;gap:12px;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left))}
@@ -50,7 +56,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 #load{position:fixed;z-index:9;inset:0;display:grid;place-items:center;background:#7fd0f2;font-size:clamp(28px,6vmin,48px);transition:opacity .5s;pointer-events:none}.ready #load{opacity:0}
 :focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
 html.real body{background:#b9a78f}html.real :is(.round,#say,.card,#find input,#go){border:0;background:linear-gradient(rgba(255,255,255,.96),rgba(226,229,228,.92));box-shadow:0 1px 3px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.28)}
-html.real .ask .card{background:linear-gradient(#fff,#ffe9a0)}html.real #mic{border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.5)}html.real #shelf,html.real #load{background:#d9cfc0}html.real #go{background:linear-gradient(#ffe07a,#f2b92c)}
+html.real #jump{border:0;background:linear-gradient(#ffe07a,#f2b92c);box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4)}html.real #walk[aria-pressed=true]{background:linear-gradient(#ffe07a,#f2b92c)}html.real .ask .card{background:linear-gradient(#fff,#ffe9a0)}html.real #mic{border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.5)}html.real #shelf,html.real #load{background:#d9cfc0}html.real #go{background:linear-gradient(#ffe07a,#f2b92c)}
 @media(prefers-reduced-motion:reduce){.ask .card,.thinking #mic svg{animation:none}}
 </style>
 <script src="../real/real.js?v=2"></script>
@@ -60,11 +66,14 @@ html.real .ask .card{background:linear-gradient(#fff,#ffe9a0)}html.real #mic{bor
 <div id="load">Tipping out the bricks…</div>
 <div id="top">
   <a id="back" class="round" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a><i></i>
+  <button id="walk" class="round" aria-label="Walk around as a little man" aria-pressed="false"><svg viewBox="0 0 32 32" style="stroke-width:2.4"><path d="M10 14h12l2 9H8z" fill="#d8231f"/><path d="M10 23h5v7h-5zM17 23h5v7h-5z" fill="#1f6fd6"/><rect x="10.5" y="4" width="11" height="9.5" rx="2.5" fill="#ffcf1f"/><path d="M13.5 4V1.6h5V4" fill="#ffcf1f"/><path d="M14 8v.6M18 8v.6"/></svg></button>
   <button id="smash" class="round" aria-label="Smash it"><svg viewBox="0 0 32 32"><path d="M14 13l4 4L8 28q-2 2-4 0t0-4z" fill="#c8875a"/><path d="M12 6q7-5 13 1l2 3 2 0 1 3-6 6-3-1v-2l-3-3q-3-4-6-4z" fill="#a9b0b6"/></svg></button>
   <button id="open" class="round" aria-label="See everything you can build"><svg viewBox="0 0 32 32"><g fill="#d8231f"><rect x="3" y="18" width="12" height="10"/></g><rect x="17" y="18" width="12" height="10" fill="#1f6fd6"/><rect x="10" y="8" width="12" height="10" fill="#ffcf1f"/><path d="M13 8V5M19 8V5"/></svg></button>
 </div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<button id="jump" aria-label="Jump">Jump!</button>
 <div id="bar"><div id="say" role="status">Waking up my ears…</div><div id="row"><button class="card"></button><button class="card"></button><button id="mic" aria-label="Talk"><svg viewBox="0 0 32 32"><path class="fill" d="M16 2a5 5 0 0 1 5 5v9a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z"/><path d="M6 15a10 10 0 0 0 20 0M16 25v5M11 30h10"/></svg></button><button class="card"></button><button class="card"></button></div></div>
 <form id="shelf" action="#"><div id="find"><button type="button" id="close" class="round" aria-label="Close"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M7 7l18 18M25 7L7 25"/></svg></button><input id="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type anything, or your name" aria-label="Type what to build"><button id="go">Build!</button></div><div id="all"></div></form>
-<script type="module" src="game.js?v=1"></script>
+<script type="module" src="game.js?v=2"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Draws the bricks. Every pile of bricks is one Build: all bricks of one size are drawn in one go.
 import * as THREE from '../adventures/three.js';
-import {COLORS,SIZES,LAYER} from './sculpt.js?v=1';
+import {COLORS,SIZES,LAYER} from './sculpt.js?v=2';
 export {THREE};
 const real = typeof REAL!=='undefined' && REAL, tmp = new THREE.Object3D(), col = new THREE.Color();
 
@@ -30,6 +30,7 @@ const shapes = SIZES.map(([w,l]) => brickShape(w,l)), stud = studShape(real ? 14
 const steps = new THREE.DataTexture(new Uint8Array([120,120,120,255,205,205,205,255,255,255,255,255]),3,1); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
 export const plastic = real ? new THREE.MeshStandardMaterial({vertexColors:true,roughness:.24,metalness:0,envMapIntensity:.75}) : new THREE.MeshToonMaterial({vertexColors:true,gradientMap:steps});
 
+const paints = new Map(); export function paint(c){ if(!paints.has(c)) paints.set(c,real ? new THREE.MeshStandardMaterial({color:c,roughness:.24,envMapIntensity:.75}) : new THREE.MeshToonMaterial({color:c,gradientMap:steps})); return paints.get(c); } // the same plastic in one plain color
 const back = x => { const c = 1.7, t = x-1; return 1+(c+1)*t*t*t+c*t*t; };
 export class Build{
   constructor(made,opts={}){ // made: what bricks() returned; opts.scale shrinks everything
