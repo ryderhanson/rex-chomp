@@ -4,7 +4,7 @@
 //     act:  what it does when tapped: hop, drive, fly, launch, spin, wobble, swim, grow
 //     yell: what is said when it is tapped
 //     hear: spellings that only help the ears (how it may sound), never shown
-import {Clay} from './sculpt.js?v=3';
+import {Clay} from './sculpt.js?v=4';
 
 export const THINGS = [];
 export const add = (group,name,o,build) => THINGS.push({id:name.replace(/\W/g,''),group,name,act:'hop',...o,build});

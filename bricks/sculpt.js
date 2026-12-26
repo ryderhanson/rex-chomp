@@ -53,9 +53,9 @@ export function recolor(clay,to){
 
 const SIZES = [[2,8],[2,6],[2,4],[2,3],[1,8],[2,2],[1,6],[1,4],[1,3],[1,2],[1,1]];
 export { SIZES };
-// Covers every layer with bricks. Bricks that nobody could ever see are left out.
+// Covers every layer with bricks. Bricks that nobody could ever see are left out (made.inside() works those out, for when somebody takes the outside away).
 export function bricks(clay){
-  const v = clay.v, out = [], studs = [], X = 65536, Y = 256, seen = new Map(); let lo = [1e9,1e9], hi = [-1e9,-1e9], top = 0;
+  const v = clay.v, out = [], studs = [], X = 65536, Y = 256, seen = new Map(); let lo = [1e9,1e9], hi = [-1e9,-1e9], top = 0; const all = new Set();
   for(const q of v.keys()) seen.set(q,!(v.has(q+X)&&v.has(q-X)&&v.has(q+1)&&v.has(q-1)&&v.has(q+Y)&&v.has(q-Y)));
   const layers = new Map(); for(const q of v.keys()){ const j = (q>>>8)&255; let a = layers.get(j); if(!a) layers.set(j,a = []); a.push(q); }
   for(const [jj,cells] of [...layers].sort((a,b) => a[0]-b[0])){
@@ -66,10 +66,24 @@ export function bricks(clay){
         const nx = t ? w : l, nz = t ? l : w; if(nx*nz<=score) continue;
         for(let ox=0;ox<nx;ox++) for(let oz=0;oz<nz;oz++){ let n = 0, ok = true; for(let a=0;a<nx&&ok;a++) for(let b=0;b<nz;b++){ const p = q+(a-ox)*X+(b-oz); if(used.has(p) || !v.has(p) || (seen.get(p) && v.get(p)!==c)){ ok = false; break; } if(seen.get(p)) n++; } if(ok && n>score){ score = n; best = [q-ox*X-oz,nx,nz,w,l,t]; } }
       }
-      const [p,nx,nz,w,l,t] = best, i = Math.floor(p/X)-128, z = (p&255)-128; for(let a=0;a<nx;a++) for(let b=0;b<nz;b++){ const r = p+a*X+b; used.add(r); if(!v.has(r+Y)) studs.push([i+a+.5,jj-7,z+b+.5,out.length]); }
+      const [p,nx,nz,w,l,t] = best, i = Math.floor(p/X)-128, z = (p&255)-128; for(let a=0;a<nx;a++) for(let b=0;b<nz;b++){ const r = p+a*X+b; used.add(r); all.add(r); if(!v.has(r+Y)) studs.push([i+a+.5,jj-7,z+b+.5,out.length]); }
       out.push({x:i+nx/2,y:jj-8,z:z+nz/2,size:SIZES.findIndex(s => s[0]===w && s[1]===l),turn:t,c}); lo = [Math.min(lo[0],i),Math.min(lo[1],z)]; hi = [Math.max(hi[0],i+nx),Math.max(hi[1],z+nz)]; top = Math.max(top,jj-7);
     }
   }
   const least = out.reduce((m,b) => Math.min(m,b.y),1e9); if(least>0){ for(const b of out) b.y -= least; for(const s of studs) s[1] -= least; top -= least; } // nothing floats
-  return {list:out,studs,lo,hi,top};
+  const down = Math.max(0,least); let core = null;
+  return {list:out,studs,lo,hi,top,inside(){ if(core) return core; const rest = core = []; for(const q of [...v.keys()].sort((a,b) => a-b)){ if(all.has(q)) continue; const c = v.get(q), free = p => v.get(p)===c && !all.has(p); // plain rows, up to 2 by 4
+    let l = 1; while(l<4 && free(q+l)) l++; const w = l>1 && Array.from({length:l},(_,i) => free(q+X+i)).every(Boolean) ? 2 : 1; for(let a=0;a<w;a++) for(let b=0;b<l;b++) all.add(q+a*X+b);
+    const i = Math.floor(q/X)-128, z = (q&255)-128; rest.push({x:i+w/2,y:((q>>>8)&255)-8-down,z:z+l/2,size:SIZES.findIndex(s => s[0]===w && s[1]===l),turn:1,c}); } return rest; }};
+}
+
+// The studs (whole numbers) that a brick covers, as [x,z]
+export function covers(b){ const [w,l] = SIZES[b.size], nx = b.turn ? w : l, nz = b.turn ? l : w, x = Math.round(b.x-nx/2), z = Math.round(b.z-nz/2), out = []; for(let a=0;a<nx;a++) for(let c=0;c<nz;c++) out.push([x+a,z+c]); return out; }
+export const cell = (x,y,z) => ((x+512)*256+y)*1024+z+512;
+// The same as bricks() returns, but for a loose heap of bricks that somebody changed by hand. all: every brick, list: those that can be seen
+export function pile(all){
+  const full = new Set(), list = [], studs = [], lo = [1e9,1e9], hi = [-1e9,-1e9]; let top = 0; const at = all.map(covers); all.forEach((b,i) => { for(const [x,z] of at[i]) full.add(cell(x,b.y,z)); });
+  all.forEach((b,i) => { const c = at[i], y = b.y; if(!c.some(([x,z]) => !full.has(cell(x+1,y,z)) || !full.has(cell(x-1,y,z)) || !full.has(cell(x,y,z+1)) || !full.has(cell(x,y,z-1)) || !full.has(cell(x,y+1,z)) || (y && !full.has(cell(x,y-1,z))))) return;
+    for(const [x,z] of c){ if(!full.has(cell(x,y+1,z))) studs.push([x+.5,y+1,z+.5,list.length]); lo[0] = Math.min(lo[0],x); lo[1] = Math.min(lo[1],z); hi[0] = Math.max(hi[0],x+1); hi[1] = Math.max(hi[1],z+1); } top = Math.max(top,y+1); list.push(b); });
+  return {list,all,studs,lo,hi,top};
 }

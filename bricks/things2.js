@@ -1,5 +1,5 @@
 // A hundred more things that can be asked for. How to write one: see the top of things.js.
-import {add,G,quad,horse,bird,biped,shark,wheel,lights,car,hull,person,crown,star,fruitFace} from './things.js?v=3';
+import {add,G,quad,horse,bird,biped,shark,wheel,lights,car,hull,person,crown,star,fruitFace} from './things.js?v=4';
 const {A,D,F,W,H,P,M,Y,N,T} = G, turn = (n,f,o=0) => { for(let i=0;i<n;i++){ const a = i*Math.PI*2/n+o; f(Math.cos(a),Math.sin(a),i,a); } };
 
 // ---------- Animals ----------

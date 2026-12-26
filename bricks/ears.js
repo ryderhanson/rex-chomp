@@ -1,5 +1,5 @@
 // The microphone: records until the talking stops, then lets ears/worker.js work out what it was.
-import {forEars} from './words.js?v=3';
+import {forEars} from './words.js?v=4';
 const RATE = 16000, WAIT = 5, LONGEST = 6, QUIET = .75; // seconds: to start talking, to talk at most, of silence that means "done"
 let worker = null, waiting = new Map(), count = 0, ac = null;
 export const ears = {ready:false,failed:null,progress:0,change(){}};

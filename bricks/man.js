@@ -1,6 +1,6 @@
 // The little brick man who walks around on the plate, climbs what was built, and rides it.
-import {THREE,paint} from './scene.js?v=3';
-import {SIZES,LAYER} from './sculpt.js?v=3';
+import {THREE,paint} from './scene.js?v=4';
+import {LAYER,covers,cell} from './sculpt.js?v=4';
 
 // ---------- Things to tweak (one unit is one stud) ----------
 const SPEED = 13, JUMP = 20, PULL = 46, STEP = LAYER+.05; // walking, jumping, falling, and how high a step he takes without jumping
@@ -21,14 +21,15 @@ export function makeMan(scene,world,half,noise){ // world: the list of builds; h
   dot.rotation.x = -Math.PI/2; f.g.visible = dot.visible = false; scene.add(f.g,dot);
 
   // Which studs are filled, for every build
-  const grids = new WeakMap(), key = (i,j,l) => ((i+128)*256+j)*256+l+128;
-  function grid(made){ let s = grids.get(made); if(!s){ s = new Set(); for(const b of made.list){ const [w,l] = SIZES[b.size], nx = b.turn ? w : l, nz = b.turn ? l : w, x = Math.round(b.x-nx/2), z = Math.round(b.z-nz/2); for(let a=0;a<nx;a++) for(let c=0;c<nz;c++) s.add(key(x+a,b.y,z+c)); } grids.set(made,s); } return s; }
+  const grids = new WeakMap(); // for each stud the number of its brick
+  function grid(made){ let s = grids.get(made); if(!s){ s = new Map(); made.list.forEach((b,i) => { for(const [x,z] of covers(b)) s.set(cell(x,b.y,z),i); }); grids.set(made,s); } return s; }
   const firm = o => !o.leaving && o.build.done && !o.move;
   function hit(x,y,z,r=WIDE,tall=TALL){ // the build that is in the way there, if any
     for(const o of world){ if(!firm(o)) continue; const b = o.build; if(Math.abs(x-o.x)>=b.w/2+r || Math.abs(z-o.z)>=b.d/2+r || y>=b.h) continue; const s = grid(b.made), X = x-o.x+b.cx, Z = z-o.z+b.cz, top = Math.ceil((y+tall)/LAYER-1e-4);
-      for(let j=Math.max(0,Math.floor(y/LAYER+1e-4));j<top;j++) for(let i=Math.floor(X-r+1e-4);i<X+r-1e-4;i++) for(let l=Math.floor(Z-r+1e-4);l<Z+r-1e-4;l++) if(s.has(key(i,j,l))) return o; }
+      for(let j=Math.max(0,Math.floor(y/LAYER+1e-4));j<top;j++) for(let i=Math.floor(X-r+1e-4);i<X+r-1e-4;i++) for(let l=Math.floor(Z-r+1e-4);l<Z+r-1e-4;l++) if(s.has(cell(i,j,l))) return o; }
     return null;
   }
+  const brick = (x,j,z) => { for(const o of world){ if(!firm(o)) continue; const b = o.build, i = grid(b.made).get(cell(Math.floor(x-o.x+b.cx),j,Math.floor(z-o.z+b.cz))); if(i!==undefined) return {o,i}; } return null; }; // which brick is there: j counts layers
   const below = () => { let y = m.y; while(y>0 && !hit(m.x,y-.3,m.z,WIDE*.9,.3)) y -= .3; return Math.max(0,y); };
   function lift(o){ // something was just finished where he stands: he ends up on top of it
     if(m.ride || Math.abs(m.x-o.x)>=o.build.w/2+WIDE || Math.abs(m.z-o.z)>=o.build.d/2+WIDE) return; for(let y=o.build.h;y>m.y;y-=LAYER) if(hit(m.x,y-LAYER,m.z,WIDE,LAYER)===o){ m.y = y; m.vy = 0; return; }
@@ -53,12 +54,13 @@ export function makeMan(scene,world,half,noise){ // world: the list of builds; h
   function jump(){ if(!m.out) return; if(m.ride){ const r = m.ride; m.ride = null; m.x = Math.max(-half+1,Math.min(half-1,f.g.position.x)); m.y = Math.max(0,f.g.position.y); m.z = Math.max(-half+1,Math.min(half-1,f.g.position.z)); lift(r); m.jumps = 0; } if(m.jumps>1) return; m.jumps += m.ground || m.jumps ? 1 : 2; m.vy = JUMP; m.ground = false; m.on = null; noise('jump'); }
   function pose(dt,pace){
     m.pace += (pace-m.pace)*(1-Math.exp(-dt*14)); const old = Math.sin(m.phase); m.phase += m.pace*dt*15; if(m.ground && m.pace>.3 && old*Math.sin(m.phase)<0) noise('foot'); m.air += ((m.ground||m.ride ? 0 : 1)-m.air)*(1-Math.exp(-dt*16)); m.dip = (m.dip||0)*Math.exp(-dt*16);
-    const s = Math.sin(m.phase)*m.pace*.85*(1-m.air); f.legs[0].rotation.x = s-m.air*.5; f.legs[1].rotation.x = -s+m.air*.35; const cheer = m.ride ? 2.7 : m.air*2.2; f.arms[0].rotation.x = -s-cheer; f.arms[1].rotation.x = s-cheer; f.head.rotation.z = s*.06;
+    const s = Math.sin(m.phase)*m.pace*.85*(1-m.air); f.legs[0].rotation.x = s-m.air*.5; f.legs[1].rotation.x = -s+m.air*.35; const cheer = m.ride ? 2.7 : m.air*2.2; f.arms[0].rotation.x = -s-cheer; f.arms[1].rotation.x = s-cheer; if(m.load) f.arms[0].rotation.x = f.arms[1].rotation.x = -2.95; // carrying something above his head
+    f.head.rotation.z = s*.06;
     if(m.ride){ const g = m.ride.build.group; g.updateMatrixWorld(); at.set(m.x-m.ride.x,m.y,m.z-m.ride.z); g.localToWorld(at); f.g.position.copy(at); f.g.quaternion.copy(g.quaternion).multiply(q.setFromAxisAngle(up,m.a)); }
     else { f.g.position.set(m.x,m.y-m.dip+.12+Math.abs(Math.cos(m.phase))*m.pace*.12,m.z); f.g.quaternion.setFromAxisAngle(up,m.a); }
     const g0 = m.ride ? 0 : below(), k = Math.max(.45,1-(m.y-g0)*.05); dot.visible = m.out && !m.ride; dot.position.set(m.x,g0+.24,m.z); dot.scale.setScalar(k*1.05);
   }
   function show(x,z){ m.out = true; f.g.visible = true; Object.assign(m,{x:Math.max(-half+2,Math.min(half-2,x)),z:Math.max(-half+2,Math.min(half-2,z)),y:0,vy:0,ride:null,on:null,ground:false,jumps:2,a:Math.PI,dip:0}); for(const o of world) if(firm(o)) lift(o); m.y += 12; pose(.01,0); }
   function hide(){ m.out = false; m.ride = null; f.g.visible = dot.visible = false; }
-  return Object.assign(m,{step,jump,show,hide,lift,hit,figure:f.g,where:() => f.g.position});
+  return Object.assign(m,{step,jump,show,hide,lift,hit,brick,firm,figure:f.g,where:() => f.g.position});
 }
