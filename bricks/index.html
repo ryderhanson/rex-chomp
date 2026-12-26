@@ -59,7 +59,7 @@ html.real body{background:#b9a78f}html.real :is(.round,#say,.card,#find input,#g
 html.real #jump{border:0;background:linear-gradient(#ffe07a,#f2b92c);box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4)}html.real #walk[aria-pressed=true]{background:linear-gradient(#ffe07a,#f2b92c)}html.real .ask .card{background:linear-gradient(#fff,#ffe9a0)}html.real #mic{border:0;box-shadow:0 2px 4px rgba(0,0,0,.4),0 8px 22px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.5)}html.real #shelf,html.real #load{background:#d9cfc0}html.real #go{background:linear-gradient(#ffe07a,#f2b92c)}
 @media(prefers-reduced-motion:reduce){.ask .card,.thinking #mic svg{animation:none}}
 </style>
-<script src="../real/real.js?v=2"></script>
+<script src="../real/real.js?v=3"></script>
 </head>
 <body class="waking">
 <canvas id="gl" aria-label="A big plate with everything you built. Drag to look around, tap a thing to see what it does."></canvas>
@@ -74,6 +74,6 @@ html.real #jump{border:0;background:linear-gradient(#ffe07a,#f2b92c);box-shadow:
 <button id="jump" aria-label="Jump">Jump!</button>
 <div id="bar"><div id="say" role="status">Waking up my ears…</div><div id="row"><button class="card"></button><button class="card"></button><button id="mic" aria-label="Talk"><svg viewBox="0 0 32 32"><path class="fill" d="M16 2a5 5 0 0 1 5 5v9a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5z"/><path d="M6 15a10 10 0 0 0 20 0M16 25v5M11 30h10"/></svg></button><button class="card"></button><button class="card"></button></div></div>
 <form id="shelf" action="#"><div id="find"><button type="button" id="close" class="round" aria-label="Close"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M7 7l18 18M25 7L7 25"/></svg></button><input id="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="Type anything, or your name" aria-label="Type what to build"><button id="go">Build!</button></div><div id="all"></div></form>
-<script type="module" src="game.js?v=2"></script>
+<script type="module" src="game.js?v=3"></script>
 </body>
 </html>

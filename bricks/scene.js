@@ -1,6 +1,6 @@
 // Draws the bricks. Every pile of bricks is one Build: all bricks of one size are drawn in one go.
 import * as THREE from '../adventures/three.js';
-import {COLORS,SIZES,LAYER} from './sculpt.js?v=2';
+import {COLORS,SIZES,LAYER} from './sculpt.js?v=3';
 export {THREE};
 const real = typeof REAL!=='undefined' && REAL, tmp = new THREE.Object3D(), col = new THREE.Color();
 

@@ -1,6 +1,6 @@
 // The little brick man who walks around on the plate, climbs what was built, and rides it.
-import {THREE,paint} from './scene.js?v=2';
-import {SIZES,LAYER} from './sculpt.js?v=2';
+import {THREE,paint} from './scene.js?v=3';
+import {SIZES,LAYER} from './sculpt.js?v=3';
 
 // ---------- Things to tweak (one unit is one stud) ----------
 const SPEED = 13, JUMP = 20, PULL = 46, STEP = LAYER+.05; // walking, jumping, falling, and how high a step he takes without jumping

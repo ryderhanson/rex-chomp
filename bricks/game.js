@@ -1,11 +1,11 @@
 // Say and build: say what you want, and it gets built out of bricks.
 //   things.js: what can be built   words.js: what a sentence means   ears.js: the microphone   man.js: the little man who walks around   scene.js: the 3D bricks   sculpt.js: shapes into bricks
-import {THREE,makeScene,Build,Photos,PLATE} from './scene.js?v=2';
-import {THINGS,sculpt,wordThing} from './things.js?v=2';
-import {bricks,recolor} from './sculpt.js?v=2';
-import {understand,read,title,wish,find} from './words.js?v=2';
-import {makeMan} from './man.js?v=2';
-import {ears,wakeEars,listen,stopListening} from './ears.js?v=2';
+import {THREE,makeScene,Build,Photos,PLATE} from './scene.js?v=3';
+import {THINGS,sculpt,wordThing} from './things.js?v=3';
+import {bricks,recolor} from './sculpt.js?v=3';
+import {understand,read,title,wish,find} from './words.js?v=3';
+import {makeMan} from './man.js?v=3';
+import {ears,wakeEars,listen,stopListening} from './ears.js?v=3';
 
 // ---------- Things to tweak ----------
 const BUILDTIME = [2.6,.016,7.5]; // seconds: at least, more for every brick, at most
