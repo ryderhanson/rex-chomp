@@ -1,6 +1,6 @@
 // The city: streets, buildings made of room-sized blocks that can be knocked out, the things standing around, traffic, and the sky.
 import * as THREE from '../adventures/three.js';
-import {Sculpt,skin,inked,inkMat,PAINTS} from './hero.js?v=1';
+import {Sculpt,skin,inked,inkMat,PAINTS} from './hero.js?v=2';
 const real = typeof REAL!=='undefined' && REAL, TAU = Math.PI*2, clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 
 // ---------- Things to tweak ----------

@@ -29,6 +29,10 @@ export const charge = n => [0,1,2].forEach(i => tone(i*.07,.17,440*2**((n%10*2+i
 export const cheer = () => [523,659,784,1047,784,1047].forEach((f,i) => tone(i*.12,i>4 ? .5 : .16,f,f,.25,'triangle'));
 export function change(up){ // the big transformation: gears, clanks and a rising (or falling) whirr
   tone(0,2.6,up ? 90 : 340,up ? 420 : 80,.16,'sawtooth'); tone(0,2.6,up ? 180 : 680,up ? 850 : 160,.07,'square'); for(let i=0;i<11;i++){ const t = .1+i*.23, f = 500+(up ? i : 11-i)*70; hiss(t,.09,5200,900,.3); tone(t,.1,f,f*.55,.13,'square'); tone(t+.03,.22,f*3.1,f*3,.05); } tone(2.65,.6,up ? 70 : 260,up ? 35 : 520,up ? .8 : .25,up ? 'sine' : 'triangle'); if(up) hiss(2.65,.5,1500,90,.6); }
+export const levelUp = n => { [0,4,7,12,16,19,24].forEach((k,i) => { tone(i*.085,i>5 ? .8 : .2,330*2**((k+n)/12),330*2**((k+n)/12),.24,'triangle'); tone(i*.085,.12,660*2**((k+n)/12),660*2**((k+n)/12),.07,'square'); }); tone(0,.9,60,240,.3,'sawtooth'); };
+export const rocket = () => { if(often('rocket',60)){ hiss(0,.5,900,3600,.22,'bandpass'); tone(0,.35,240,700,.08,'sawtooth'); } };
+export const blast = () => { if(often('blast',80)){ tone(0,.4,130,32,.6); hiss(0,.5,2400,90,.5); } };
+export const zap = () => { if(often('zap',90)) for(let i=0;i<5;i++) tone(i*.028,.03,900+Math.random()*2600,300+Math.random()*900,.09,'sawtooth'); };
 let beat = 0, wait = 0; const DAY = [0,7,12,7,9,7,12,14,5,9,12,9,7,11,14,11], NIGHT = [0,0,12,0,3,0,10,0,0,0,12,0,5,3,10,7];
 export function music(dt,night,bars){ if((wait -= dt)>0) return; const step = night ? .155 : .19; wait = Math.max(0,wait+step); const i = beat++%16, up = [0,0,5,3][(beat>>5)%4];
   if(night){ if(i%4===0) tone(0,.16,110,42,.34); if(i%8===4) hiss(0,.11,3200,900,.13); if(NIGHT[i]||i%4<1) tone(0,.14,55*2**((NIGHT[i]+up)/12),55*2**((NIGHT[i]+up)/12),.13,'sawtooth'); if(i%2) hiss(0,.03,9000,7000,.035); }

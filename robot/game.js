@@ -2,9 +2,9 @@
 // in the morning the city is put back together and the robot is a car again.
 // hero.js: the car that is also a robot. city.js: the city and how it breaks. sound.js: the sounds.
 import * as THREE from '../adventures/three.js';
-import {makeHero,PAINTS} from './hero.js?v=1';
-import {buildCity,HALF,PITCH,N,CH,nearStreet,hole} from './city.js?v=1';
-import * as snd from './sound.js?v=1';
+import {makeHero,PAINTS} from './hero.js?v=2';
+import {buildCity,HALF,PITCH,N,CH,nearStreet,hole} from './city.js?v=2';
+import * as snd from './sound.js?v=2';
 
 // ---------- Things to tweak ----------
 const DAY = 75, NIGHT = 75;      // seconds before it changes by itself (tapping the clock changes it at once)
@@ -13,6 +13,9 @@ const SPEED = 19, BOOST = 33, BOOST_T = 1.6; // the car, in meters a second
 const WALK = 13;                 // the robot, before it gets bigger
 const CAR = 1.12, BOT = 1.75;    // how big the car and the robot are
 const FULL = 10, GIANT = .55;    // batteries for a full charge, and how much bigger the robot is then
+// ---------- Robot levels: how many wrecked rooms it takes, and what each level brings (the gear itself is in hero.js) ----------
+const LEVEL = [null,{at:0},{at:60,name:'Power fists!'},{at:200,name:'Rockets!'},{at:480,name:'Mega laser!'},{at:950,name:'Jet wings!'},{at:1700,name:'Lightning!'},{at:3000,name:'Golden armor!'},{at:5200,name:'Meteors!'},{at:8500,name:'Rainbow power!'},{at:13000,name:'Ultra robot!'}], TOP = 10;
+const LEVEL_SIZE = .045, LEVEL_SPEED = .035; // how much bigger and faster every level makes the robot
 const BATTERIES = 22;            // how many lie around at once
 
 const real = typeof REAL!=='undefined' && REAL, $ = i => document.getElementById(i), rnd = (a,b) => a+Math.random()*(b-a), clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t, wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
@@ -28,7 +31,7 @@ if(real){ // something for the paint and the windows to reflect
 const city = buildCity(scene), hero = makeHero(); scene.add(hero.group);
 
 const h = {x:nearStreet(-20)+3.3,z:-14,y:0,a:0,v:0,vy:0,air:false,t:0,yaw:0,ph:0,run:0,boost:0,steer:0,tilt:0,lean:0,punch:0,side:1,laser:0,crouch:0,cheer:0,power:0,cool:0};
-let mode = 'day', clock = 0, n = 0, time = 0, shake = 0, wrecks = 0, charged = 0, soundOn = true, moved = false, touched = false, paintAt = clamp(+(store('robocar1')||0)|0,0,PAINTS.length-1);
+let mode = 'day', clock = 0, n = 0, time = 0, shake = 0, wrecks = 0, charged = 0, soundOn = true, moved = false, touched = false, xp = Math.max(0,+(store('robocar1xp')||0)||0), level = 1, paintAt = clamp(+(store('robocar1')||0)|0,0,PAINTS.length-1);
 
 // ---------- Batteries: collected by day, they make the robot bigger at night ----------
 const batts = [], battMat = real ? new THREE.MeshStandardMaterial({color:'#3fd45a',emissive:'#1fae3c',emissiveIntensity:.6,roughness:.3}) : new THREE.MeshToonMaterial({color:'#3fd45a',emissive:'#157a2a'}), capMat = new THREE.MeshBasicMaterial({color:'#fff3a0'}), rimMat = new THREE.MeshBasicMaterial({color:'#2b1a2e',side:THREE.BackSide});
@@ -47,16 +50,45 @@ const headlights = [-1,1].map(s => { const m = new THREE.Mesh(new THREE.PlaneGeo
 const bulb = new THREE.PointLight('#c4dcff',0,46,1.4), rim = new THREE.PointLight('#ffe9cc',0,40,1.2); scene.add(bulb,rim); // a glow in front of the robot, and one that lights its back
 const blob = new THREE.Mesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:city.glowTex,color:'#000',transparent:true,opacity:.4,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})); scene.add(blob);
 
-const say = (text,life = 1.6) => { const e = $('say'); e.textContent = text; e.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => e.classList.remove('on'),life*1000); };
-city.events.crunch = () => { snd.crunch(); shake = Math.min(1,shake+.05); };
+const say = (text,life = 1.6,small = '') => { const e = $('say'); e.textContent = text; if(small){ const q = document.createElement('small'); q.textContent = small; e.append(q); } e.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => e.classList.remove('on'),life*1000); };
+city.events.crunch = () => { earn(); snd.crunch(); shake = Math.min(1,shake+.05); };
 city.events.thud = () => snd.thud();
-city.events.down = () => { wrecks++; gauge(); bumpGauge(); snd.down(); shake = Math.min(1.3,shake+.7); const left = city.buildings.filter(b => !b.wrecked).length; if(!left){ say('You wrecked the whole city!',3); snd.cheer(); h.cheer = 3; clock = Math.max(clock,NIGHT-4); } else if(wrecks%5===0) say(wrecks+' buildings down!',1.4); };
+city.events.down = () => { wrecks++; gauge(); bumpGauge(); snd.down(); shake = Math.min(1.3,shake+.7); const left = city.buildings.filter(b => !b.wrecked).length; if(!left){ say('You wrecked the whole city!',3); snd.cheer(); h.cheer = 3; clock = Math.max(clock,NIGHT-4); } else if(wrecks%5===0 && time>quiet) say(wrecks+' buildings down!',1.4); };
 city.events.honk = () => snd.beep(); city.events.pop = () => snd.pop();
+
+// ---------- Levels ----------
+let quiet = 0, saved = xp; const levelOf = n => { let l = 1; while(l<TOP && n>=LEVEL[l+1].at) l++; return l; }, bar = () => { const a = LEVEL[level].at, b = LEVEL[level+1]?.at; $('xp').firstElementChild.style.transform = `scaleX(${b ? clamp((xp-a)/(b-a),0,1) : 1})`; $('lv').textContent = level; document.body.classList.toggle('top',level===TOP); }, keep = () => { if(saved!==xp){ saved = xp; store('robocar1xp',xp); } };
+function earn(){ xp++; if(level<TOP && xp>=LEVEL[level+1].at && mode==='night' && time>quiet) levelUp(); else bar(); }
+function levelUp(){ level++; quiet = time+2.6; keep(); hero.setLevel(level); bar(); bumpGauge(); snd.levelUp(level); say('Level '+level+'!',2.4,LEVEL[level].name); h.cheer = h.air ? 0 : 1.1; h.big = 1; ring.t = .001; ring.r = 8*size(); ring.position.set(h.x,.5,h.z); for(let i=0;i<46;i++){ const a = i/46*6.283, s = size(); city.puff(h.x+Math.cos(a)*s*1.4,h.y+rnd(.3,5)*s,h.z+Math.sin(a)*s*1.4,Math.cos(a)*6,rnd(3,11),Math.sin(a)*6,rnd(.5,1.1),['#ffd23c','#ff7ae0','#5af0ff','#8dff9a'][i%4],rnd(.7,1.3),true); } }
+level = levelOf(xp); hero.setLevel(level,true); bar();
+
+// ---------- The powers that come with the levels ----------
+const shots = [], shotMesh = new THREE.InstancedMesh(new THREE.ConeGeometry(.3,1.5,10).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#ff5a3a'}),24), rockMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.5,1),new THREE.MeshBasicMaterial({color:'#ffb14a'}),12), boltMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(.28,.28,1).translate(0,0,.5),new THREE.MeshBasicMaterial({color:'#d9ccff',...add}),40), prop = new THREE.Object3D(), waves = []; for(const m of [shotMesh,rockMesh,boltMesh]){ m.frustumCulled = false; m.count = 0; scene.add(m); }
+const waveMesh = new THREE.Mesh(new THREE.TorusGeometry(1,.09,8,40,Math.PI),new THREE.MeshBasicMaterial({color:'#fff3b0',side:THREE.DoubleSide,...add})); waveMesh.visible = false; scene.add(waveMesh);
+let boltT = 0, boltWait = 0;
+function targets(n,far,front){ // rooms to aim at, in the nearest buildings, each in another one if possible
+  const near = city.buildings.filter(b => b.left && !b.wrecked).map(b => ({b,d:Math.hypot(b.x-h.x,b.z-h.z),a:Math.abs(wrap(Math.atan2(b.x-h.x,b.z-h.z)-h.a))})).filter(q => q.d<far && (!front || q.a<1.2)).sort((p,q) => p.d+p.a*14-q.d-q.a*14), out = []; for(let i=0;i<n && near.length;i++){ const cols = near[i%Math.min(near.length,4)].b.cols.filter(c => c.length), col = cols[Math.random()*cols.length|0]; if(col) out.push(col[Math.random()*col.length|0]); } return out; }
+function fireRockets(){ const n = level>=10 ? 6 : level>=6 ? 4 : 2; targets(n,75,true).forEach((c,i) => { if(shots.length>=24) return; const s = i%2 ? 1 : -1; hero.launcher(s,step1); shots.push({x:step1.x,y:step1.y,z:step1.z,vx:Math.sin(h.a)*9+Math.cos(h.a)*s*7,vy:16+i*1.5,vz:Math.cos(h.a)*9-Math.sin(h.a)*s*7,to:{x:c.x,y:c.y,z:c.z},t:0}); snd.rocket(); }); }
+function callMeteors(){ targets(level>=10 ? 8 : 5,70,false).forEach((c,i) => { const t = 1+i*.16, x = c.x-14, z = c.z+9; shots.push({rock:true,x,z,y:c.y+52,vx:14/t,vz:-9/t,vy:-52/t,to:{x:c.x,y:c.y,z:c.z},t:0,end:t}); }); }
+function bolt(from,to){ let n = 0; prop.position.copy(from); prop.scale.set(1,1,1); for(let i=1;i<=9 && boltMesh.count+n<40;i++){ dir.copy(from).lerp(to,i/9); if(i<9) dir.add(eye.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar(1.5)); prop.scale.z = 1; prop.lookAt(dir); prop.scale.z = prop.position.distanceTo(dir); prop.updateMatrix(); boltMesh.setMatrixAt(boltMesh.count+n++,prop.matrix); prop.position.copy(dir); } boltMesh.count += n; boltMesh.instanceMatrix.needsUpdate = true; }
+function powers(dt){
+  if(mode==='night' && level>=6 && (boltWait -= dt)<=0){ boltWait = level>=10 ? .6 : 1.1; const list = targets(level>=9 ? 2 : 1,15*size(),true); if(list.length){ boltMesh.count = 0; boltT = .16; snd.zap(); } list.forEach((c,i) => { hero.eyes(eye); const from = new THREE.Vector3(eye.x,eye.y+size()*.8,eye.z), to = new THREE.Vector3(c.x,c.y,c.z); bolt(from,to); city.smash(to.x,to.y,to.z,2.4,9,0,0,3); city.sparks(to.x,to.y,to.z,8,'#d9ccff',9); }); }
+  if(boltT>0 && (boltT -= dt)<=0) boltMesh.count = 0;
+  let a = 0, b = 0; for(let i=shots.length-1;i>=0;i--){ const p = shots[i]; p.t += dt; const dx = p.to.x-p.x, dy = p.to.y-p.y, dz = p.to.z-p.z, d = Math.hypot(dx,dy,dz)||1; if(!p.rock && p.t>.32){ const k = Math.min(1,dt*(3+p.t*7)); p.vx += (dx/d*46-p.vx)*k; p.vy += (dy/d*46-p.vy)*k; p.vz += (dz/d*46-p.vz)*k; } p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+    city.puff(p.x,p.y,p.z,0,0,0,p.rock ? rnd(1.6,2.8) : rnd(.5,.9),p.rock ? (Math.random()<.5 ? '#ff7a2a' : '#ffd23c') : level>=9 ? '#'+hue.setHSL(Math.random(),1,.65).getHexString() : '#ffb13c',p.rock ? .55 : .4,true);
+    if(p.rock ? p.t>=p.end : d<2.4 || p.t>3.5 || p.y<.2){ shots.splice(i,1); city.smash(p.to.x,p.to.y,p.to.z,p.rock ? 5.2 : 3.4,16,0,0,p.rock ? 16 : 7); city.sparks(p.x,p.y,p.z,p.rock ? 16 : 10,'#ffb13c',15); snd.blast(); shake = Math.min(1.1,shake+(p.rock ? .35 : .15)); continue; }
+    prop.position.set(p.x,p.y,p.z); prop.scale.setScalar(1); dir.set(p.x+p.vx,p.y+p.vy,p.z+p.vz); prop.lookAt(dir); prop.updateMatrix(); if(p.rock){ if(b<12) rockMesh.setMatrixAt(b++,prop.matrix); } else if(a<24) shotMesh.setMatrixAt(a++,prop.matrix); } shotMesh.count = a; rockMesh.count = b; shotMesh.instanceMatrix.needsUpdate = rockMesh.instanceMatrix.needsUpdate = true;
+  waveMesh.visible = waves.length>0; for(let i=waves.length-1;i>=0;i--){ const w = waves[i], was = w.d; w.d += 46*dt; if((w.d/3.5|0)!==(was/3.5|0)) city.smash(w.x+w.dx*w.d,4,w.z+w.dz*w.d,w.r,15,w.dx,w.dz,12); waveMesh.position.set(w.x+w.dx*w.d,.3,w.z+w.dz*w.d); waveMesh.rotation.y = w.a; waveMesh.scale.setScalar(w.r*1.15); waveMesh.material.opacity = 1-w.d/48; if(w.d>48) waves.splice(i,1); }
+  hue.setHSL((time*.35)%1,1,.66); if(level>=9 && h.t>.9){ if(h.run>.3 && Math.random()<dt*40){ const s = size(); city.puff(h.x+rnd(-1,1)*s,h.y+rnd(.3,4)*s,h.z+rnd(-1,1)*s,0,1,0,rnd(.5,1.1),'#'+hue.getHexString(),.8,true); } }
+  beams.forEach(q => { q.children[0].material.color.set('#ff2a5a'); if(level>=9) q.children[0].material.color.copy(hue); });
+}
+const hue = new THREE.Color();
+function clearShots(){ shots.length = waves.length = 0; boltMesh.count = shotMesh.count = rockMesh.count = 0; waveMesh.visible = false; }
 
 // ---------- Day turns into night and back ----------
 function change(){
-  if(mode==='day'){ mode = 'dusk'; clock = 0; wrecks = 0; h.power = charged/FULL; h.boost = 0; snd.change(true); say(charged>=FULL ? 'Giant robot!' : 'Robot time!',2.4); }
-  else if(mode==='night'){ mode = 'dawn'; clock = 0; h.laser = h.punch = 0; snd.change(false); say('Good morning!',2.4); city.mend(h.x,h.z); const [x,z] = [nearStreet(h.x),nearStreet(h.z)]; h.fx = h.x; h.fz = h.z; if(Math.abs(h.x-x)<Math.abs(h.z-z)){ h.tx = x+3.3*(Math.cos(h.a)<0 ? 1 : -1); h.tz = clamp(h.z,-HALF,HALF); h.ta = Math.cos(h.a)<0 ? Math.PI : 0; } else { h.tz = z+3.3*(Math.sin(h.a)>=0 ? 1 : -1); h.tx = clamp(h.x,-HALF,HALF); h.ta = Math.sin(h.a)>=0 ? Math.PI/2 : -Math.PI/2; } if(h.ta===0) h.tx = x-3.3; if(h.ta===Math.PI) h.tx = x+3.3; }
+  if(mode==='day'){ mode = 'dusk'; clock = 0; wrecks = 0; h.power = charged/FULL; h.boost = 0; snd.change(true); say(charged>=FULL ? 'Giant robot!' : 'Robot time!',2.4,level>1 ? 'Level '+level : ''); level = Math.max(level,levelOf(xp)); hero.setLevel(level,true); bar(); }
+  else if(mode==='night'){ mode = 'dawn'; clock = 0; clearShots(); keep(); h.laser = h.punch = 0; snd.change(false); say('Good morning!',2.4); city.mend(h.x,h.z); const [x,z] = [nearStreet(h.x),nearStreet(h.z)]; h.fx = h.x; h.fz = h.z; if(Math.abs(h.x-x)<Math.abs(h.z-z)){ h.tx = x+3.3*(Math.cos(h.a)<0 ? 1 : -1); h.tz = clamp(h.z,-HALF,HALF); h.ta = Math.cos(h.a)<0 ? Math.PI : 0; } else { h.tz = z+3.3*(Math.sin(h.a)>=0 ? 1 : -1); h.tx = clamp(h.x,-HALF,HALF); h.ta = Math.sin(h.a)>=0 ? Math.PI/2 : -Math.PI/2; } if(h.ta===0) h.tx = x-3.3; if(h.ta===Math.PI) h.tx = x+3.3; }
   gauge(); document.body.classList.add('changing'); document.body.classList.toggle('night',mode==='dusk'); hints();
 }
 function settle(){ document.body.classList.remove('changing'); clock = 0;
@@ -76,12 +108,12 @@ $('clock').onclick = () => { snd.wake(); if((mode==='day' && !city.isMending()) 
 const setPaint = () => { hero.color(PAINTS[paintAt]); $('paintdab').setAttribute('fill',PAINTS[paintAt]); };
 $('paint').onclick = () => { snd.wake(); paintAt = (paintAt+1)%PAINTS.length; setPaint(); store('robocar1',paintAt); snd.pop(); const s = size(); for(let i=0;i<16;i++) city.puff(h.x+rnd(-1,1)*s,h.y+rnd(.5,2)*s,h.z+rnd(-1,1)*s,rnd(-4,4),rnd(1,5),rnd(-4,4),rnd(.6,1.4),PAINTS[paintAt],.7); };
 $('snd').onclick = () => { snd.wake(); soundOn = !soundOn; $('snd').setAttribute('aria-pressed',soundOn); snd.mute(soundOn); };
-document.addEventListener('visibilitychange',() => { if(document.hidden) snd.sleep(); else if(touched) snd.wake(); }); addEventListener('pointerdown',() => { touched = true; },{once:true});
+document.addEventListener('visibilitychange',() => { if(document.hidden){ keep(); snd.sleep(); } else if(touched) snd.wake(); }); addEventListener('pointerdown',() => { touched = true; },{once:true});
 
-const size = () => lerp(CAR,BOT*(1+h.power*GIANT),h.t*h.t*(3-2*h.t));
+const size = () => lerp(CAR,BOT*(1+h.power*GIANT+(level-1)*LEVEL_SIZE+(h.big>0 ? Math.sin(h.big*Math.PI)*.16 : 0)),h.t*h.t*(3-2*h.t));
 function act(id){
   if(mode==='day'){ if(id==='zoom' && h.boost<=0){ h.boost = BOOST_T; snd.zoom(); } if(id==='honk'){ snd.honk(); for(const t of city.traffic) if(Math.hypot(t.x-h.x,t.z-h.z)<22) t.wait = 5; } }
-  if(mode==='night'){ if(id==='smash' && h.punch<=0 && h.laser<=0){ h.punch = .001; h.side = -h.side; h.hit = false; aimAt(); snd.swing(); } if(id==='jump' && !h.air){ h.vy = 21+h.power*4; h.air = true; h.crouch = 0; snd.swing(); tone2(); } if(id==='laser' && h.laser<=0 && h.cool<=0){ h.laser = 1.5; h.zap = 0; aimAt(); } }
+  if(mode==='night'){ if(id==='smash' && h.punch<=0 && h.laser<=0){ h.punch = .001; h.side = -h.side; h.hit = false; aimAt(); snd.swing(); if(level>=3) fireRockets(); } if(id==='jump' && !h.air){ h.vy = 21+h.power*4+(level>=5 ? 7 : 0); h.glide = level>=5 ? 1.4 : 0; h.air = true; h.crouch = 0; snd.swing(); tone2(); } if(id==='laser' && h.laser<=0 && h.cool<=0){ h.laser = 1.5; h.zap = 0; aimAt(); } }
 }
 function aimAt(){ // a punch or a laser turns toward the nearest building in front
   const s = size(); let best = 9*s; h.goal = null; for(const b of city.buildings){ if(!b.left) continue; const dx = clamp(h.x,b.x0+1,b.x1-1)-h.x, dz = clamp(h.z,b.z0+1,b.z1-1)-h.z, d = Math.hypot(dx,dz); if(d<best && d>1 && Math.abs(wrap(Math.atan2(dx,dz)-h.a))<1.25){ best = d; h.goal = Math.atan2(dx,dz); } } h.gap = h.goal===null ? 0 : best; }
@@ -115,15 +147,15 @@ function edge(dt){ // the end of the city: turn back in, together with the camer
   if(out>-.25 && Math.max(Math.abs(h.x),Math.abs(h.z))>m-3 && h.v>1){ const d = wrap(Math.atan2(-h.x,-h.z)-h.a), q = Math.sign(d||1)*Math.min(Math.abs(d),2.4*dt); h.a += q; h.yaw += q; } }
 const step1 = new THREE.Vector3(), eye = new THREE.Vector3(), dir = new THREE.Vector3();
 function driveBot(dt){
-  const [x,y,m] = aim(), s = size(), speed = WALK*(1+h.power*.3); h.cool -= dt; let v = 0; h.steer = 0;
+  const [x,y,m] = aim(), s = size(), speed = WALK*(1+h.power*.3+(level-1)*LEVEL_SPEED), strong = 1+(level-1)*.035; h.big = Math.max(0,(h.big||0)-dt*1.2); h.cool -= dt; let v = 0; h.steer = 0;
   if(m>0 && h.laser<=0){ const to = h.yaw-Math.atan2(x,y), d = wrap(to-h.a); h.a += d*Math.min(1,dt*7); v = speed*m*(Math.abs(d)>1.6 ? .3 : 1); if(y>-.5) h.yaw -= x*1.25*dt; }
   if(h.drag>0){ h.drag -= dt*2.4; v *= 1-Math.min(.6,h.drag); } h.v += (v-h.v)*Math.min(1,dt*7); h.run += (Math.min(1,h.v/speed*1.1)-h.run)*Math.min(1,dt*8); const fx = Math.sin(h.a), fz = Math.cos(h.a); h.x += fx*h.v*dt; h.z += fz*h.v*dt; edge(dt);
   if(!h.air){ const was = Math.sin(h.ph); h.ph += h.v*dt/(s*.86); if(h.v>2 && was*Math.sin(h.ph)<=0 && was!==0){ snd.stomp(); shake = Math.min(.8,shake+.12); const w = was>0 ? 1 : -1; city.cloud(h.x+fz*w*s*.5,.3,h.z-fx*w*s*.5,3,1.3,real ? '#a89c8c' : '#fff1d8',3); } h.y += (0-h.y)*Math.min(1,dt*12); h.crouch = Math.max(0,h.crouch-dt*3); }
-  else { h.vy -= 34*dt; h.y += h.vy*dt; if(h.y<=0 && h.vy<0){ h.y = h.vy = 0; h.air = false; h.crouch = 1; shake = 1.3; snd.boom(); ring.t = .001; ring.r = 9*s; ring.position.set(h.x,.4,h.z); city.smash(h.x,2,h.z,5.6*s,15); city.cloud(h.x,.5,h.z,24,3,real ? '#a89c8c' : '#fff1d8',15); } }
+  else { h.vy -= 34*dt; if(level>=5){ if(held.jump && h.vy<-3 && h.glide>0){ h.glide -= dt; h.vy = -3; } for(const q of [-1,1]) city.puff(h.x-fx*s*1.2+fz*q*s*.9,h.y+s*3.3,h.z-fz*s*1.2-fx*q*s*.9,rnd(-1,1),-14,rnd(-1,1),rnd(.8,1.5),Math.random()<.5 ? '#ffb13c' : '#5af0ff',.3,true); } h.y += h.vy*dt; if(h.y<=0 && h.vy<0){ h.y = h.vy = 0; h.air = false; h.crouch = 1; shake = 1.3; snd.boom(); ring.t = .001; ring.r = 9*s; ring.position.set(h.x,.4,h.z); city.smash(h.x,2,h.z,5.6*s*strong,15); if(level>=8) callMeteors(); city.cloud(h.x,.5,h.z,24,3,real ? '#a89c8c' : '#fff1d8',15); } }
   if(!h.air){ const hits = city.smash(h.x+fx*s*.7,s*2.6,h.z+fz*s*.7,s*1.55,h.v*.7+3,fx,fz,3); if(hits) h.drag = Math.min(1.3,(h.drag||0)+hits*.2); } // walking into things wrecks them too
   if((h.punch>0 || h.laser>0) && h.goal!=null) h.a += wrap(h.goal-h.a)*Math.min(1,dt*12);
-  if(h.punch>0){ if(h.goal!=null && h.gap>3.2*s && h.punch<.5){ const q = Math.min(16*dt,h.gap-3.2*s); h.gap -= q; h.x += Math.sin(h.a)*q; h.z += Math.cos(h.a)*q; } h.punch += dt/.42; if(h.punch>.48 && !h.hit){ h.hit = true; const px = h.x+fx*s*3.1, pz = h.z+fz*s*3.1, k = city.smash(px,h.y+s*3.2,pz,s*2.5,20,fx,fz,26); hero.fist(h.side,step1); city.sparks(step1.x,step1.y,step1.z,k ? 18 : 5,'#ffe08a',14); if(k){ shake = Math.min(1.2,shake+.5); snd.thud(); } } if(h.punch>=1){ h.punch = 0; if(held.smash) act('smash'); } }
-  if(h.laser>0){ h.laser -= dt; const u = 1-h.laser/1.5; h.pitch = lerp(-.42,.13,u); h.sweep = Math.sin(u*Math.PI*2)*.5; h.zap -= dt; if(h.zap<=0){ h.zap = .075; snd.laser(); hero.eyes(eye); const a = h.a+h.sweep, c = Math.cos(h.pitch); dir.set(Math.sin(a)*c,Math.sin(h.pitch),Math.cos(a)*c); h.reach = city.firstHit(eye.x,eye.y,eye.z,dir.x,dir.y,dir.z,95); step1.copy(eye).addScaledVector(dir,h.reach); if(h.reach<94){ city.smash(step1.x+dir.x,step1.y,step1.z+dir.z,2.9,13,dir.x,dir.z,5); city.sparks(step1.x,step1.y,step1.z,8,'#ff8ab0',10); } } if(h.laser<=0) h.cool = .25; }
+  if(h.punch>0){ if(h.goal!=null && h.gap>3.2*s && h.punch<.5){ const q = Math.min(16*dt,h.gap-3.2*s); h.gap -= q; h.x += Math.sin(h.a)*q; h.z += Math.cos(h.a)*q; } h.punch += dt/.42; if(h.punch>.48 && !h.hit){ h.hit = true; const px = h.x+fx*s*3.1, pz = h.z+fz*s*3.1, k = city.smash(px,h.y+s*3.2,pz,s*(level>=2 ? 3 : 2.5)*strong,20+level,fx,fz,26+level*4); if(level>=10) waves.push({x:h.x,z:h.z,dx:Math.sin(h.a),dz:Math.cos(h.a),a:h.a,d:4,r:1.9*s}); hero.fist(h.side,step1); city.sparks(step1.x,step1.y,step1.z,k ? 18 : 5,'#ffe08a',14); if(k){ shake = Math.min(1.2,shake+.5); snd.thud(); } } if(h.punch>=1){ h.punch = 0; if(held.smash) act('smash'); } }
+  if(h.laser>0){ h.laser -= dt; const u = 1-h.laser/1.5; h.pitch = lerp(-.3,.13,u); h.sweep = Math.sin(u*Math.PI*2)*(level>=4 ? .7 : .5); h.zap -= dt; if(h.zap<=0){ h.zap = .075; snd.laser(); hero.eyes(eye); const a = h.a+h.sweep, c = Math.cos(h.pitch); dir.set(Math.sin(a)*c,Math.sin(h.pitch),Math.cos(a)*c); h.reach = city.firstHit(eye.x,eye.y,eye.z,dir.x,dir.y,dir.z,95); step1.copy(eye).addScaledVector(dir,h.reach); if(h.reach<94){ city.smash(step1.x+dir.x,step1.y,step1.z+dir.z,level>=4 ? 4.3 : 2.9,13+level,dir.x,dir.z,level>=4 ? 11 : 5); city.sparks(step1.x,step1.y,step1.z,8,'#ff8ab0',10); } } if(h.laser<=0) h.cool = .25; }
   h.tilt = h.lean = 0;
 }
 function step(dt){
@@ -133,10 +165,10 @@ function step(dt){
   else { const u = clamp(clock/CHANGE,0,1); if(mode==='dusk'){ h.t = u; n = Math.max(n,lerp(.3,1,u)); h.v *= 1-Math.min(1,dt*4); h.y += (0-h.y)*Math.min(1,dt*5); h.x += Math.sin(h.a)*h.v*dt; h.z += Math.cos(h.a)*h.v*dt; city.bump(h,1.9); h.vy = 0; h.air = false; h.tilt *= 1-Math.min(1,dt*6); h.lean *= 1-Math.min(1,dt*6); }
     else { h.t = 1-u; n = Math.min(n,lerp(.8,0,u)); const e = clamp(u*1.5,0,1), k = e*e*(3-2*e); h.x = lerp(h.fx,h.tx,k); h.z = lerp(h.fz,h.tz,k); h.a += wrap(h.ta-h.a)*Math.min(1,dt*4); h.v = h.run = h.y = 0; } h.yaw += wrap(h.a-h.yaw)*Math.min(1,dt*2.5); h.run *= 1-Math.min(1,dt*6);
     if(Math.random()<dt*36){ const s = size(); city.sparks(h.x+rnd(-1,1)*s,h.y+rnd(.5,3)*s,h.z+rnd(-1,1)*s,2,'#9ff3ff',8); } if(u>=1){ if(mode==='dusk'){ shake = 1; city.cloud(h.x,.4,h.z,16,2.4,real ? '#a89c8c' : '#fff1d8',12); } settle(); } }
-  const night = mode==='night'||mode==='dusk'; city.drive(dt,h,night); city.physics(dt); city.mendStep(dt); if(moved) snd.music(dt,night); snd.engine(mode==='day' && moved ? Math.abs(h.v) : -1,h.boost>0);
+  const night = mode==='night'||mode==='dusk'; city.drive(dt,h,night); city.physics(dt); city.mendStep(dt); powers(dt); if(moved) snd.music(dt,night); snd.engine(mode==='day' && moved ? Math.abs(h.v) : -1,h.boost>0);
   batts.forEach((b,i) => { if(b.gone>0 && (b.gone -= dt)<=0) placeBattery(b,i); const s = (b.gone>0 ? 0 : 1)*(1-clamp(h.t*2,0,1)); b.o.visible = s>0; b.o.scale.setScalar(s||.01); b.o.position.set(b.x,b.y+Math.sin(time*2.5+i)*.2,b.z); b.o.rotation.y = time*2+i; });
-  const s = size(); hero.group.position.set(h.x,h.y,h.z); hero.group.rotation.y = h.a; hero.group.scale.setScalar(s); hero.pose({t:h.t,ph:h.ph,run:h.run,time,spin,steer:h.steer,tilt:h.tilt,lean:h.lean,punch:h.punch,side:h.side,laser:h.laser,pitch:h.pitch,air:h.air&&mode==='night' ? 1 : 0,crouch:h.crouch,cheer:h.cheer}); hero.group.updateMatrixWorld();
-  beams.forEach((b,i) => { b.visible = h.laser>0; if(!b.visible) return; hero.eyes(eye); const a = h.a+(h.sweep||0), c = Math.cos(h.pitch), k = (i ? 1 : -1)*.16*s; b.position.set(eye.x+Math.cos(h.a)*k,eye.y,eye.z-Math.sin(h.a)*k); b.rotation.set(0,0,0); step1.set(Math.sin(a)*c,Math.sin(h.pitch),Math.cos(a)*c).multiplyScalar(10).add(b.position); b.lookAt(step1); const w = s*.5*rnd(.85,1.15); b.scale.set(w,w,h.reach||30); });
+  const s = size(); hero.group.position.set(h.x,h.y,h.z); hero.group.rotation.y = h.a; hero.group.scale.setScalar(s); hero.pose({dt,t:h.t,ph:h.ph,run:h.run,time,spin,steer:h.steer,tilt:h.tilt,lean:h.lean,punch:h.punch,side:h.side,laser:h.laser,pitch:h.pitch,air:h.air&&mode==='night' ? 1 : 0,crouch:h.crouch,cheer:h.cheer}); hero.group.updateMatrixWorld();
+  beams.forEach((b,i) => { b.visible = h.laser>0; if(!b.visible) return; hero.eyes(eye); const a = h.a+(h.sweep||0), c = Math.cos(h.pitch), k = (i ? 1 : -1)*.16*s; b.position.set(eye.x+Math.cos(h.a)*k,eye.y,eye.z-Math.sin(h.a)*k); b.rotation.set(0,0,0); step1.set(Math.sin(a)*c,Math.sin(h.pitch),Math.cos(a)*c).multiplyScalar(10).add(b.position); b.lookAt(step1); const w = s*(level>=4 ? .95 : .5)*rnd(.85,1.15); b.scale.set(w,w,h.reach||30); });
   ring.visible = ring.t>0; if(ring.t>0){ ring.t += dt*2.2; const k = 1-(1-ring.t)**2; ring.scale.setScalar(Math.max(.1,k*ring.r)); ring.material.opacity = 1-ring.t; if(ring.t>=1) ring.t = 0; }
   for(const {m,s:q} of headlights){ m.material.opacity = clamp((n-.25)*2,0,.6)*(1-clamp(h.t*3,0,1)); m.visible = m.material.opacity>0; m.position.set(h.x+Math.sin(h.a)*9+Math.cos(h.a)*q*1.1,h.y+.28,h.z+Math.cos(h.a)*9-Math.sin(h.a)*q*1.1); m.rotation.y = h.a; }
   bulb.intensity = clamp(n*2-1,0,1)*h.t*(real ? 170 : 30); rim.intensity = clamp(n*2-1,0,1)*h.t*(real ? 130 : 75); rim.position.set(h.x-Math.sin(h.yaw)*5*s-Math.cos(h.yaw)*3*s,h.y+s*6.5,h.z-Math.cos(h.yaw)*5*s+Math.sin(h.yaw)*3*s); bulb.position.set(h.x+Math.sin(h.a)*5*s,s*4,h.z+Math.cos(h.a)*5*s); blob.position.set(h.x,Math.max(.24,city.ground(h.x,h.z)+.06),h.z); blob.rotation.y = h.a; blob.scale.set(s*3.6,1,s*lerp(6.8,4,h.t)); blob.material.opacity = .42/(1+Math.max(0,h.y-blob.position.y)*.12);
@@ -147,19 +179,20 @@ function step(dt){
 const look = new THREE.Vector3(), at = new THREE.Vector3(), eyeAt = new THREE.Vector3(); let camNew = true, orbit = 0; // during the change the camera walks round to the front
 function film(dt){
   const s = size(), k = h.t*h.t*(3-2*h.t), tall = cam.aspect<1 ? 1.28 : 1, d = lerp(11.5,10.4*s,k)*tall*(h.boost>0&&mode==='day' ? 1.12 : 1), up = lerp(5.2,6.4*s,k)*tall, e = camNew ? 1 : 1-Math.exp(-dt*9), front = !calm && (mode==='dusk' || mode==='dawn') && clock>.1 && clock<CHANGE*(mode==='dusk' ? 1 : .55); orbit += ((front ? 2.65 : 0)-orbit)*Math.min(1,dt*(front ? 2.6 : 3.4)); const yaw = h.yaw+orbit;
-  look.set(h.x-Math.sin(yaw)*d,h.y*(mode==='night' ? .4 : .8)+up,h.z-Math.cos(yaw)*d); at.set(h.x+Math.sin(yaw)*lerp(5,2.4*s,k),h.y*(mode==='night' ? .6 : .9)+lerp(1.3,2.9*s,k),h.z+Math.cos(yaw)*lerp(5,2.4*s,k)); if(camNew){ cam.position.copy(look); eyeAt.copy(at); camNew = false; } if(orbit>.05){ const a0 = Math.atan2(h.x-cam.position.x,h.z-cam.position.z), a1 = a0+wrap(yaw-a0)*e, r = lerp(Math.hypot(h.x-cam.position.x,h.z-cam.position.z),d,e); look.set(h.x-Math.sin(a1)*r,lerp(cam.position.y,look.y,e),h.z-Math.cos(a1)*r); cam.position.copy(look); } else cam.position.lerp(look,e); eyeAt.lerp(at,1-Math.exp(-dt*14)); cam.lookAt(eyeAt);
+  look.set(h.x-Math.sin(yaw)*d,h.y*.8+up,h.z-Math.cos(yaw)*d); at.set(h.x+Math.sin(yaw)*lerp(5,2.4*s,k),h.y*.9+lerp(1.3,2.9*s,k),h.z+Math.cos(yaw)*lerp(5,2.4*s,k)); if(camNew){ cam.position.copy(look); eyeAt.copy(at); camNew = false; } if(orbit>.05){ const a0 = Math.atan2(h.x-cam.position.x,h.z-cam.position.z), a1 = a0+wrap(yaw-a0)*e, r = lerp(Math.hypot(h.x-cam.position.x,h.z-cam.position.z),d,e); look.set(h.x-Math.sin(a1)*r,lerp(cam.position.y,look.y,e),h.z-Math.cos(a1)*r); cam.position.copy(look); } else cam.position.lerp(look,e); eyeAt.lerp(at,1-Math.exp(-dt*14)); cam.lookAt(eyeAt);
   if(!calm && shake>0){ const q = shake*shake*.35*(1+k); cam.position.x += rnd(-q,q); cam.position.y += rnd(-q,q); }
   cam.updateMatrixWorld(); step1.set(h.x,h.y+lerp(1,2.8*s,k),h.z); const far = cam.position.distanceTo(step1); step1.project(cam); const b = gl.getDrawingBufferSize(size2); hole.value.set((step1.x*.5+.5)*b.x,(step1.y*.5+.5)*b.y,b.y*lerp(.24,.4,k),far-lerp(3,1.5*s,k));
   city.light(n,h.x,h.z,lerp(62,95,k),time);
 }
-const size2 = new THREE.Vector2(), LEVELS = [{px:1.6},{px:1.25},{px:1},{px:.8,plain:true}]; let level = 0, slow = 0, last = 0, quick = 0; // the picture gets less sharp if the iPad can't keep up
-function resize(){ const w = innerWidth, q = innerHeight; if(!w||!q) return; gl.setPixelRatio(Math.min(devicePixelRatio||1,LEVELS[level].px)); gl.setSize(w,q,false); cam.aspect = w/q; cam.fov = w>=q ? 56 : 66; cam.updateProjectionMatrix(); city.puffMat.uniforms.h.value = gl.getDrawingBufferSize(size2).y/2/Math.tan(cam.fov*Math.PI/360); hints(); }
+const size2 = new THREE.Vector2(), LEVELS = [{px:1.6},{px:1.25},{px:1},{px:.8,plain:true}]; let blur = 0, slow = 0, last = 0, quick = 0; // the picture gets less sharp if the iPad can't keep up
+function resize(){ const w = innerWidth, q = innerHeight; if(!w||!q) return; gl.setPixelRatio(Math.min(devicePixelRatio||1,LEVELS[blur].px)); gl.setSize(w,q,false); cam.aspect = w/q; cam.fov = w>=q ? 56 : 66; cam.updateProjectionMatrix(); city.puffMat.uniforms.h.value = gl.getDrawingBufferSize(size2).y/2/Math.tan(cam.fov*Math.PI/360); hints(); }
 addEventListener('resize',resize);
 const paintFrame = () => gl.render(scene,cam);
 function frame(now){
   requestAnimationFrame(frame); if(window.HOLD) return; const ms = now-last; last = now; const dt = Math.min(.05,ms/1000);
   if(dt>.03) step(dt/2), step(dt/2); else step(dt); film(dt); paintFrame();
-  slow += ((ms>25 ? 1 : 0)-slow)*.02; if(slow>.6 && ++quick>90 && level<LEVELS.length-1){ level++; slow = quick = 0; if(LEVELS[level].plain){ gl.shadowMap.autoUpdate = false; city.sun.castShadow = false; } resize(); }
+  slow += ((ms>25 ? 1 : 0)-slow)*.02; if(slow>.6 && ++quick>90 && blur<LEVELS.length-1){ blur++; slow = quick = 0; if(LEVELS[blur].plain){ gl.shadowMap.autoUpdate = false; city.sun.castShadow = false; } resize(); }
 }
-window.TEST = {h,hole,city,gl,step,film,paint:paintFrame,change,act,aim,held,cam,set:(o) => { ({mode = mode,clock = clock,n = n,moved = moved,charged = charged} = o); },get:() => ({mode,clock,n,wrecks,charged}),snap:() => { camNew = true; }}; // for trying things out without a finger
+addEventListener('pagehide',keep);
+window.TEST = {h,hole,earn:n => { while(n-->0) earn(); },setXp:n => { xp = n; level = levelOf(n); hero.setLevel(level,true); bar(); },city,gl,step,film,paint:paintFrame,change,act,aim,held,cam,set:(o) => { ({mode = mode,clock = clock,n = n,moved = moved,charged = charged} = o); },get:() => ({level,xp,shots:shots.length,mode,clock,n,wrecks,charged}),snap:() => { camNew = true; }}; // for trying things out without a finger
 setPaint(); resize(); gauge(); step(.001); film(.016); paintFrame(); document.body.classList.add('ready'); Real.load([],true); requestAnimationFrame(t => { last = t; frame(t); });
