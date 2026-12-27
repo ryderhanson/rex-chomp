@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Robo car</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My games">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../icon-512.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+@font-face{font-family:"Lilita One";src:url(../lilita-one.woff2) format("woff2")}
+:root{color-scheme:light;--ink:#2b1a2e;--cream:#fff6dc;--big:clamp(96px,18vmin,158px);--small:clamp(76px,13.5vmin,118px)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;touch-action:none;background:#1b1d5a;color:var(--ink);font:20px/1.15 "Lilita One","Arial Rounded MT Bold",ui-rounded,sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:none}
+svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#top{position:fixed;z-index:3;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none}
+.round{pointer-events:auto;display:block;width:60px;height:60px;padding:10px;border-radius:50%;border:4px solid var(--ink);background:var(--cream)}
+.round:active,#clock:active{transform:scale(.93)}
+#right{justify-self:end;display:flex;gap:12px}
+#mid{display:grid;justify-items:center;gap:8px}
+#clock{pointer-events:auto;position:relative;width:clamp(86px,14vmin,116px);aspect-ratio:1;padding:0;border:0;border-radius:50%;background:none}
+#clock svg{overflow:visible}
+#dial{transform-origin:50px 50px}
+#gauge{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;background:var(--cream);border:4px solid var(--ink);border-radius:99px;font-size:clamp(18px,3vmin,26px);white-space:nowrap}
+#gauge svg{width:30px;height:30px}#pips{display:flex;gap:4px}#pips i{width:clamp(10px,1.8vmin,15px);height:22px;border-radius:5px;border:3px solid var(--ink);background:#fff}#pips i.on{background:#3fd45a}
+.night #pips,.night .volt{display:none}body:not(.night) #count,body:not(.night) .wreck{display:none}
+#gauge.bump{animation:bump .35s}@keyframes bump{40%{transform:scale(1.18)}}
+#pads{position:fixed;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));width:calc(var(--big) + var(--small) + 16px);height:calc(var(--big) + var(--small) + 10px);pointer-events:none}
+#pads button{pointer-events:auto;position:absolute;display:grid;align-content:center;justify-items:center;gap:2px;width:var(--small);height:var(--small);padding:0;border-radius:50%;border:5px solid var(--ink);background:#ffd23c;box-shadow:0 6px 0 var(--ink);font-size:clamp(17px,2.9vmin,26px);line-height:1}
+#pads svg{width:calc(var(--small)*.44);height:calc(var(--small)*.44)}#pads .big svg{width:calc(var(--big)*.46);height:calc(var(--big)*.46)}
+#pads .big{right:0;bottom:0;width:var(--big);height:var(--big);font-size:clamp(22px,4vmin,36px)}
+#pads .left{left:0;bottom:0}#pads .up{right:calc((var(--big) - var(--small))/2);top:0}
+#pads button.on,#pads button:active{transform:translateY(4px);box-shadow:0 2px 0 var(--ink);filter:brightness(1.08)}
+#zoom{background:#ffd23c!important}#honk{background:#9fe3f7!important}#smash{background:#ff6a4a!important;color:#fff!important}#jump{background:#8fe07a!important}#laser{background:#ff9be0!important}
+.night .day,body:not(.night) .dark,.changing #pads{display:none!important}
+#stick{position:fixed;z-index:2;left:-66px;top:-66px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.3);border:4px solid rgba(43,26,46,.45);pointer-events:none;display:none}
+#stick i{position:absolute;left:32px;top:32px;width:60px;height:60px;border-radius:50%;background:var(--cream);border:4px solid var(--ink)}
+#stick.hint{display:block}#stick.hint i{animation:hint 1.8s ease-in-out infinite}@keyframes hint{0%,15%{transform:none}55%,85%{transform:translateY(-42px)}100%{transform:none}}
+#say{position:fixed;z-index:4;left:50%;top:29%;transform:translate(-50%,-50%) scale(.5);max-width:92vw;text-align:center;text-wrap:balance;font-size:clamp(40px,8vmin,84px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.4vmin,14px) var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.3,1.7,.5,1);pointer-events:none}#say.on{opacity:1;transform:translate(-50%,-50%)}
+#load{position:fixed;z-index:9;inset:0;display:grid;place-items:center;background:#1b1d5a;color:var(--cream);font-size:clamp(28px,6vmin,48px);transition:opacity .6s;pointer-events:none}.ready #load{opacity:0}
+#snd[aria-pressed=false] .wave,#snd[aria-pressed=true] .cross{display:none}
+html.real :is(.round,#gauge){border:0;background:linear-gradient(rgba(255,255,255,.95),rgba(222,226,228,.88));box-shadow:0 1px 3px rgba(0,0,0,.45),0 6px 16px rgba(0,0,0,.35)}
+html.real #pads button{border:0;box-shadow:0 2px 4px rgba(0,0,0,.5),0 9px 22px rgba(0,0,0,.4),inset 0 2px 3px rgba(255,255,255,.55),inset 0 -8px 18px rgba(0,0,0,.18)}
+html.real #say{-webkit-text-stroke:0;text-shadow:0 3px 5px rgba(0,0,0,.7),0 8px 34px rgba(0,0,0,.7)}
+html.real #load{background:#121a2c}
+:focus-visible{outline:5px solid #ffd23c;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#stick.hint i,#gauge.bump{animation:none}}
+</style>
+<script src="../real/real.js?v=3"></script>
+</head>
+<body>
+<canvas id="gl" aria-label="A city. Slide a finger to drive the car by day and to walk the robot by night."></canvas>
+<div id="load">Starting the engine…</div>
+<div id="top">
+  <a id="back" class="round" href="../" aria-label="Back to all games"><svg viewBox="0 0 32 32" style="stroke-width:5"><path d="M27 16H6M15 6L5 16l10 10"/></svg></a>
+  <div id="mid">
+    <button id="clock" aria-label="Change between day and night now"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff6dc" stroke-width="5"/><clipPath id="cp"><circle cx="50" cy="50" r="36"/></clipPath><g clip-path="url(#cp)"><g id="dial"><rect x="0" y="0" width="100" height="50" fill="#7fd6f5" stroke="none"/><rect x="0" y="50" width="100" height="50" fill="#2b2f7a" stroke="none"/><g stroke="#e08a10" stroke-width="3"><circle cx="50" cy="31" r="10" fill="#ffd23c"/></g><path d="M56 62a11 11 0 1 0 0 17a9 9 0 0 1 0-17z" fill="#fff3c0" stroke="none"/><g fill="#fff" stroke="none"><circle cx="30" cy="62" r="1.8"/><circle cx="73" cy="66" r="1.8"/><circle cx="67" cy="57" r="1.4"/></g></g></g><circle cx="50" cy="50" r="41" stroke="#e6d8b8" stroke-width="7"/><circle id="ring" cx="50" cy="50" r="41" stroke="#ff8a1f" stroke-width="7" stroke-dasharray="257.6" transform="rotate(-90 50 50)"/></svg></button>
+    <div id="gauge"><svg class="volt" viewBox="0 0 32 32"><path d="M18 2L6 18h8l-2 12 14-17h-9z" fill="#ffd23c"/></svg><div id="pips"></div><svg class="wreck" viewBox="0 0 32 32"><path d="M4 29V9l9-5 1 9-3 4 5 4-3 8z" fill="#ff9a6a"/><path d="M19 29l3-9-4-4 4-7 6 4v16z" fill="#ff9a6a"/></svg><span id="count">0</span></div>
+  </div>
+  <div id="right">
+    <button id="paint" class="round" aria-label="Change color"><svg viewBox="0 0 32 32"><path d="M5 5h18v8H5z" fill="#ff7a1a" id="paintdab"/><path d="M23 9h5v8H16v4"/><path d="M13.500 21h5v8h-5z" fill="#fff"/></svg></button>
+    <button id="snd" class="round" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 32 32"><path d="M4 12h5l7-6v20l-7-6H4z" fill="#2b1a2e"/><path class="wave" d="M21 11q4 5 0 10M25 7q7 9 0 18"/><path class="cross" d="M21 12l8 8M29 12l-8 8"/></svg></button>
+  </div>
+</div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="say" role="status"></div>
+<div id="pads">
+  <button id="zoom" class="day big" aria-label="Zoom"><svg viewBox="0 0 32 32"><path d="M4 5l11 11L4 27zM17 5l11 11-11 11z" fill="#fff"/></svg>Zoom!</button>
+  <button id="honk" class="day left" aria-label="Honk"><svg viewBox="0 0 32 32"><path d="M3 13h7l12-7v20l-12-7H3z" fill="#fff"/><path d="M27 11q3 5 0 10"/></svg>Honk</button>
+  <button id="smash" class="dark big" aria-label="Smash"><svg viewBox="0 0 32 32"><path d="M6 13q0-7 6-7h9q6 0 6 6v7q0 7-7 7h-6q-8 0-8-7z" fill="#e9eef4"/><path d="M12 6v8M17 6v8M22 7v7M6 16h9q3 0 3 3t-3 3"/></svg>Smash!</button>
+  <button id="laser" class="dark left" aria-label="Laser eyes"><svg viewBox="0 0 32 32"><circle cx="8" cy="10" r="5" fill="#5af0ff"/><circle cx="8" cy="22" r="5" fill="#5af0ff"/><path d="M14 10h15M14 22h15" stroke="#e5325a" stroke-width="4"/></svg>Laser</button>
+  <button id="jump" class="dark up" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M16 3l10 11h-6v9h-8v-9H6z" fill="#fff"/><path d="M5 29h22"/></svg>Jump</button>
+</div>
+<script type="module" src="game.js?v=1"></script>
+</body>
+</html>
