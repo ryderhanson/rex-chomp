@@ -1,0 +1,79 @@
+// The surfaces of the city, all painted in code: walls with real depth (a color, a bump and a shine sheet for each style),
+// rooms behind the windows, asphalt, paving, grass, roofs and leaves.
+import * as THREE from '../adventures/three.js';
+let seed = 31; const rand = () => { seed = seed*16807%2147483647; return seed/2147483647; }, rr = (a,b) => a+rand()*(b-a), of = a => a[rand()*a.length|0];
+const canvas = (w,h,f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d',{willReadFrequently:true}); if(f) f(g); return c; };
+export const texture = (c,color = true) => { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if(color) t.colorSpace = THREE.SRGBColorSpace; return t; };
+
+// Soft cloudy noise that repeats without a seam, in gray around the middle; laid over a picture it makes stains, dirt and grain
+function cloudy(n,cells,octaves){ const out = new Float32Array(n*n); let amp = 1, sum = 0; for(let o=0;o<octaves;o++,cells*=2,amp*=.55){ sum += amp; const m = Math.min(cells,n), v = Float32Array.from({length:m*m},rand); for(let y=0;y<n;y++){ const fy = y/n*m, y0 = fy|0, ty = (fy-y0)**2*(3-2*(fy-y0)), a = y0*m, b = (y0+1)%m*m; for(let x=0;x<n;x++){ const fx = x/n*m, x0 = fx|0, tx = (fx-x0)**2*(3-2*(fx-x0)), x1 = (x0+1)%m; out[y*n+x] += amp*((v[a+x0]*(1-tx)+v[a+x1]*tx)*(1-ty)+(v[b+x0]*(1-tx)+v[b+x1]*tx)*ty); } } }
+  return canvas(n,n,g => { const d = g.createImageData(n,n); for(let i=0;i<n*n;i++){ const k = Math.max(0,Math.min(255,128+(out[i]/sum-.5)*420)); d.data.set([k,k,k,255],i*4); } g.putImageData(d,0,0); }); }
+const STAIN = cloudy(512,4,5), GRAIN = cloudy(512,128,3);
+function over(g,what,size,alpha,mode = 'overlay'){ const w = g.canvas.width; g.save(); g.globalCompositeOperation = mode; g.globalAlpha = alpha; for(let x=0;x<w;x+=size) for(let y=0;y<g.canvas.height;y+=size) g.drawImage(what,x,y,size,size); g.restore(); }
+function bumps(c,n,power){ // a height picture (light = high) becomes a normal map
+  const s = canvas(n,n,g => g.drawImage(c,0,0,n,n)), g = s.getContext('2d'), a = g.getImageData(0,0,n,n).data, out = g.createImageData(n,n), d = out.data, at = (x,y) => a[(((y+n)%n)*n+(x+n)%n)*4]; for(let y=0;y<n;y++) for(let x=0;x<n;x++){ const dx = (at(x-1,y)-at(x+1,y))*power/255, dy = (at(x,y+1)-at(x,y-1))*power/255, l = 1/Math.hypot(dx,dy,1), i = (y*n+x)*4; d[i] = (dx*l*.5+.5)*255; d[i+1] = (dy*l*.5+.5)*255; d[i+2] = (l*.5+.5)*255; d[i+3] = 255; } g.putImageData(out,0,0); return texture(s,false); }
+
+// ---------- Walls: a sheet of 4 x 4 rooms, the bottom row being the ground floor ----------
+const S = 384, W = S*4;
+export function wall(kind){
+  const col = canvas(W,W), hi = canvas(W,W), sh = canvas(W,W), g = col.getContext('2d'), h = hi.getContext('2d'), m = sh.getContext('2d'), gray = v => `rgb(${v},${v},${v})`;
+  g.fillStyle = {brick:'#e9ded6',office:'#e6e3dc',glass:'#8b959b',flat:'#efeae0',plaster:'#f2ece0'}[kind]; g.fillRect(0,0,W,W); h.fillStyle = gray(150); h.fillRect(0,0,W,W); m.fillStyle = kind==='glass' ? 'rgb(0,90,120)' : 'rgb(0,225,0)'; m.fillRect(0,0,W,W); // the shine sheet: red = window, green = how rough, blue = how metallic
+  const bricks = (x0,y0,w,q) => { const bh = 12, bw = 32; g.save(); g.beginPath(); g.rect(x0,y0,w,q); g.clip(); h.save(); h.beginPath(); h.rect(x0,y0,w,q); h.clip(); g.fillStyle = '#cfc6bb'; g.fillRect(x0,y0,w,q); h.fillStyle = gray(118); h.fillRect(x0,y0,w,q); for(let r=0;r*bh<q;r++) for(let x=x0-(r%2)*bw/2;x<x0+w;x+=bw){ const v = rr(.74,1.04), t = rand(); g.fillStyle = `rgb(${232*v|0},${(t<.12 ? 190 : 216)*v|0},${(t<.12 ? 176 : 206)*v|0})`; g.fillRect(x+1,y0+r*bh+1,bw-2.4,bh-2.4); h.fillStyle = gray(rr(140,162)|0); h.fillRect(x+1,y0+r*bh+1,bw-2.4,bh-2.4); } g.restore(); h.restore(); };
+  const slab = (x,y,w,q,c,up = 205,rough = 200) => { g.fillStyle = c; g.fillRect(x,y,w,q); g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(x,y,w,2.5); const s = g.createLinearGradient(0,y+q,0,y+q+22); s.addColorStop(0,'rgba(0,0,0,.42)'); s.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(x,y+q,w,22); h.fillStyle = gray(up); h.fillRect(x,y,w,q); m.fillStyle = `rgb(0,${rough},0)`; m.fillRect(x,y,w,q); }; // something that sticks out, with the shade it throws
+  const pane = (x,y,w,q,frame = '#e8e4da',bars = [1,1],f = 7) => { const deep = 11;
+    g.fillStyle = 'rgba(40,34,30,.75)'; g.fillRect(x-deep,y-deep,w+deep*2,q+deep*2); h.fillStyle = gray(96); h.fillRect(x-deep,y-deep,w+deep*2,q+deep*2); g.fillStyle = frame; g.fillRect(x-f,y-f,w+f*2,q+f*2); h.fillStyle = gray(118); h.fillRect(x-f,y-f,w+f*2,q+f*2); m.fillStyle = 'rgb(0,120,0)'; m.fillRect(x-deep,y-deep,w+deep*2,q+deep*2);
+    g.fillStyle = '#26323a'; g.fillRect(x,y,w,q); h.fillStyle = gray(84); h.fillRect(x,y,w,q); m.fillStyle = `rgb(255,${22+rand()*22|0},255)`; m.fillRect(x,y,w,q);
+    const bar = (a,b,c,d) => { g.fillStyle = frame; g.fillRect(a,b,c,d); h.fillStyle = gray(112); h.fillRect(a,b,c,d); m.fillStyle = 'rgb(0,120,0)'; m.fillRect(a,b,c,d); }; for(let i=1;i<bars[0];i++) bar(x+w*i/bars[0]-3,y,6,q); for(let i=1;i<bars[1];i++) bar(x,y+q*i/bars[1]-3.5,w,7); };
+  const streak = (x,y,w) => { for(let i=0;i<5;i++){ const a = x+rand()*w, l = rr(30,110), s = g.createLinearGradient(0,y,0,y+l); s.addColorStop(0,'rgba(50,42,34,.16)'); s.addColorStop(1,'rgba(50,42,34,0)'); g.fillStyle = s; g.fillRect(a,y,rr(3,12),l); } }; // rain has run down here
+  if(kind==='brick') bricks(0,0,W,S*3);
+  for(let r=0;r<4;r++) for(let c=0;c<4;c++){ const x = c*S, y = r*S;
+    if(r===3){ // shops: stone base, big windows, a sign board and an awning
+      const sign = of(['#23362f','#3a2430','#22303f','#4a3a22','#532b22']), cloth = of(['#8e2f2a','#2f5a48','#31507a','#a8853c']); g.fillStyle = '#a39b8e'; g.fillRect(x,y,S,S); h.fillStyle = gray(150); h.fillRect(x,y,S,S); for(const k of [0,S-34]) slab(x+k,y,34,S-24,'#b7afa2',185); slab(x,y+S-30,S,30,'#7f786e',190);
+      if(c%2){ pane(x+54,y+128,170,214,'#2c2a29',[1,1],8); pane(x+262,y+112,66,236,'#3a2c22',[1,1],12); g.fillStyle = '#c9b27a'; g.fillRect(x+254,y+232,6,30); } else pane(x+54,y+128,S-108,208,'#2c2a29',[3,1],8);
+      slab(x+34,y+22,S-68,44,sign,196,120); g.fillStyle = '#d9c48a'; let u = x+S*.3; while(u<x+S*.7){ const w = rr(9,18); g.fillRect(u,y+36,w,16); u += w+6; }
+      for(let i=0;i<14;i++){ const w = (S-88)/14, a = x+44+i*w; g.fillStyle = i%2 ? '#e2dac8' : cloth; g.fillRect(a,y+74,w+.5,46); g.beginPath(); g.arc(a+w/2,y+120,w/2,0,Math.PI); g.fill(); } { const s = g.createLinearGradient(0,y+74,0,y+130); s.addColorStop(0,'rgba(255,255,255,.22)'); s.addColorStop(1,'rgba(0,0,0,.35)'); g.fillStyle = s; g.fillRect(x+44,y+74,S-88,56); const q = h.createLinearGradient(0,y+74,0,y+130); q.addColorStop(0,gray(160)); q.addColorStop(1,gray(245)); h.fillStyle = q; h.fillRect(x+44,y+74,S-88,54); m.fillStyle = 'rgb(0,235,0)'; m.fillRect(x+44,y+74,S-88,54+8); } continue; }
+    if(kind==='brick') for(const k of [48,222]){ pane(x+k,y+96,114,190,'#e6e0d2',[2,2]); slab(x+k-18,y+296,150,18,'#cfc4b2'); slab(x+k-14,y+62,142,22,'#cfc4b2',180); streak(x+k,y+316,114); }
+    if(kind==='office'){ for(let i=0;i<3;i++) pane(x+10+i*126,y+104,112,168,'#54585a',[1,1],5); slab(x,y+290,S,20,'#c9c4b8',185); slab(x,y+70,S,16,'#c9c4b8',185); streak(x,y+312,S); }
+    if(kind==='glass'){ for(let i=0;i<2;i++) for(let j=0;j<2;j++) pane(x+6+i*192,y+(j ? 268 : 6),180,j ? 110 : 250,'#77828a',[1,1],4); }
+    if(kind==='flat'){ pane(x+44,y+84,118,150,'#d9d4c8',[2,1]); pane(x+206,y+72,136,250,'#d9d4c8',[2,1]); slab(x+184,y+318,192,16,'#bdb6a8',230); for(let i=0;i<14;i++){ g.fillStyle = '#2f3336'; g.fillRect(x+188+i*14,y+246,4,72); h.fillStyle = gray(225); h.fillRect(x+188+i*14,y+246,4,72); m.fillStyle = 'rgb(0,110,120)'; m.fillRect(x+188+i*14,y+246,4,72); } slab(x+184,y+240,192,8,'#2f3336',235,110); streak(x+44,y+246,118); }
+    if(kind==='plaster'){ pane(x+122,y+88,140,214,'#ddd5c4',[2,3]); for(const k of [58,276]){ slab(x+k,y+84,52,224,'#51685e',185,170); g.fillStyle = 'rgba(0,0,0,.28)'; for(let i=0;i<20;i++) g.fillRect(x+k+7,y+94+i*10.500,38,3.5); } slab(x+104,y+318,176,16,'#d8cfbd'); streak(x+110,y+334,160); }
+  }
+  over(g,STAIN,W/2,.34); over(g,GRAIN,W/3,.24); over(h,GRAIN,W/3,kind==='glass' ? .02 : .10);
+  return {map:texture(col),normalMap:bumps(hi,1024,3.2),shine:texture(sh,false)};
+}
+// What stands behind the glass is worked out for every dot on the screen: a line of sight is followed into a box-shaped room
+export const ROOM = `
+float rnd1(float n){ return fract(sin(n*12.9898)*43758.5453); }
+vec3 insideOf(vec2 at,vec3 look,float id,float shop,out float lit){
+  vec3 d = vec3(look.x/4.,look.y/3.6,max(look.z,.02)/(shop>.5 ? 6. : 4.6)); vec3 p = vec3(at,0.);
+  float tx = ((d.x>0. ? 1. : 0.)-p.x)/(abs(d.x)<1e-4 ? 1e-4 : d.x), ty = ((d.y>0. ? 1. : 0.)-p.y)/(abs(d.y)<1e-4 ? 1e-4 : d.y), tz = 1./d.z, t = min(min(tx,ty),tz); vec3 q = p+d*t;
+  float a = rnd1(id), b = rnd1(id+3.7), c = rnd1(id+9.1); lit = shop>.5 ? 1. : step(.52,a);
+  vec3 paint = mix(vec3(.62,.52,.40),mix(vec3(.40,.50,.52),vec3(.66,.60,.52),c),b), k;
+  if(t==tz){ k = paint; float s = step(q.y,.34+.2*b)*step(.12+.3*c,q.x)*step(q.x,.5+.45*a); k = mix(k,vec3(.16,.10,.07)*(1.+b),s); if(shop>.5){ vec2 g = fract(q.xy*vec2(7.,6.)); k = mix(vec3(.10,.07,.05),.25+.75*vec3(rnd1(floor(q.x*7.)+floor(q.y*6.)*9.+id),rnd1(floor(q.x*7.)*3.+floor(q.y*6.)+id),.45),step(.16,g.x)*step(.22,g.y)*step(q.y,.8)); } else { vec2 r = abs(q.xy-vec2(.3+.4*c,.66)); k = mix(k,vec3(.25,.3,.34)+.3*c,step(r.x,.09)*step(r.y,.08)); } }
+  else if(t==ty){ if(d.y>0.){ k = vec3(.8); vec2 r = abs(q.xz-.5); k += vec3(3.2,2.8,2.1)*step(r.x,.16)*step(r.y,.1)*lit; } else k = mix(vec3(.23,.14,.08),vec3(.27,.26,.25),step(.5,c)); }
+  else k = paint*.78;
+  k *= mix(1.,.5,q.z);
+  float blind = b<.55 ? 0. : (b-.55)*1.6; if(shop<.5 && at.y>1.-blind){ k = vec3(.60,.55,.46)*(.8+.2*step(.35,fract(at.y*40.))); } // a blind let down part of the way
+  float cur = shop>.5 ? 0. : step(.45,c)*.09; if(min(fract(at.x*2.+.02),1.-fract(at.x*2.+.02))<cur*2.) k = mix(vec3(.55,.45,.38),vec3(.45,.5,.55),a)*(.7+.3*sin(at.x*160.)); // curtains
+  return k*mix(vec3(1.),mix(vec3(1.05,.70,.36),vec3(.85,.88,.9),step(.86,b)),lit)*(.75+.35*c);
+}
+`;
+
+// ---------- Ground ----------
+export function asphalt(PITCH){ const n = 2048, P = n/PITCH, c = canvas(n,n), hi = canvas(n,n), sh = canvas(1024,1024), g = c.getContext('2d'), h = hi.getContext('2d'), m = sh.getContext('2d'); g.fillStyle = '#5d5e60'; g.fillRect(0,0,n,n); h.fillStyle = '#909090'; h.fillRect(0,0,n,n); m.fillStyle = 'rgb(0,225,0)'; m.fillRect(0,0,1024,1024);
+  const strip = (x,z,w,d,f) => { for(const i of [0,n]) for(const j of [0,n]) for(const [a,b,p,q] of [[x,z,w,d],[z,x,d,w]]) f((a-p/2)*P+i,(b-q/2)*P+j,p*P,q*P); };
+  for(const x of [-4.6,-2.4,2.4,4.6]) for(let k=0;k<4;k++) strip(x+rr(-.1,.1),PITCH/2,rr(.4,1.1),PITCH,(a,b,w,q) => { g.fillStyle = 'rgba(28,28,30,.055)'; g.fillRect(a,b,w,q); }); // darker where wheels roll
+  for(let i=0;i<9;i++) strip(rr(-5,5),rr(8,PITCH-8),rr(1,3.4),rr(1.5,6),((k) => (a,b,w,q) => { g.fillStyle = k; g.fillRect(a,b,w,q); g.strokeStyle = 'rgba(20,20,22,.55)'; g.lineWidth = 3; g.strokeRect(a,b,w,q); })(`rgba(${rand()<.6 ? '38,38,41' : '120,120,122'},.28)`)); // repairs
+  over(g,STAIN,n/2,.26); over(g,GRAIN,n/8,.2); over(h,GRAIN,n/8,.35);
+  g.strokeStyle = 'rgba(22,22,24,.75)'; for(let i=0;i<16;i++){ g.lineWidth = rr(1,3); g.beginPath(); let x = rand()*n, y = rand()*n, a = rand()*6; g.moveTo(x,y); for(let k=0;k<16;k++){ a += rr(-.7,.7); g.lineTo(x += Math.cos(a)*16,y += Math.sin(a)*16); } g.stroke(); }
+  const worn = canvas(n,n), q = worn.getContext('2d'), line = (x,z,w,d,k) => strip(x,z,w,d,(a,b,u,v) => { q.fillStyle = k; q.fillRect(a,b,u,v); }); for(const x of [-.17,.17]) line(x,PITCH/2,.13,PITCH-21,'#d9a93a'); for(const x of [-6.4,6.4]) line(x,PITCH/2,.12,PITCH-21,'#d8d6cf'); for(const z of [8.6,PITCH-8.6]) for(let x=-5.8;x<6;x+=1.15) line(x,z,.6,2.6,'#dcdad2'); for(const s of [-1,1]) line(s*3.3,s>0 ? 11 : PITCH-11,5.6,.4,'#dcdad2');
+  q.globalCompositeOperation = 'destination-out'; { const d = STAIN.getContext('2d').getImageData(0,0,512,512), e = canvas(512,512), f = e.getContext('2d'), o = GRAIN.getContext('2d').getImageData(0,0,512,512).data; for(let i=0;i<d.data.length;i+=4) d.data[i+3] = Math.max(0,Math.min(210,(d.data[i]-118)*2+(o[i]-128)*1.6)); f.putImageData(d,0,0); for(let x=0;x<n;x+=512) for(let y=0;y<n;y+=512) q.drawImage(e,x,y); } g.globalAlpha = .9; g.drawImage(worn,0,0); g.globalAlpha = 1;
+  for(const [x,z] of [[1.6,17],[-2.6,31]]) strip(x,z,.9,.9,(a,b,w) => { const r = w/2; g.fillStyle = '#3a3938'; g.beginPath(); g.arc(a+r,b+r,r,0,7); g.fill(); g.strokeStyle = '#77736c'; g.lineWidth = 3; g.stroke(); g.lineWidth = 2; for(let i=-2;i<3;i++){ g.beginPath(); g.moveTo(a+r+i*7,b+6); g.lineTo(a+r+i*7,b+w-6); g.stroke(); } }); // manholes
+  over(m,STAIN,512,.5); return {map:texture(c),normalMap:bumps(hi,1024,1.5),roughnessMap:texture(sh,false)}; }
+export function paving(){ const n = 1024, c = canvas(n,n), hi = canvas(n,n), g = c.getContext('2d'), h = hi.getContext('2d'), k = n/6; for(let i=0;i<6;i++) for(let j=0;j<6;j++){ const v = rr(158,186)|0; g.fillStyle = `rgb(${v},${v-4},${v-12})`; g.fillRect(i*k,j*k,k,k); h.fillStyle = `rgb(${rr(145,160)|0},0,0)`; h.fillRect(i*k,j*k,k,k); } over(g,STAIN,n,.32); over(g,GRAIN,n/4,.2); for(let i=0;i<6;i++) for(const v of [0,1]){ const box = (q,s,w) => { q.fillStyle = s; v ? q.fillRect(i*k-w/2,0,w,n) : q.fillRect(0,i*k-w/2,n,w); }; box(g,'rgba(62,56,48,.7)',4); box(h,'#500000',6); } for(let i=0;i<40;i++){ g.fillStyle = `rgba(50,46,42,${rr(.1,.4)})`; g.beginPath(); g.arc(rand()*n,rand()*n,rr(2,5),0,7); g.fill(); } return {map:texture(c),normalMap:bumps(hi,512,2)}; }
+export function grass(){ const n = 1024, c = canvas(n,n), g = c.getContext('2d'); g.fillStyle = '#5c6f38'; g.fillRect(0,0,n,n); for(let i=0;i<26000;i++){ g.strokeStyle = `hsla(${rr(68,98)},${rr(24,46)}%,${rr(16,44)}%,.55)`; g.lineWidth = rr(1,2.2); const x = rand()*n, y = rand()*n, a = rr(-2.4,-.7), l = rr(6,17); g.beginPath(); g.moveTo(x,y); g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l); g.stroke(); } over(g,STAIN,n,.5); return texture(c); }
+export function gravel(){ const n = 512, c = canvas(n,n), g = c.getContext('2d'); g.fillStyle = '#a9a49b'; g.fillRect(0,0,n,n); over(g,GRAIN,n/2,.5); over(g,STAIN,n,.35); g.strokeStyle = 'rgba(40,38,36,.35)'; g.lineWidth = 3; g.strokeRect(0,0,n,n); return texture(c); }
+export function leaves(needles){ // a clump of leaves with holes between; the corner is plain white, for the trunk
+  const n = 256, c = canvas(n,n,g => { for(let i=0;i<(needles ? 420 : 230);i++){ const a = rand()*6.283, r = Math.sqrt(rand())*100, x = 128+Math.cos(a)*r, y = 128+Math.sin(a)*r, k = rr(.55,1.1)*(1.12-y/n*.45); g.fillStyle = `rgb(${215*k|0},${225*k|0},${190*k|0})`; g.save(); g.translate(x,y); g.rotate(needles ? rr(.9,2.2) : rand()*6.283); g.beginPath(); g.ellipse(0,0,needles ? rr(12,20) : rr(9,15),needles ? 1.8 : rr(4.5,7),0,0,7); g.fill(); g.restore(); } g.fillStyle = '#fff'; g.fillRect(0,n-22,22,22); }); const t = texture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
+export function farWall(){ const lit = canvas(256,512), e = lit.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0,0,256,512); const day = canvas(256,512,g => { g.fillStyle = '#b9b2a6'; g.fillRect(0,0,256,512); for(let y=0;y<32;y++) for(let x=0;x<16;x++){ const v = rr(50,120)|0; g.fillStyle = `rgb(${v},${v+14},${v+26})`; g.fillRect(x*16+3,y*16+4,10,9); if(rand()<.4){ e.fillStyle = of(['#ffcf86','#ffe0ac','#d9a860']); e.fillRect(x*16+3,y*16+4,10,9); } } over(g,STAIN,256,.3); }); return [texture(day),texture(lit)]; } // for the skyline far away
+export const softBox = () => texture(canvas(128,128,g => { g.filter = 'blur(9px)'; g.fillStyle = '#000'; g.fillRect(24,24,80,80); g.filter = 'none'; }));

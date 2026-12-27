@@ -1,7 +1,8 @@
 // The hero: one set of parts that is a car by day and a giant robot by night.
 // Every part knows two places: where it sits on the car, and which joint of the robot it hangs on. pose() puts it anywhere in between.
 import * as THREE from '../adventures/three.js';
-const real = typeof REAL!=='undefined' && REAL, V = (x,y,z) => new THREE.Vector3(x,y,z), lerp = (a,b,t) => a+(b-a)*t, clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+export const real = true; // Robo car always looks realistic; false brings back its cartoon look (then in walls, too)
+const V = (x,y,z) => new THREE.Vector3(x,y,z), lerp = (a,b,t) => a+(b-a)*t, clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 export const PAINTS = ['#ff7a1a','#19b3a6','#e5325a','#7a4fe0','#ffc21a','#3a7df0'];
 const steps = new THREE.DataTexture(new Uint8Array([130,130,130,255,205,205,205,255,255,255,255,255]),3,1); steps.minFilter = steps.magFilter = THREE.NearestFilter; steps.needsUpdate = true;
 export const skin = (o = {}) => real ? new THREE.MeshStandardMaterial({vertexColors:true,roughness:.38,metalness:.25,...o}) : new THREE.MeshToonMaterial({vertexColors:true,gradientMap:steps});

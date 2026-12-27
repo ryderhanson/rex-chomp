@@ -2,9 +2,9 @@
 // in the morning the city is put back together and the robot is a car again.
 // hero.js: the car that is also a robot. city.js: the city and how it breaks. sound.js: the sounds.
 import * as THREE from '../adventures/three.js';
-import {makeHero,PAINTS} from './hero.js?v=2';
-import {buildCity,HALF,PITCH,N,CH,nearStreet,hole} from './city.js?v=2';
-import * as snd from './sound.js?v=2';
+import {makeHero,PAINTS,real} from './hero.js?v=3';
+import {buildCity,HALF,PITCH,N,CH,nearStreet,hole} from './city.js?v=3';
+import * as snd from './sound.js?v=3';
 
 // ---------- Things to tweak ----------
 const DAY = 75, NIGHT = 75;      // seconds before it changes by itself (tapping the clock changes it at once)
@@ -18,7 +18,7 @@ const LEVEL = [null,{at:0},{at:60,name:'Power fists!'},{at:200,name:'Rockets!'},
 const LEVEL_SIZE = .045, LEVEL_SPEED = .035; // how much bigger and faster every level makes the robot
 const BATTERIES = 22;            // how many lie around at once
 
-const real = typeof REAL!=='undefined' && REAL, $ = i => document.getElementById(i), rnd = (a,b) => a+Math.random()*(b-a), clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t, wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
+const $ = i => document.getElementById(i), rnd = (a,b) => a+Math.random()*(b-a), clamp = (v,a,b) => Math.max(a,Math.min(b,v)), lerp = (a,b,t) => a+(b-a)*t, wrap = a => Math.atan2(Math.sin(a),Math.cos(a));
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const store = (k,v) => { try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } };
 
