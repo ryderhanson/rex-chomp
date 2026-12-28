@@ -1,0 +1,6 @@
+cutout.onnx: U2-Net (small version, "u2netp"), Copyright Xuebin Qin and others, Apache License 2.0
+https://github.com/xuebinqin/U-2-Net, in the ONNX form published by https://github.com/danielgatis/rembg (MIT License)
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+ONNX Runtime Web: see ../bricks/ears/LICENSES.txt
+Three.js: see ../adventures/three-LICENSE.txt
