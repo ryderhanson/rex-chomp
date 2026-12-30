@@ -17,7 +17,7 @@
    Nothing is loaded and no other website is contacted until Link.open. Then PeerJS's free server (0.peerjs.com) introduces the two devices,
    and after that the game goes straight from one to the other. */
 const Link = (() => {
-  const here = document.currentScript.src.replace(/link\.js.*$/, ''), GAMES = { hockey: 'hockey/', tanks: 'tanks/', lunch: 'lunch/', sumo: 'sumo/', rex: 'rex/?2', adventures: 'adventures/' }; // every game that can do this, and where it is
+  const here = document.currentScript.src.replace(/link\.js.*$/, ''), GAMES = { hockey: 'hockey/', tanks: 'tanks/', lunch: 'lunch/', sumo: 'sumo/', rex: 'rex/?2', adventures: 'adventures/', snap: 'snap/' }; // every game that can do this, and where it is
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' /* no I, O, 0 or 1: they look alike */, LONG = 8, SERVER = '0.peerjs.com', GONE = 2500; // GONE = silence, in thousandths of a second, before the game stands still
   const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(v => ABC[v % 32]).join('');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { } return null; };

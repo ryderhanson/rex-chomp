@@ -1,9 +1,10 @@
 // Snap world: walk around floating islands, dig, put blocks down, and turn photos into things made of blocks.
 import * as T from '../adventures/three.js';
-import {W,H,K,cells,get,at,inside,grow,ground,START,pack,unpack,makeMaterial,mesh,chunks,colorOf} from './world.js?v=1';
-import {warm,cutOut,picture,sculpt,turned} from './photo.js?v=1';
-import {friends} from './friends.js?v=1';
-import * as snd from './sound.js?v=1';
+import {W,H,K,cells,get,at,inside,grow,ground,START,pack,unpack,makeMaterial,mesh,chunks,colorOf} from './world.js?v=2';
+import {warm,cutOut,picture,sculpt,turned} from './photo.js?v=2';
+import {friends} from './friends.js?v=2';
+import {person,COATS} from './people.js?v=2';
+import * as snd from './sound.js?v=2';
 
 // ---------- Numbers to play with ----------
 const WALK = 6, FLY = 10, GRAVITY = 24, JUMP = 9.2, REACH = 14;     // blocks per second; REACH in blocks
@@ -13,11 +14,20 @@ const SHELF = 24, UNDOS = 40;                                       // how many 
 const TOOLS = ['dig',K.moss,K.clay,K.rock,K.plank,K.crystal,K.cloud,K.red,K.orange,K.yellow,K.green,K.blue,K.purple,K.white,K.black];
 
 const $ = i => document.getElementById(i), real = REAL, clamp = (v,a,b) => Math.max(a,Math.min(b,v)), body = document.body, play = snd.play;
-const renderer = new T.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'}), scene = new T.Scene(), cam = new T.PerspectiveCamera(68,1,.08,420); cam.rotation.order = 'YXZ';
+const renderer = new T.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'}), scene = new T.Scene();
 const FOG = new T.Color(real ? 0xc3d0d8 : 0xffd9c8), mats = makeMaterial(real,Math.min(4,renderer.capabilities.getMaxAnisotropy())); for(const m of [mats.solid,mats.ghost]) m.uniforms.fog.value = FOG;
 scene.add(new T.HemisphereLight(0xffffff,0xb9a8d8,2.1)); const sun = new T.DirectionalLight(0xfff0d8,1.6); sun.position.set(3,5,2); scene.add(sun);
 let dpr = Math.min(2,devicePixelRatio||1);
-function resize(){ renderer.setPixelRatio(dpr); renderer.setSize(innerWidth,innerHeight,false); cam.aspect = innerWidth/innerHeight; cam.fov = cam.aspect>1 ? 64 : 78; cam.updateProjectionMatrix(); } addEventListener('resize',resize); resize();
+
+// ---------- Players: each has a view (cam), a part of the screen (el, box) with its own buttons, and its own tool, steps back and photo shape ----------
+const NONE = {id:null,x:0,y:0}, people = [0,1].map(i => { const el = $('pane').content.firstElementChild.cloneNode(true); $('panes').append(el); const cam = new T.PerspectiveCamera(68,1,.08,420); cam.rotation.order = 'YXZ';
+  return {i,el,cam,q:c => el.querySelector('.'+c),box:{x:0,y:0,w:1,h:1},x:START[0]+i*2,y:START[1],z:START[2],vy:0,floor:false,safe:null,yaw:0,pitch:-.08,fly:false,tool:0,undo:[],ghost:null,job:null,up:false,stepUp:0,stick:{...NONE},look:{...NONE},sayT:0}; });
+let two = false, here = [people[0]];            // here = the players on this screen; with two screens the other one is only shown
+const both = () => two || Link.on ? people : [people[0]], other = p => both().find(o => o!==p);
+function resize(){ renderer.setPixelRatio(dpr); renderer.setSize(innerWidth,innerHeight,false); const wide = innerWidth>innerHeight, n = here.length;
+  people.forEach(p => { const k = here.indexOf(p); p.el.hidden = k<0; if(k<0) return; const w = wide ? innerWidth/n : innerWidth, h = wide ? innerHeight : innerHeight/n; p.box = {x:wide ? k*w : 0,y:wide ? 0 : k*h,w,h}; p.el.style.cssText = `left:${p.box.x}px;top:${p.box.y}px;width:${w}px;height:${h}px`; p.cam.aspect = w/h; p.cam.fov = w>h ? 64 : 78; p.cam.updateProjectionMatrix(); });
+  here[0].q('ptop').prepend($('back')); here[n-1].q('ptop').append($('who'),$('snd')); document.body.classList.toggle('split',n>1); document.body.classList.toggle('wide',wide); } addEventListener('resize',resize); resize();
+const letGo = () => { for(const p of people){ Object.assign(p.stick,NONE); Object.assign(p.look,NONE); p.up = false; p.q('stick').style.opacity = 0; } };
 
 // ---------- Sky: a soft evening color, a big sun and a sea of clouds under the islands ----------
 const dome = new T.Mesh(new T.SphereGeometry(380,32,20),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{a:{value:new T.Color(real ? 0x4f86b8 : 0x5b8df0)},b:{value:new T.Color(real ? 0xd7e2e6 : 0xffd3c4)},c:{value:new T.Color(real ? 0x93abbd : 0xc7a8ee)}},
@@ -31,59 +41,69 @@ const db = new Promise(ok => { try{ const r = indexedDB.open('snapworld',1); r.o
 const load = async k => { const d = await db; return d && new Promise(ok => { const r = d.transaction('all').objectStore('all').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }); };
 const store = async (k,v) => { const d = await db; if(d) try{ d.transaction('all','readwrite').objectStore('all').put(v,k); }catch(e){} };
 let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout(saveNow,900); };
-function saveNow(){ clearTimeout(saving); saving = 0; store('world',pack()); store('me',{x:me.x,y:me.y,z:me.z,yaw,pitch,fly}); }
+const guest = () => Link.on && Link.me===1; // a guest plays in the other device's world, so its own saved world is left alone
+function saveNow(){ clearTimeout(saving); saving = 0; if(guest() || syncing) return; store('world',pack()); for(const p of here) store(p.i ? 'me2' : 'me',{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,fly:p.fly}); }
 addEventListener('pagehide',() => { rush(); saveNow(); }); document.addEventListener('visibilitychange',() => { if(document.hidden){ rush(); saveNow(); } });
 
 // ---------- Start ----------
-const me = {x:START[0],y:START[1],z:START[2],vy:0,floor:false,safe:null}; let yaw = 0, pitch = -.08, fly = false, tool = 0, things = [], undo = [];
-const saved = await load('world'); if(!(saved && unpack(saved))) grow(); else { const m = await load('me'); if(m && inside(m.x|0,Math.min(H-1,Math.max(0,m.y|0)),m.z|0)){ Object.assign(me,{x:m.x,y:m.y,z:m.z}); yaw = m.yaw; pitch = m.pitch; fly = !!m.fly; } }
-things = await load('things') || [];
-const land = chunks(scene,mats.solid,real); land.all(); if(!saved) me.y = ground(me.x|0,me.z|0)+1; freeMe();
-const pips = friends(scene,real);
+let things = [];
+const place = (p,m) => { if(m && inside(m.x|0,Math.min(H-1,Math.max(0,m.y|0)),m.z|0)) Object.assign(p,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,fly:!!m.fly}); else atStart(p); p.vy = 0; freeMe(p); };
+const atStart = p => { p.x = START[0]+p.i*2; p.z = START[2]; p.y = ground(p.x|0,p.z|0)+1; p.vy = 0; p.yaw = 0; p.pitch = -.08; };
+const land = chunks(scene,mats.solid,real);
+async function ownWorld(){ const saved = await load('world'); if(!(saved && unpack(saved))) grow(); land.all(); place(people[0],await load('me')); place(people[1],await load('me2')); for(const p of people) clearUndo(p); }
+await ownWorld(); things = await load('things') || [];
+const pips = friends(scene,real); for(const p of people) p.body = person(scene,p.i,real);
 
 // ---------- Moving about ----------
 const R = .3, TALL = 1.7, EYE = 1.5, solid = (x,y,z) => { for(let a=Math.floor(x-R);a<=Math.floor(x+R);a++) for(let c=Math.floor(z-R);c<=Math.floor(z+R);c++) for(let b=Math.floor(y);b<=Math.floor(y+TALL);b++) if(get(a,b,c)) return true; return false; };
-function freeMe(){ let n = 0; while(solidAt(me.x,me.y,me.z) && n++<H) me.y = Math.floor(me.y)+1; } function solidAt(x,y,z){ return [-.3,.3].some(a => [-.3,.3].some(c => [0,.9,1.7].some(b => get(Math.floor(x+a),Math.floor(y+b+.001),Math.floor(z+c))))); }
-const stick = {id:null,x:0,y:0,ox:0,oy:0}, keys = {}; let up = false, hopped = 0, stepUp = 0;
-function move(dt){
-  let f = -stick.y+(keys.w||keys.arrowup ? 1 : 0)-(keys.s||keys.arrowdown ? 1 : 0), r = stick.x+(keys.d ? 1 : 0)-(keys.a ? 1 : 0); const L = Math.hypot(f,r); if(L>1){ f /= L; r /= L; } if(keys.arrowleft) yaw += dt*2; if(keys.arrowright) yaw -= dt*2;
-  const s = fly ? FLY : WALK, sy = Math.sin(yaw), cy = Math.cos(yaw), cp = fly ? Math.cos(pitch) : 1, vx = (-sy*f*cp+cy*r)*s, vz = (-cy*f*cp-sy*r)*s, jump = up||keys[' '];
-  if(fly) me.vy = Math.sin(pitch)*f*s*(Math.abs(pitch)>.25 ? 1 : 0)+(jump ? 7 : 0); else { me.vy = Math.max(-30,me.vy-GRAVITY*dt); if(jump && me.floor){ me.vy = JUMP; me.floor = false; play('hop'); } }
+function freeMe(me){ let n = 0; while(solidAt(me.x,me.y,me.z) && n++<H) me.y = Math.floor(me.y)+1; } function solidAt(x,y,z){ return [-.3,.3].some(a => [-.3,.3].some(c => [0,.9,1.7].some(b => get(Math.floor(x+a),Math.floor(y+b+.001),Math.floor(z+c))))); }
+const keys = {};
+function move(me,dt){ const stick = me.stick, k = me===here[0] ? keys : {}, fly = me.fly;
+  let f = -stick.y+(k.w||k.arrowup ? 1 : 0)-(k.s||k.arrowdown ? 1 : 0), r = stick.x+(k.d ? 1 : 0)-(k.a ? 1 : 0); const L = Math.hypot(f,r); if(L>1){ f /= L; r /= L; } if(k.arrowleft) me.yaw += dt*2; if(k.arrowright) me.yaw -= dt*2;
+  const s = fly ? FLY : WALK, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = fly ? Math.cos(me.pitch) : 1, vx = (-sy*f*cp+cy*r)*s, vz = (-cy*f*cp-sy*r)*s, jump = me.up||k[' '];
+  if(fly) me.vy = Math.sin(me.pitch)*f*s*(Math.abs(me.pitch)>.25 ? 1 : 0)+(jump ? 7 : 0); else { me.vy = Math.max(-30,me.vy-GRAVITY*dt); if(jump && me.floor){ me.vy = JUMP; me.floor = false; play('hop'); } }
   const n = Math.ceil(Math.max(Math.abs(vx),Math.abs(vz),Math.abs(me.vy))*dt/.25)||1, d = dt/n;
   for(let i=0;i<n;i++){
-    for(const [ax,v] of [['x',vx],['z',vz]]){ const was = me[ax]; me[ax] = clamp(was+v*d,.5,W-.5); if(solid(me.x,me.y,me.z)){ const y = Math.floor(me.y+.01)+1.001; if((me.floor||fly||me.vy<0) && !solid(me.x,y,me.z) && (me.floor||fly)){ stepUp += me.y-y; me.y = y; } else me[ax] = was; } }
+    for(const [ax,v] of [['x',vx],['z',vz]]){ const was = me[ax]; me[ax] = clamp(was+v*d,.5,W-.5); if(solid(me.x,me.y,me.z)){ const y = Math.floor(me.y+.01)+1.001; if((me.floor||fly||me.vy<0) && !solid(me.x,y,me.z) && (me.floor||fly)){ me.stepUp += me.y-y; me.y = y; } else me[ax] = was; } }
     const y = me.y; me.y += me.vy*d; me.floor = false; if(solid(me.x,me.y,me.z)){ if(me.vy<=0){ me.y = Math.floor(y+.001)+.001; if(solid(me.x,me.y,me.z)) me.y = y; const under = get(Math.floor(me.x),Math.floor(me.y-.5),Math.floor(me.z)); if(under===K.cloud && me.vy<-9 && !fly){ me.vy = Math.min(17,-me.vy*.95+3); play('boing'); } else { me.vy = 0; me.floor = true; } } else { me.y = y; me.vy = 0; } }
     if(me.y>H+12){ me.y = H+12; }
   }
   if(me.floor && !fly && Math.random()<.2) me.safe = [me.x,me.y,me.z];
-  if(me.y<-9){ const p = me.safe||START; me.x = p[0]; me.z = p[2]; me.y = Math.max(ground(me.x|0,me.z|0)+1,p[1])+7; me.vy = 0; play('back'); say('Whoosh! Back up you go!'); }
-  stepUp *= Math.exp(-dt*12); cam.position.set(me.x,me.y+EYE+stepUp,me.z); cam.rotation.set(pitch,yaw,0);
+  if(me.y<-9){ const p = me.safe||START; me.x = p[0]; me.z = p[2]; me.y = Math.max(ground(me.x|0,me.z|0)+1,p[1])+7; me.vy = 0; play('back'); say(me,'Whoosh! Back up you go!'); }
+  me.stepUp *= Math.exp(-dt*12); me.cam.position.set(me.x,me.y+EYE+me.stepUp,me.z); me.cam.rotation.set(me.pitch,me.yaw,0);
 }
 
 // ---------- Fingers: left side walks, the rest looks around, a tap uses the tool, holding still keeps using it ----------
-const gl = $('gl'), look = {id:null}, ray = new T.Raycaster(), v2 = new T.Vector2();
-gl.addEventListener('pointerdown',e => { snd.wake(); e.preventDefault(); try{ gl.setPointerCapture(e.pointerId); }catch(_){} const p = {x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,t:performance.now(),moved:false,again:0};
-  if(e.clientX<innerWidth*.36 && e.clientY>innerHeight*.34 && stick.id===null && e.pointerType!=='mouse'){ Object.assign(stick,{id:e.pointerId,ox:p.x,oy:p.y,x:0,y:0,t:p.t,moved:false}); $('stick').style.cssText = `left:${p.x}px;top:${p.y}px;opacity:0`; $('stick').firstElementChild.style.transform = ''; } else if(look.id===null) Object.assign(look,p,{id:e.pointerId}); });
-gl.addEventListener('pointermove',e => {
-  if(e.pointerId===stick.id){ const M = 56; let x = e.clientX-stick.ox, y = e.clientY-stick.oy, l = Math.hypot(x,y); if(l>10) stick.moved = true; if(!stick.moved) return; if(l>M){ x *= M/l; y *= M/l; } stick.x = x/M; stick.y = y/M; $('stick').style.opacity = 1; $('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; }
-  if(e.pointerId===look.id){ if(Math.hypot(e.clientX-look.ox,e.clientY-look.oy)>12) look.moved = true; if(look.moved){ const k = 3.4/Math.min(1000,Math.max(innerWidth,innerHeight)); yaw += (e.clientX-look.x)*k; pitch = clamp(pitch+(e.clientY-look.y)*k,-1.5,1.5); } look.x = e.clientX; look.y = e.clientY; } });
-function lift(e){ const now = performance.now();
-  if(e.pointerId===stick.id){ if(!stick.moved && now-stick.t<450 && e.type==='pointerup') use(e.clientX,e.clientY); stick.id = null; stick.x = stick.y = 0; $('stick').style.opacity = 0; }
-  if(e.pointerId===look.id){ if(!look.moved && !look.again && e.type==='pointerup') use(e.clientX,e.clientY); look.id = null; } }
+const gl = $('gl'), ray = new T.Raycaster(), v2 = new T.Vector2(), whose = e => here.find(({box:b}) => e.clientX>=b.x && e.clientX<b.x+b.w && e.clientY>=b.y && e.clientY<b.y+b.h), holding = (k,id) => here.find(p => p[k].id===id);
+gl.addEventListener('pointerdown',e => { snd.wake(); e.preventDefault(); const o = whose(e); if(!o) return; try{ gl.setPointerCapture(e.pointerId); }catch(_){} const {stick,look,box} = o, p = {x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY,t:performance.now(),moved:false,again:0};
+  if(p.x-box.x<box.w*.36 && p.y-box.y>box.h*.34 && stick.id===null && e.pointerType!=='mouse'){ Object.assign(stick,{id:e.pointerId,ox:p.x,oy:p.y,x:0,y:0,t:p.t,moved:false}); const st = o.q('stick'); st.style.cssText = `left:${p.x-box.x}px;top:${p.y-box.y}px;opacity:0`; st.firstElementChild.style.transform = ''; } else if(look.id===null) Object.assign(look,p,{id:e.pointerId}); });
+gl.addEventListener('pointermove',e => { let o;
+  if(o = holding('stick',e.pointerId)){ const stick = o.stick, M = 56; let x = e.clientX-stick.ox, y = e.clientY-stick.oy, l = Math.hypot(x,y); if(l>10) stick.moved = true; if(!stick.moved) return; if(l>M){ x *= M/l; y *= M/l; } stick.x = x/M; stick.y = y/M; o.q('stick').style.opacity = 1; o.q('stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; }
+  if(o = holding('look',e.pointerId)){ const look = o.look; if(Math.hypot(e.clientX-look.ox,e.clientY-look.oy)>12) look.moved = true; if(look.moved){ const k = 3.4/Math.min(1000,Math.max(o.box.w,o.box.h)); o.yaw += (e.clientX-look.x)*k; o.pitch = clamp(o.pitch+(e.clientY-look.y)*k,-1.5,1.5); } look.x = e.clientX; look.y = e.clientY; } });
+function lift(e){ const now = performance.now(); let o;
+  if(o = holding('stick',e.pointerId)){ const stick = o.stick; if(!stick.moved && now-stick.t<450 && e.type==='pointerup') use(o,e.clientX,e.clientY); stick.id = null; stick.x = stick.y = 0; o.q('stick').style.opacity = 0; }
+  if(o = holding('look',e.pointerId)){ const look = o.look; if(!look.moved && !look.again && e.type==='pointerup') use(o,e.clientX,e.clientY); look.id = null; } }
 gl.addEventListener('pointerup',lift); gl.addEventListener('pointercancel',lift); addEventListener('contextmenu',e => e.preventDefault()); for(const n of ['touchstart','touchmove','gesturestart']) gl.addEventListener(n,e => e.preventDefault(),{passive:false});
-addEventListener('keydown',e => { keys[e.key.toLowerCase()] = true; }); addEventListener('keyup',e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur',() => { for(const k in keys) keys[k] = false; up = false; });
+addEventListener('keydown',e => { keys[e.key.toLowerCase()] = true; }); addEventListener('keyup',e => { keys[e.key.toLowerCase()] = false; }); addEventListener('blur',() => { for(const k in keys) keys[k] = false; for(const p of people) p.up = false; });
 function hit(){ // the first block along the ray, and the empty spot in front of it
   const o = ray.ray.origin, d = ray.ray.direction, p = [Math.floor(o.x),Math.floor(o.y),Math.floor(o.z)], q = [o.x,o.y,o.z], v = [d.x,d.y,d.z], s = v.map(Math.sign), dt = v.map(a => Math.abs(1/a)), t = v.map((a,i) => a>0 ? (p[i]+1-q[i])*dt[i] : a<0 ? (q[i]-p[i])*dt[i] : 1e9); let far = 0, last = null;
   while(far<REACH){ if(get(...p)) return {p:[...p],before:last,far}; last = [...p]; const i = t[0]<t[1] ? (t[0]<t[2] ? 0 : 2) : (t[1]<t[2] ? 1 : 2); far = t[i]; t[i] += dt[i]; p[i] += s[i]; } return null;
 }
-function use(x,y,again){
-  v2.set(x/innerWidth*2-1,1-y/innerHeight*2); ray.setFromCamera(v2,cam); const h = hit(), pal = !again && pips.tapped(ray.ray); if(pal && (!h || pal.far<h.far+1)) return pips.cheer(pal.f); if(!h || ghost) return;
-  if(TOOLS[tool]==='dig'){ const [a,b,c] = h.p, v = get(a,b,c); land.set(a,b,c,0); remember([[at(a,b,c),v]]); crumbs(a+.5,b+.5,c+.5,v,9); play('dig'); }
-  else { const p = h.before; if(!p || !inside(...p)) return; const v = TOOLS[tool]; land.set(...p,v); if(solid(me.x,me.y,me.z)){ if(!solid(me.x,p[1]+1.001,me.z) && p[1]+1-me.y<=1.1){ stepUp += me.y-p[1]-1; me.y = p[1]+1.001; } else { land.set(...p,0); play('no'); return; } } remember([[at(...p),0]]); crumbs(p[0]+.5,p[1]+.5,p[2]+.5,v,4); play('put'); }
-  save();
+function use(p,x,y,again){ if(syncing) return;
+  v2.set((x-p.box.x)/p.box.w*2-1,1-(y-p.box.y)/p.box.h*2); p.cam.updateMatrixWorld(); ray.setFromCamera(v2,p.cam); const h = hit(), pal = !again && pips.tapped(ray.ray); if(pal && (!h || pal.far<h.far+1)){ pips.cheer(pal.f); tell({cheer:pips.all.indexOf(pal.f)}); return; } if(!h || p.ghost) return;
+  if(TOOLS[p.tool]==='dig') change(p,[[at(...h.p),0]],'dig');
+  else { const b = h.before; if(!b || !inside(...b)) return; const v = TOOLS[p.tool], i = at(...b), was = cells[i]; cells[i] = v; // nobody may get stuck in a block; standing right there lifts you onto it
+    for(const o of both()) if(solid(o.x,o.y,o.z)){ const y = b[1]+1.001; if(o===p && !solid(o.x,y,o.z) && y-o.y<=1.1){ o.stepUp += o.y-y; o.y = y; } else { cells[i] = was; play('no'); return; } } cells[i] = was; change(p,[[i,v]],'put'); }
 }
-function remember(list){ undo.push(list); if(undo.length>UNDOS) undo.shift(); $('undo').disabled = false; }
-$('undo').onclick = () => { if(job) return; const l = undo.pop(); if(!l) return; for(const [i,v] of l){ const x = i%W, z = (i/W|0)%W, y = i/W/W|0; land.set(x,y,z,v); } freeMe(); play('back'); $('undo').disabled = !undo.length; save(); };
+// ---------- Every change to the world goes through here: list = [[cell, new block], ...] ----------
+const spot = i => [i%W,i/W/W|0,(i/W|0)%W];
+function change(p,list,how,step){ const u = step || []; for(const [i,v] of list) if(cells[i]!==v) u.push([i,cells[i],v]); if(!step && how!=='undo'){ p.undo.push(u); if(p.undo.length>UNDOS) p.undo.shift(); p.q('undo').disabled = false; }
+  effect(list,how); p.body.wave(); apply(list); if(Link.on) for(let i=0;i<list.length;i+=600) tell({e:list.slice(i,i+600).flat(),how:i ? '' : how}); save(); }
+function apply(list){ for(const [i,v] of list) if(cells[i]!==v){ const [x,y,z] = spot(i); land.set(x,y,z,v); } }
+function effect(list,how){ if(!list.length) return; const [i,v] = list[0], [x,y,z] = spot(i); if(how==='dig'){ crumbs(x+.5,y+.5,z+.5,cells[i]||v,9); play('dig'); } if(how==='put'){ crumbs(x+.5,y+.5,z+.5,v,4); play('put'); } if(how==='undo') play('back');
+  if(how?.[0]==='L'){ play('layer',+how.slice(1)); for(let k=0;k<Math.min(14,list.length);k++){ const [j,c] = list[Math.random()*list.length|0], [a,b,d] = spot(j); if(c) bitAt(a+.5,b+3.5,d+.5,c,{vy:-9,g:10,s:.8,life:.28}); } } }
+function clearUndo(p){ p.undo = []; p.q('undo').disabled = true; }
+function undo(p){ if(p.job || syncing) return; const l = p.undo.pop(); if(!l) return; change(p,l.filter(([i,,now]) => cells[i]===now).map(([i,was]) => [i,was]),'undo'); here.forEach(freeMe); p.q('undo').disabled = !p.undo.length; } // blocks the other player has changed since stay as they are
 
 // ---------- Little flying blocks ----------
 const BITS = 240, bits = new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),BITS), bit = Array.from({length:BITS},() => ({life:0})), o3 = new T.Object3D(), c3 = new T.Color(); let nextBit = 0; bits.frustumCulled = false; for(let i=0;i<BITS;i++) bits.setColorAt(i,c3.set(0xffffff)); scene.add(bits);
@@ -92,57 +112,94 @@ const crumbs = (x,y,z,v,n) => { for(let i=0;i<n;i++) bitAt(x,y,z,v,{vx:(Math.ran
 function fly3(dt){ for(let i=0;i<BITS;i++){ const b = bit[i]; if(b.life>0){ b.life -= dt; b.vy -= b.g*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; o3.position.set(b.x,b.y,b.z); o3.rotation.set(b.spin*b.life*2,b.spin,0); o3.scale.setScalar(b.life>0 ? b.s : 0); } else o3.scale.setScalar(0); o3.updateMatrix(); bits.setMatrixAt(i,o3.matrix); } bits.instanceMatrix.needsUpdate = true; }
 
 // ---------- A photo standing in the world as a see-through shape, waiting for "Build it!" ----------
-let ghost = null, job = null;
-async function hold(thing){ const img = await picture(thing.url); ghost = {thing,img,size:1,round:!thing.whole,turn:0,mesh:null}; body.classList.add('placing'); reshape(); say(thing.whole ? 'I could not find one thing, so here is the whole picture!' : 'Where shall we build it?'); }
-function reshape(){ const g = ghost; g.base = sculpt(g.img,SIZES[g.size],g.round); if(!g.base){ drop(); say('Hmm, try another photo!'); return; } g.key = ''; $('size').dataset.n = g.size; $('shape').dataset.n = g.round ? 1 : 0; aim(); pitch = clamp(Math.atan2(g.y+g.base.h*.45-me.y-EYE,g.far),-.3,.7); }
-function aim(){ // it stands in front of you with its face towards you; hills and trees in its way will be cleared
-  const g = ghost, q = Math.round(yaw/(Math.PI/2))+g.turn & 3; if(g.key!==q+'' || !g.mesh){ g.key = q+''; g.now = turned(g.base,q); const s = g.now; g.mesh?.geometry.dispose(); g.mesh ||= new T.Mesh(new T.BufferGeometry(),mats.ghost); const old = g.mesh.geometry; g.mesh.geometry = mesh(s.at,() => 1,0,s.w,s.h,0,s.d,real); old.dispose(); scene.add(g.mesh);
+async function hold(p,thing){ const img = await picture(thing.url); drop(p); p.ghost = {thing,img,size:1,round:!thing.whole,turn:0,mesh:null}; p.el.classList.add('placing'); reshape(p); if(p.ghost) say(p,thing.whole ? 'I could not find one thing, so here is the whole picture!' : 'Where shall we build it?'); }
+function reshape(p){ const g = p.ghost; g.base = sculpt(g.img,SIZES[g.size],g.round); if(!g.base){ drop(p); say(p,'Hmm, try another photo!'); return; } g.key = ''; p.q('size').dataset.n = g.size; p.q('shape').dataset.n = g.round ? 1 : 0; aim(p); p.pitch = clamp(Math.atan2(g.y+g.base.h*.45-p.y-EYE,g.far),-.3,.7); }
+function aim(me){ // it stands in front of you with its face towards you; hills and trees in its way will be cleared
+  const g = me.ghost, q = Math.round(me.yaw/(Math.PI/2))+g.turn & 3; if(g.key!==q+'' || !g.mesh){ g.key = q+''; g.now = turned(g.base,q); const s = g.now; g.mesh ||= new T.Mesh(new T.BufferGeometry(),mats.ghost); const old = g.mesh.geometry; g.mesh.geometry = mesh(s.at,() => 1,0,s.w,s.h,0,s.d,real); old.dispose(); scene.add(g.mesh);
     g.feet = []; for(let y=0;y<Math.min(2,s.h);y++) for(let x=0;x<s.w;x++) for(let z=0;z<s.d;z++) if(s.at(x,y,z)) g.feet.push([x,z]); }
-  const s = g.now, sy = Math.sin(yaw), cy = Math.cos(yaw), far = 4+(Math.abs(sy)*s.w+Math.abs(cy)*s.d)/2+Math.max(s.w,s.h)*.7; g.far = far; g.x = clamp(Math.round(me.x-sy*far-s.w/2),0,W-s.w); g.z = clamp(Math.round(me.z-cy*far-s.d/2),0,W-s.d);
+  const s = g.now, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), far = 4+(Math.abs(sy)*s.w+Math.abs(cy)*s.d)/2+Math.max(s.w,s.h)*.7; g.far = far; g.x = clamp(Math.round(me.x-sy*far-s.w/2),0,W-s.w); g.z = clamp(Math.round(me.z-cy*far-s.d/2),0,W-s.d);
   const under = g.feet.map(([a,b]) => floorAt(g.x+a,g.z+b)+1).sort((a,b) => a-b); let y = under[under.length>>1]; if(!y) y = clamp(Math.round(me.y),1,H); g.y = clamp(y,0,H-s.h); g.mesh.position.set(g.x,g.y,g.z);
 }
 const PLANTS = [0,K.bark,K.gold,K.pink,K.teal]; function floorAt(x,z){ let y = ground(x,z); while(y>=0 && PLANTS.includes(get(x,y,z))) y--; return y; }
-function drop(){ if(ghost?.mesh){ scene.remove(ghost.mesh); ghost.mesh.geometry.dispose(); } ghost = null; body.classList.remove('placing'); }
-$('size').onclick = () => { if(!ghost) return; ghost.size = (ghost.size+1)%3; play('tap'); reshape(); }; $('shape').onclick = () => { if(!ghost) return; ghost.round = !ghost.round; play('tap'); reshape(); }; $('spin').onclick = () => { if(!ghost) return; ghost.turn++; play('tap'); aim(); }; $('nope').onclick = () => { play('tap'); drop(); };
-$('build').onclick = () => { if(!ghost) return; const g = ghost, s = g.now, layers = [], was = []; for(let y=0;y<s.h;y++){ const l = []; for(let z=0;z<s.d;z++) for(let x=0;x<s.w;x++){ const v = s.at(x,y,z); if(v){ const p = [g.x+x,g.y+y,g.z+z]; l.push([...p,v]); was.push([at(...p),get(...p)]); } else { const p = [g.x+x,g.y+y,g.z+z], o = get(...p); if(o && o<K.crystal){ l.push([...p,0]); was.push([at(...p),o]); } } } layers.push(l); }
-  remember(was); job = {layers,n:0,t:0,total:layers.length,x:g.x+s.w/2,z:g.z+s.d/2,r:Math.max(s.w,s.d)/2+3}; const t = g.thing; things = [t,...things.filter(o => o.url!==t.url)].slice(0,SHELF); store('things',things); drop(); say('Here it comes!'); body.classList.add('building'); };
-function lay(quiet){ const l = job.layers[job.n++]; for(const [x,y,z,v] of l) land.set(x,y,z,v); if(!quiet){ play('layer',job.n/job.total); for(let i=0;i<Math.min(14,l.length);i++){ const [x,y,z,v] = l[Math.random()*l.length|0]; if(v) bitAt(x+.5,y+3.5,z+.5,v,{vy:-9,g:10,s:.8,life:.28}); } }
-  if(job.n>=job.total){ const j = job; job = null; body.classList.remove('building'); freeMe(); save(); if(!quiet){ play('done'); say('Ta-da!'); pips.party(j.x,j.z,j.r); } } }
-function rush(){ while(job) lay(true); }
+function drop(p){ if(p.ghost?.mesh){ scene.remove(p.ghost.mesh); p.ghost.mesh.geometry.dispose(); } p.ghost = null; p.el.classList.remove('placing'); }
+function build(p){ if(!p.ghost || syncing) return; const g = p.ghost, s = g.now, layers = []; for(let y=0;y<s.h;y++){ const l = []; for(let z=0;z<s.d;z++) for(let x=0;x<s.w;x++){ const v = s.at(x,y,z), i = at(g.x+x,g.y+y,g.z+z); if(v) l.push([i,v]); else if(cells[i] && cells[i]<K.crystal) l.push([i,0]); } layers.push(l); }
+  const u = []; p.undo.push(u); if(p.undo.length>UNDOS) p.undo.shift(); p.q('undo').disabled = false; p.job = {layers,u,n:0,t:0,total:layers.length,x:g.x+s.w/2,z:g.z+s.d/2,r:Math.max(s.w,s.d)/2+3}; const t = g.thing; things = [t,...things.filter(o => o.url!==t.url)].slice(0,SHELF); store('things',things); drop(p); say(p,'Here it comes!'); p.el.classList.add('building'); }
+function lay(p,quiet){ const job = p.job; job.n++; change(p,job.layers[job.n-1],quiet ? '' : 'L'+(job.n/job.total).toFixed(2),job.u);
+  if(job.n>=job.total){ p.job = null; p.el.classList.remove('building'); here.forEach(freeMe); if(!quiet){ done(job); say(p,'Ta-da!'); tell({done:[job.x,job.z,job.r]}); } } }
+const done = j => { play('done'); if(!guest()) pips.party(j.x,j.z,j.r); };
+function rush(){ for(const p of people) while(p.job) lay(p,true); }
 
 // ---------- The camera ----------
-let stream = null, busy = false; const video = $('video');
-async function openCam(){ play('tap'); warm(); body.classList.add('camera'); $('camsay').textContent = 'Put one thing in the middle!'; $('frozen').hidden = true; stopCam(); try{ const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:960}},audio:false}); if(!body.classList.contains('camera')){ s.getTracks().forEach(t => t.stop()); return; } stream = s; video.srcObject = s; await video.play(); body.classList.add('live'); }catch(e){ console.warn('camera:',e.name); body.classList.remove('live'); $('camsay').textContent = 'Tap the big button to take a photo!'; } }
+let stream = null, busy = false, camFor = people[0]; const video = $('video');
+async function openCam(p){ camFor = p; letGo(); play('tap'); warm(); body.classList.add('camera'); $('camsay').textContent = 'Put one thing in the middle!'; $('frozen').hidden = true; stopCam(); try{ const s = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:960}},audio:false}); if(!body.classList.contains('camera')){ s.getTracks().forEach(t => t.stop()); return; } stream = s; video.srcObject = s; await video.play(); body.classList.add('live'); }catch(e){ console.warn('camera:',e.name); body.classList.remove('live'); $('camsay').textContent = 'Tap the big button to take a photo!'; } }
 function stopCam(){ stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; body.classList.remove('live'); }
 function closeCam(){ stopCam(); busy = false; body.classList.remove('camera','thinking'); }
 async function got(pic,w,h){ // show what was taken, cut the thing out, and put it in the world
   if(busy) return; busy = true; const c = $('frozen'), k = Math.min(1,900/Math.max(w,h)); c.width = w*k; c.height = h*k; c.getContext('2d').drawImage(pic,0,0,c.width,c.height); c.hidden = false; stopCam(); body.classList.add('thinking'); $('camsay').textContent = 'Looking for your thing…';
-  try{ const t = await cutOut(c,c.width,c.height); if(!busy) return; closeCam(); await hold(t); }catch(e){ console.warn(e); closeCam(); say('Hmm, try another photo!'); } }
+  try{ const t = await cutOut(c,c.width,c.height); if(!busy) return; closeCam(); await hold(camFor,t); }catch(e){ console.warn(e); closeCam(); say(camFor,'Hmm, try another photo!'); } }
 $('snap').onclick = () => { snd.wake(); if(busy) return; if(!body.classList.contains('live')) return $('take').click(); const w = video.videoWidth, h = video.videoHeight; if(!w) return; play('shutter'); // what is inside the frame on the screen, with a little around it
   const k = Math.max(innerWidth/w,innerHeight/h), s = Math.min(w,h,$('frame').offsetWidth*1.12/k), c = document.createElement('canvas'); c.width = c.height = Math.min(900,s); c.getContext('2d').drawImage(video,(w-s)/2,(h-s)/2,s,s,0,0,c.width,c.height); got(c,c.width,c.height); };
-for(const i of ['take','pick']) $(i).onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; const u = URL.createObjectURL(f); try{ const p = await picture(u); await got(p,p.naturalWidth,p.naturalHeight); }catch(_){ closeCam(); say('Hmm, try another photo!'); } URL.revokeObjectURL(u); };
-$('camera').onclick = () => { if(!job){ drop(); openCam(); } }; $('camx').onclick = () => { play('tap'); closeCam(); }; $('album').onclick = () => $('pick').click();
+for(const i of ['take','pick']) $(i).onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; const u = URL.createObjectURL(f); try{ const p = await picture(u); await got(p,p.naturalWidth,p.naturalHeight); }catch(_){ closeCam(); say(camFor,'Hmm, try another photo!'); } URL.revokeObjectURL(u); };
+$('camx').onclick = () => { play('tap'); closeCam(); }; $('album').onclick = () => $('pick').click();
 
 // ---------- Things made before, and starting over ----------
-$('shelf').onclick = () => { play('tap'); fill(); $('box').hidden = false; }; $('boxx').onclick = () => { play('tap'); $('box').hidden = true; };
-function fill(){ const l = $('list'); l.textContent = ''; $('none').hidden = !!things.length; for(const t of things){ const d = document.createElement('div'), b = document.createElement('button'), i = new Image(), x = document.createElement('button'); i.src = t.url; i.alt = ''; b.append(i); b.setAttribute('aria-label','Build this again'); b.onclick = () => { if(job) return; $('box').hidden = true; drop(); play('tap'); hold(t); }; x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label','Throw this photo away'); x.onclick = () => { things = things.filter(o => o!==t); store('things',things); play('no'); fill(); }; d.append(b,x); l.append(d); } }
-let fresh = 0; const stopFresh = () => { clearTimeout(fresh); $('fresh').classList.remove('on'); }; $('fresh').onpointerdown = () => { $('fresh').classList.add('on'); fresh = setTimeout(() => { stopFresh(); rush(); grow(); land.all(); undo = []; $('undo').disabled = true; me.x = START[0]; me.z = START[2]; me.y = ground(me.x|0,me.z|0)+1; me.vy = 0; yaw = 0; pitch = -.08; $('box').hidden = true; play('done'); saveNow(); say('A brand new world!'); },2500); }; for(const n of ['pointerup','pointerleave','pointercancel']) $('fresh').addEventListener(n,stopFresh);
+let boxFor = people[0]; const openShelf = p => { boxFor = p; letGo(); play('tap'); fill(); $('fresh').hidden = guest(); $('box').hidden = false; }; $('boxx').onclick = () => { play('tap'); $('box').hidden = true; };
+function fill(){ const l = $('list'); l.textContent = ''; $('none').hidden = !!things.length; for(const t of things){ const d = document.createElement('div'), b = document.createElement('button'), i = new Image(), x = document.createElement('button'); i.src = t.url; i.alt = ''; b.append(i); b.setAttribute('aria-label','Build this again'); b.onclick = () => { if(boxFor.job) return; $('box').hidden = true; play('tap'); hold(boxFor,t); }; x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label','Throw this photo away'); x.onclick = () => { things = things.filter(o => o!==t); store('things',things); play('no'); fill(); }; d.append(b,x); l.append(d); } }
+let fresh = 0; const stopFresh = () => { clearTimeout(fresh); $('fresh').classList.remove('on'); }; $('fresh').onpointerdown = () => { $('fresh').classList.add('on'); fresh = setTimeout(() => { stopFresh(); rush(); grow(); land.all(); for(const p of here){ clearUndo(p); drop(p); atStart(p); } $('box').hidden = true; play('done'); saveNow(); for(const p of here) say(p,'A brand new world!'); if(Link.on) sendWorld(true); },2500); }; for(const n of ['pointerup','pointerleave','pointercancel']) $('fresh').addEventListener(n,stopFresh);
 
 // ---------- Buttons ----------
-const jump = $('jump'); jump.addEventListener('pointerdown',e => { e.preventDefault(); snd.wake(); up = true; }); for(const n of ['pointerup','pointercancel','pointerleave']) jump.addEventListener(n,() => up = false);
-function showFly(){ $('fly').setAttribute('aria-pressed',fly); $('jumpt').textContent = fly ? 'Up' : 'Jump'; } $('fly').onclick = () => { fly = !fly; me.vy = fly ? 3 : 0; play(fly ? 'boing' : 'tap'); showFly(); save(); }; showFly();
+function beside(p,o){ Object.assign(p,{x:o.x,y:o.y,z:o.z,vy:0}); for(const [a,b] of [[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]) if(!solid(o.x+a,o.y+.01,o.z+b) && solid(o.x+a,o.y-1.2,o.z+b)){ p.x += a; p.z += b; break; } p.yaw = Math.atan2(p.x-o.x,p.z-o.z); freeMe(p); }
+const showFly = p => { p.q('fly').setAttribute('aria-pressed',p.fly); p.q('jumpt').textContent = p.fly ? 'Up' : 'Jump'; }, showTool = p => [...p.q('tools').children].forEach((b,i) => b.setAttribute('aria-pressed',i===p.tool));
+for(const p of people){ const on = (c,f) => p.q(c).onclick = () => { snd.wake(); f(); }, g = f => () => { if(p.ghost){ play('tap'); f(p.ghost); } };
+  const jump = p.q('jump'); jump.addEventListener('pointerdown',e => { e.preventDefault(); snd.wake(); p.up = true; }); for(const n of ['pointerup','pointercancel','pointerleave']) jump.addEventListener(n,() => p.up = false);
+  on('fly',() => { p.fly = !p.fly; p.vy = p.fly ? 3 : 0; play(p.fly ? 'boing' : 'tap'); showFly(p); save(); }); on('undo',() => undo(p)); on('camera',() => { if(!p.job && !syncing){ drop(p); openCam(p); } }); on('shelf',() => openShelf(p)); on('build',() => build(p)); on('nope',() => { play('tap'); drop(p); });
+  on('size',g(o => { o.size = (o.size+1)%3; reshape(p); })); on('shape',g(o => { o.round = !o.round; reshape(p); })); on('spin',g(o => { o.turn++; aim(p); }));
+  on('pal',() => { const o = other(p); if(!o || syncing) return; beside(p,o); play('boing'); });
+  TOOLS.forEach((t,i) => { const b = document.createElement('button'); b.setAttribute('aria-label',t==='dig' ? 'Dig' : 'Block: '+Object.keys(K).find(k => K[k]===t)); b.innerHTML = toolPicture(t); b.onclick = () => { p.tool = i; play('tap'); snd.wake(); showTool(p); }; p.q('tools').append(b); }); showTool(p); showFly(p); }
+function toolPicture(t){ if(t==='dig') return '<svg viewBox="0 0 32 32"><path d="M20 12L27 5M24 3l5 5"/><path d="M8 13l11 11c-3 5-9 6-15 4-2-6-1-12 4-15z" fill="#ffb23c"/><path d="M13 18l8-7"/></svg>'; const c = colorOf(t,real), k = f => `rgb(${c.map(v => Math.min(255,v*f)|0)})`; return `<svg viewBox="0 0 32 32" stroke-width="1.5"><path d="M16 3l12 6-12 6L4 9z" fill="${k(1.08)}"/><path d="M4 9l12 6v14L4 23z" fill="${k(.88)}"/><path d="M28 9l-12 6v14l12-6z" fill="${k(.7)}"/></svg>`; }
 const showSnd = () => $('snd').setAttribute('aria-pressed',snd.on); $('snd').onclick = () => { snd.toggle(); snd.wake(); showSnd(); play('tap'); }; showSnd();
-TOOLS.forEach((t,i) => { const b = document.createElement('button'); b.setAttribute('aria-label',t==='dig' ? 'Dig' : 'Block: '+Object.keys(K).find(k => K[k]===t)); if(t==='dig') b.innerHTML = '<svg viewBox="0 0 32 32"><path d="M20 12L27 5M24 3l5 5"/><path d="M8 13l11 11c-3 5-9 6-15 4-2-6-1-12 4-15z" fill="#ffb23c"/><path d="M13 18l8-7"/></svg>'; else { const c = colorOf(t,real), k = f => `rgb(${c.map(v => Math.min(255,v*f)|0)})`; b.innerHTML = `<svg viewBox="0 0 32 32" stroke-width="1.5"><path d="M16 3l12 6-12 6L4 9z" fill="${k(1.08)}"/><path d="M4 9l12 6v14L4 23z" fill="${k(.88)}"/><path d="M28 9l-12 6v14l12-6z" fill="${k(.7)}"/></svg>`; } b.onclick = () => { tool = i; play('tap'); snd.wake(); showTool(); }; $('tools').append(b); });
-const showTool = () => [...$('tools').children].forEach((b,i) => b.setAttribute('aria-pressed',i===tool)); showTool();
-let sayT = 0; function say(t){ $('say').textContent = t; $('say').classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('say').classList.remove('on'),3800); }
+function say(p,t){ const e = p.q('say'); e.textContent = t; e.classList.add('on'); clearTimeout(p.sayT); p.sayT = setTimeout(() => e.classList.remove('on'),3800); }
+
+// ---------- One player, two on this screen, or two screens ----------
+function setTwo(v){ rush(); saveNow(); for(const p of people) drop(p); letGo(); two = v; here = v ? [...people] : [people[0]]; try{ localStorage.setItem('snap1two',v ? '1' : ''); }catch(e){} if(v && Math.hypot(people[1].x-people[0].x,people[1].z-people[0].z)>12){ Object.assign(people[1],{x:people[0].x,y:people[0].y,z:people[0].z,yaw:people[0].yaw,vy:0}); for(const a of [1.5,-1.5]) if(!solid(people[1].x+a,people[1].y,people[1].z) && ground(people[1].x+a|0,people[1].z|0)>0){ people[1].x += a; break; } freeMe(people[1]); } people.forEach(showFly); resize(); }
+$('who').onclick = () => { play('tap'); letGo(); if(Link.on) return Link.leave(); $('ask').hidden = false; }; $('askx').onclick = () => { $('ask').hidden = true; };
+$('one').onclick = () => { $('ask').hidden = true; setTwo(false); }; $('two').onclick = () => { $('ask').hidden = true; setTwo(true); say(people[0],'You have the orange coat!'); say(people[1],'You have the blue coat!'); }; $('net').onclick = () => { $('ask').hidden = true; snd.wake(); Link.open('snap',SCREENS); };
+
+// Both devices hold the whole world. The one in charge (0) sends its world first; after that only changes travel. The guest shows its own changes
+// at once, and the one in charge repeats them back in the order it saw them, so that both always end up with the same blocks.
+let sent = 0, next = 0, early = new Map(), syncing = false, parts = [], reported = 0, count = 0, seen = 0;
+let mute = false; function tell(o){ if(Link.on && !mute){ o.n = sent++; Link.send(o); } } // in order: what overtakes another message waits for it
+const PART = 12000;
+function sendWorld(fresh){ const b = new Uint8Array(pack().buffer); let s = ''; for(let i=0;i<b.length;i+=8192) s += String.fromCharCode(...b.subarray(i,i+8192)); s = btoa(s); const of = Math.ceil(s.length/PART); for(let i=0;i<of;i++) tell({w:s.slice(i*PART,i*PART+PART),of,fresh}); }
+function gotWorld(o){ parts.push(o.w); syncing = true; if(parts.length<o.of) return; const s = atob(parts.join('')), b = new Uint8Array(s.length); for(let i=0;i<s.length;i++) b[i] = s.charCodeAt(i); parts = []; syncing = false; const p = here[0]; clearUndo(p); if(!unpack(new Uint16Array(b.buffer))) return Link.leave(); land.all();
+  if(o.fresh || !p.landed){ p.landed = true; drop(p); atStart(p); const far = people[0]; if(!o.fresh && far.net){ far.fly = !!far.net[5]; [far.x,far.y,far.z] = far.net; beside(p,far); } } freeMe(p); say(p,o.fresh ? 'A brand new world!' : 'You are in!'); }
+function heard(o){ if(o.w!==undefined && guest()) return gotWorld(o); const far = people[1-Link.me];
+  if(o.e){ const list = []; for(let i=0;i<o.e.length;i+=2){ const c = o.e[i], v = o.e[i+1]; if(c>=0 && c<cells.length && v>=0 && v<65536 && (v>=0x8000 || v<21)) list.push([c|0,v|0]); } if(o.how!==undefined){ effect(list,o.how); far.body.wave(); } apply(list); here.forEach(freeMe); if(!guest()){ tell({e:o.e}); save(); } }
+  if(o.cheer!==undefined && pips.all[o.cheer]) pips.cheer(pips.all[o.cheer]); if(o.done) done({x:o.done[0],z:o.done[1],r:o.done[2]}); }
+const n2 = v => Math.round(v*100)/100;
+function report(dt){ if((reported+=dt)<.06) return; reported = 0; const p = here[0], o = {c:++count,p:[p.x,p.y,p.z,p.yaw,p.pitch].map(n2).concat(p.fly ? 1 : 0,p.tool)}; if(!Link.me) o.f = pips.all.map(f => [f.x,f.y,f.z,f.face,f.up||0].map(n2)); Link.send(o); }
+function meet(){ sent = next = count = seen = 0; early.clear(); parts = []; syncing = guest(); if(!guest()) sendWorld(); }
+const SCREENS = {
+  start(me){ mute = true; rush(); mute = false; if(me){ clearTimeout(saving); two = false; here = [people[0]]; saveNowAs0(); } for(const p of people){ drop(p); p.net = null; p.landed = false; } letGo(); $('box').hidden = $('ask').hidden = true; two = false; here = [people[me]]; if(!me){ const [a,b] = people; Object.assign(b,{x:a.x,y:a.y,z:a.z}); } showFly(here[0]); document.body.classList.add('linked'); resize(); meet(); say(here[0],me ? 'Getting the world…' : 'Your friend is here!'); },
+  back(){ meet(); },
+  async stop(){ const was = here[0].i===1; syncing = true; rush(); clearTimeout(saving); for(const p of people) drop(p); letGo(); here = [people[0]]; document.body.classList.remove('linked'); if(was) await ownWorld(); syncing = false; showFly(people[0]); resize(); say(people[0],was ? 'Back in your own world!' : 'Bye bye, friend!'); },
+  got(o){ if(o.n!==undefined){ early.set(o.n,o); while(early.has(next)){ const m = early.get(next); early.delete(next++); heard(m); } return; }
+    if(!(o.c>seen) || !Array.isArray(o.p)) return; seen = o.c; const far = people[1-Link.me]; far.net = o.p; far.fly = !!o.p[5]; far.tool = clamp(o.p[6]|0,0,TOOLS.length-1); if(guest() && o.f) pips.follow(o.f); }
+};
+function saveNowAs0(){ store('world',pack()); const p = people[0]; store('me',{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,fly:p.fly}); } // the guest's own world, just before the other one takes its place
+function follow(p,dt){ const t = p.net; if(!t) return; const k = Math.hypot(t[0]-p.x,t[1]-p.y,t[2]-p.z)>7 ? 1 : Math.min(1,dt*12); p.x += (t[0]-p.x)*k; p.y += (t[1]-p.y)*k; p.z += (t[2]-p.z)*k; p.yaw += Math.atan2(Math.sin(t[3]-p.yaw),Math.cos(t[3]-p.yaw))*k; p.pitch += (t[4]-p.pitch)*k; }
 
 // ---------- Every frame ----------
-let last = 0, slow = 0, seen = 0;
-function step(dt){ move(dt); pips.step(dt,me); fly3(dt); if(ghost) aim(); if(job && (job.t+=dt)>=LAYER){ job.t = 0; lay(); }
-  if(look.id!==null && !look.moved && !ghost){ const n = performance.now(); if(n-look.t>480 && n-look.again>230){ look.again = n; use(look.x,look.y,true); } }
-  land.flush(3); mats.solid.uniforms.time.value = mats.ghost.uniforms.time.value = performance.now()/1000%1000; dome.position.copy(cam.position); }
-const draw = () => renderer.render(scene,cam);
-function frame(now){ requestAnimationFrame(frame); if(window.HOLD || document.hidden){ last = now; return; } const ms = now-last; last = now; if(body.classList.contains('camera')) return; step(Math.min(.05,ms/1000)); draw();
-  if(ms<200){ slow += (ms-slow)*.05; if(++seen>90 && slow>24 && dpr>1){ dpr = Math.max(1,dpr-.35); seen = 0; slow = 16; resize(); } } } // too slow: a little less sharp
-window.TEST = {step,draw,me,land,hold,got,use,get ghost(){ return ghost; },get job(){ return job; },face(y,p){ yaw = y; pitch = p; },rush,things:() => things,pips,renderer,cells,ground};
-$('load').remove(); requestAnimationFrame(frame); say('Tap to dig. Tap the camera to build a photo!'); setTimeout(warm,2500);
+let last = 0, slow = 0, frames = 0;
+function step(dt){ if(syncing){ land.flush(3); return; } for(const p of here){ move(p,dt); if(p.ghost) aim(p); if(p.job && (p.job.t+=dt)>=LAYER){ p.job.t = 0; lay(p); } const look = p.look; if(look.id!==null && !look.moved && !p.ghost){ const n = performance.now(); if(n-look.t>480 && n-look.again>230){ look.again = n; use(p,look.x,look.y,true); } } }
+  if(Link.on){ follow(people[1-Link.me],dt); report(dt); } pips.step(dt,both(),guest()); fly3(dt); for(const p of both()) p.body.step(dt,p,TOOLS[p.tool]);
+  land.flush(3); mats.solid.uniforms.time.value = mats.ghost.uniforms.time.value = performance.now()/1000%1000; }
+function draw(){ const all = both(); renderer.setScissorTest(here.length>1);
+  for(const p of here){ const {x,y,w,h} = p.box, o = other(p); people.forEach(q => q.body.g.visible = q!==p && all.includes(q)); p.q('pal').hidden = !o; if(o){ const a = Math.atan2(p.x-o.x,p.z-o.z)-p.yaw; p.q('needle').setAttribute('transform',`rotate(${(-a*57.296).toFixed(0)} 32 32)`); }
+    renderer.setViewport(x,innerHeight-y-h,w,h); renderer.setScissor(x,innerHeight-y-h,w,h); dome.position.copy(p.cam.position); renderer.render(scene,p.cam); } }
+function frame(now){ requestAnimationFrame(frame); if(window.HOLD || document.hidden){ last = now; return; } const ms = now-last; last = now; const snapping = body.classList.contains('camera'); if((snapping && !Link.on) || (Link.on && Link.wait)) return; step(Math.min(.05,ms/1000)); if(snapping) return; draw();
+  if(ms<200){ slow += (ms-slow)*.05; if(++frames>90 && slow>24 && dpr>1){ dpr = Math.max(1,dpr-.35); frames = 0; slow = 16; resize(); } } } // too slow: a little less sharp
+window.TEST = {step,draw,people,get here(){ return here; },me:people[0],land,hold,got,use,setTwo,SCREENS,rush,get syncing(){ return syncing; },things:() => things,pips,renderer,cells,ground};
+for(const p of people) p.q('pal').style.setProperty('--coat','#'+COATS[1-p.i].toString(16).padStart(6,'0'));
+try{ if(localStorage.getItem('snap1two')) setTwo(true); }catch(e){}
+$('load').remove(); requestAnimationFrame(frame); for(const p of here) say(p,'Tap to dig. Tap the camera to build a photo!'); setTimeout(warm,2500); Link.asked('snap',SCREENS);

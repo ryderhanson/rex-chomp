@@ -1,7 +1,7 @@
 // The Pips: round bouncy creatures that live on the big island. They come over, giggle when tapped, and dance around anything new.
 import * as T from '../adventures/three.js';
-import {ground,get,W} from './world.js?v=1';
-import {play} from './sound.js?v=1';
+import {ground,get,W} from './world.js?v=2';
+import {play} from './sound.js?v=2';
 const HUES = [0xff7f6b,0x8f7bf0,0xffc93c,0x3fc3b8,0xff8fc6];
 export function friends(scene,real){
   const ball = new T.SphereGeometry(1,20,14), dark = new T.MeshLambertMaterial({color:0x2b1a2e}), white = new T.MeshLambertMaterial({color:0xffffff,emissive:0x555555}), glow = new T.MeshBasicMaterial({color:0xfff3a0}), all = [];
@@ -16,12 +16,14 @@ export function friends(scene,real){
   return {all,party(x,z,r){ party = {x,z,r,t:9}; },
     tapped(ray){ let best = null; for(const f of all){ const c = new T.Vector3(f.x,f.y+.65,f.z), d = ray.distanceToPoint(c), far = c.distanceTo(ray.origin); if(d<.85 && far<22 && (!best || far<best.far)) best = {f,far}; } return best; },
     cheer(f){ f.joy = 1.6; play('giggle'); },
-    step(dt,me){ if(party && (party.t-=dt)<0) party = null;
-      all.forEach((f,i) => {
+    follow(list){ all.forEach((f,i) => { if(list[i]) f.net = list[i]; }); }, // two screens: the other device moves them
+    step(dt,folks,led){ if(led){ all.forEach(f => { const n = f.net, k = Math.min(1,dt*10); f.joy = Math.max(0,f.joy-dt); if(n){ f.x += (n[0]-f.x)*k; f.y += (n[1]-f.y)*k; f.z += (n[2]-f.z)*k; f.face += Math.atan2(Math.sin(n[3]-f.face),Math.cos(n[3]-f.face))*k; f.up = (f.up||0)+(n[4]-(f.up||0))*Math.min(1,dt*18); } f.g.position.set(f.x,f.y+(f.up||0),f.z); f.g.rotation.y = f.face+f.joy*7.8; f.body.scale.setScalar(1); }); return; }
+      if(party && (party.t-=dt)<0) party = null;
+      all.forEach((f,i) => { const me = folks.reduce((a,b) => Math.hypot(b.x-f.x,b.z-f.z)<Math.hypot(a.x-f.x,a.z-f.z) ? b : a);
         f.joy = Math.max(0,f.joy-dt); if((f.wait-=dt)<0){ f.wait = 2+Math.random()*4; if(party){ const a = i*1.2566+party.t*.6; f.tx = party.x+Math.cos(a)*party.r; f.tz = party.z+Math.sin(a)*party.r; f.wait = .7; } else { const near = Math.random()<.45 && Math.hypot(me.x-f.x,me.z-f.z)<30, a = Math.random()*6.28, r = near ? 3.5+Math.random()*3 : 2+Math.random()*6; f.tx = (near ? me.x : f.x)+Math.cos(a)*r; f.tz = (near ? me.z : f.z)+Math.sin(a)*r; } }
         const dx = f.tx-f.x, dz = f.tz-f.z, L = Math.hypot(dx,dz), go = L>.4 && !f.joy; if(go){ const s = Math.min(L,2.6*dt), x = f.x+dx/L*s, z = f.z+dz/L*s, y = top(x,z,f.y+2.2); if(y>0 && y-f.y<1.6 && f.y-y<4){ f.x = x; f.z = z; } else f.tx = f.x,f.tz = f.z; f.face = turn(f.face,Math.atan2(dx,dz),dt*7); } else f.face = turn(f.face,Math.atan2(me.x-f.x,me.z-f.z),dt*3);
         const y = top(f.x,f.z,f.y+2.2); f.y += (Math.max(1,y)-f.y)*Math.min(1,dt*12); f.hop = (f.hop+dt*(go||f.joy||party ? 2.4 : .7))%1; const up = go||f.joy||party ? Math.abs(Math.sin(f.hop*Math.PI))*(f.joy ? .9 : .45) : 0, sq = up ? 1+Math.sin(f.hop*Math.PI*2)*.08 : 1+Math.sin(f.hop*6.283)*.025;
-        f.g.position.set(f.x,f.y+up,f.z); f.g.rotation.y = f.face+(f.joy ? f.joy*7.8 : 0); f.body.scale.set(2-sq,sq,2-sq);
+        f.up = up; f.g.position.set(f.x,f.y+up,f.z); f.g.rotation.y = f.face+(f.joy ? f.joy*7.8 : 0); f.body.scale.set(2-sq,sq,2-sq);
       }); }};
   function top(x,z,from){ x = Math.floor(x); z = Math.floor(z); if(x<0||z<0||x>=W||z>=W) return -1; let y = Math.min(62,Math.floor(from)); while(y>0 && get(x,y,z)) y++; return ground(x,z,Math.min(63,y))+1; }
   function turn(a,b,s){ const d = Math.atan2(Math.sin(b-a),Math.cos(b-a)); return a+Math.max(-s,Math.min(s,d)); }
