@@ -30,6 +30,7 @@ svg{display:block;width:100%;height:100%;fill:none;stroke:var(--ink);stroke-widt
 #gauge{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 8px;background:var(--cream);border:4px solid var(--ink);border-radius:99px;font-size:clamp(18px,3vmin,26px);white-space:nowrap}
 #gauge svg{width:30px;height:30px}#pips{display:flex;gap:4px}#pips i{width:clamp(10px,1.8vmin,15px);height:22px;border-radius:5px;border:3px solid var(--ink);background:#fff}#pips i.on{background:#3fd45a}
 #star{position:relative;width:62px;height:62px;margin:-16px -6px -16px -20px}#gauge #star svg{width:62px;height:62px}#lv{position:absolute;inset:5px 0 0;display:grid;place-items:center;font-weight:400;font-size:25px;letter-spacing:-.04em}#xp{width:clamp(80px,15vmin,130px);height:20px;border:3px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}#xp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff8a1f,#ffd23c);transform-origin:0 50%;transform:scaleX(0);transition:transform .15s}.top #xp i{background:linear-gradient(90deg,#ff5a5a,#ffd23c,#5fd45a,#4aa8ff,#b06be0)}
+#boss{display:none;justify-items:center;gap:4px;color:#fff;font-size:clamp(20px,3.4vmin,30px);text-shadow:0 2px 4px #000,0 0 14px #000}#boss.on{display:grid}#boss b{font-weight:400}#boss i{display:block;width:clamp(200px,40vmin,360px);height:20px;border:3px solid var(--ink);border-radius:99px;background:rgba(20,16,30,.75);overflow:hidden}#boss u{display:block;height:100%;background:linear-gradient(#ff7a5a,#e0202a);transform-origin:0 50%;transition:transform .2s}
 body:not(.night) #xp{display:none}
 .night #pips,.night .volt{display:none}body:not(.night) #count,body:not(.night) .wreck{display:none}
 #gauge.bump{animation:bump .35s}@keyframes bump{40%{transform:scale(1.18)}}
@@ -44,7 +45,7 @@ body:not(.night) #xp{display:none}
 #stick{position:fixed;z-index:2;left:-66px;top:-66px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.3);border:4px solid rgba(43,26,46,.45);pointer-events:none;display:none}
 #stick i{position:absolute;left:32px;top:32px;width:60px;height:60px;border-radius:50%;background:var(--cream);border:4px solid var(--ink)}
 #stick.hint{display:block}#stick.hint i{animation:hint 1.8s ease-in-out infinite}@keyframes hint{0%,15%{transform:none}55%,85%{transform:translateY(-42px)}100%{transform:none}}
-#say small{display:block;font-size:.55em;margin-top:.25em;-webkit-text-stroke-width:clamp(6px,1vmin,10px)}#say{position:fixed;z-index:4;left:50%;top:29%;transform:translate(-50%,-50%) scale(.5);max-width:92vw;text-align:center;text-wrap:balance;font-size:clamp(40px,8vmin,84px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.4vmin,14px) var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.3,1.7,.5,1);pointer-events:none}#say.on{opacity:1;transform:translate(-50%,-50%)}
+#say small{display:block;font-size:.55em;margin-top:.25em;-webkit-text-stroke-width:clamp(6px,1vmin,10px)}#say{position:fixed;z-index:4;left:50%;top:35%;transform:translate(-50%,-50%) scale(.5);max-width:92vw;text-align:center;text-wrap:balance;font-size:clamp(40px,8vmin,84px);line-height:1;color:var(--cream);-webkit-text-stroke:clamp(8px,1.4vmin,14px) var(--ink);paint-order:stroke fill;opacity:0;transition:opacity .25s,transform .35s cubic-bezier(.3,1.7,.5,1);pointer-events:none}#say.on{opacity:1;transform:translate(-50%,-50%)}
 #load{position:fixed;z-index:9;inset:0;display:grid;place-items:center;background:#1b1d5a;color:var(--cream);font-size:clamp(28px,6vmin,48px);transition:opacity .6s;pointer-events:none}.ready #load{opacity:0}
 #snd[aria-pressed=false] .wave,#snd[aria-pressed=true] .cross{display:none}
 html.real :is(.round,#gauge){border:0;background:linear-gradient(rgba(255,255,255,.95),rgba(222,226,228,.88));box-shadow:0 1px 3px rgba(0,0,0,.45),0 6px 16px rgba(0,0,0,.35)}
@@ -64,6 +65,7 @@ html.real #load{background:#121a2c}
   <div id="mid">
     <button id="clock" aria-label="Change between day and night now"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff6dc" stroke-width="5"/><clipPath id="cp"><circle cx="50" cy="50" r="36"/></clipPath><g clip-path="url(#cp)"><g id="dial"><rect x="0" y="0" width="100" height="50" fill="#7fd6f5" stroke="none"/><rect x="0" y="50" width="100" height="50" fill="#2b2f7a" stroke="none"/><g stroke="#e08a10" stroke-width="3"><circle cx="50" cy="31" r="10" fill="#ffd23c"/></g><path d="M56 62a11 11 0 1 0 0 17a9 9 0 0 1 0-17z" fill="#fff3c0" stroke="none"/><g fill="#fff" stroke="none"><circle cx="30" cy="62" r="1.8"/><circle cx="73" cy="66" r="1.8"/><circle cx="67" cy="57" r="1.4"/></g></g></g><circle cx="50" cy="50" r="41" stroke="#e6d8b8" stroke-width="7"/><circle id="ring" cx="50" cy="50" r="41" stroke="#ff8a1f" stroke-width="7" stroke-dasharray="257.6" transform="rotate(-90 50 50)"/></svg></button>
     <div id="gauge"><div id="star" aria-label="Robot level"><svg viewBox="0 0 32 32"><path d="M16 2l4.200 8.900 9.800 1.200-7.200 6.700 1.900 9.700L16 23.700l-8.700 4.800 1.900-9.700L2 12.100l9.800-1.200z" fill="#ffd23c" stroke-width="2"/></svg><b id="lv">1</b></div><div id="xp"><i></i></div><svg class="volt" viewBox="0 0 32 32"><path d="M18 2L6 18h8l-2 12 14-17h-9z" fill="#ffd23c"/></svg><div id="pips"></div><svg class="wreck" viewBox="0 0 32 32"><path d="M4 29V9l9-5 1 9-3 4 5 4-3 8z" fill="#ff9a6a"/><path d="M19 29l3-9-4-4 4-7 6 4v16z" fill="#ff9a6a"/></svg><span id="count">0</span></div>
+    <div id="boss"><b></b><i><u></u></i></div>
   </div>
   <div id="right">
     <button id="paint" class="round" aria-label="Change color"><svg viewBox="0 0 32 32"><path d="M5 5h18v8H5z" fill="#ff7a1a" id="paintdab"/><path d="M23 9h5v8H16v4"/><path d="M13.500 21h5v8h-5z" fill="#fff"/></svg></button>
@@ -79,6 +81,6 @@ html.real #load{background:#121a2c}
   <button id="laser" class="dark left" aria-label="Laser eyes"><svg viewBox="0 0 32 32"><circle cx="8" cy="10" r="5" fill="#5af0ff"/><circle cx="8" cy="22" r="5" fill="#5af0ff"/><path d="M14 10h15M14 22h15" stroke="#e5325a" stroke-width="4"/></svg>Laser</button>
   <button id="jump" class="dark up" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M16 3l10 11h-6v9h-8v-9H6z" fill="#fff"/><path d="M5 29h22"/></svg>Jump</button>
 </div>
-<script type="module" src="game.js?v=3"></script>
+<script type="module" src="game.js?v=4"></script>
 </body>
 </html>

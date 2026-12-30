@@ -1,0 +1,118 @@
+// The villains that come at night: three small kinds and three bosses that take turns. All of them are robots, so nothing alive gets hurt,
+// and the player can't lose: being hit only knocks the robot back.
+import * as THREE from '../adventures/three.js';
+import {Sculpt,skin} from './hero.js?v=4';
+import {HALF} from './city.js?v=4';
+const rnd = (a,b) => a+Math.random()*(b-a), clamp = (v,a,b) => Math.max(a,Math.min(b,v)), wrap = a => Math.atan2(Math.sin(a),Math.cos(a)), TAU = Math.PI*2;
+
+// ---------- Things to tweak ----------
+// hp: punches it takes at level 1; xp: what beating it is worth (one wrecked room = 1); r: how wide, tall: how high its middle is, near: how close it comes; from: the robot level that brings it
+export const KINDS = {
+  bug:    {hp:1,  xp:15, r:1.9,tall:1.4,near:3,  speed:10,from:1,wind:.4, rest:1.6},
+  saucer: {hp:2,  xp:30, r:3.2,tall:1,  near:24, speed:11,from:3,wind:.5, rest:2.2,fly:12},
+  crusher:{hp:6,  xp:90, r:3,  tall:5,  near:6,  speed:7, from:5,wind:.7, rest:1.5},
+  rex:    {hp:12, xp:350,r:5,  tall:7,  near:11, speed:8, boss:'Mecha Rex',   wind:.9,rest:2.6},
+  octo:   {hp:18, xp:350,r:5,  tall:5,  near:10, speed:6, boss:'Octo Boss',   wind:.9,rest:2},
+  stinger:{hp:18, xp:350,r:5,  tall:4,  near:12, speed:9, boss:'Stinger King',wind:.8,rest:1.9}
+};
+const BOSSES = ['rex','octo','stinger'], HARDER = .2; // how much tougher every robot level makes them
+const WAVE = [5,20], AGAIN = 13, BOSS_AT = 34;         // seconds into the night: the first waves, the ones after that, the boss
+const BALL = 17;                                       // how fast a goo ball flies
+
+// ---------- What they look like. Every builder returns the parts that move ----------
+const ball = (r,d = 2) => new THREE.IcosahedronGeometry(r,d), cyl = (a,b,h,n = 14) => new THREE.CylinderGeometry(a,b,h,n), cone = (r,h,n = 8) => new THREE.ConeGeometry(r,h,n), DARK = '#25222e', STEEL = '#8b93a0', RED = '#ff3b30';
+const cache = {}; // the shapes are only made once
+function maker(kind,color){ const root = new THREE.Group(), mat = skin({roughness:.34,metalness:.2,emissive:'#000'}), lit = new THREE.MeshBasicMaterial({vertexColors:true}), store = cache[kind] ||= []; let n = 0;
+  const add = (parent,x,y,z,paint,shine) => { const o = new THREE.Group(); o.position.set(x,y,z); (parent||root).add(o); const e = store[n++] ||= [paint,shine].map(f => { if(!f) return null; const s = new Sculpt(); f(s); return s.geometry(); }); if(e[0]){ const m = new THREE.Mesh(e[0],mat); m.castShadow = true; o.add(m); } if(e[1]) o.add(new THREE.Mesh(e[1],lit)); return o; };
+  mat.color.set(color||'#fff').multiplyScalar(1.7); // easier to see at night
+  return {root,mat,lit,add}; }
+const LOOK = {
+  bug({add}){ const body = add(null,0,1.15,0,s => { s.slab([[-1.1,-.3],[1,-.3],[1.2,.05],[.7,.45],[-.8,.55],[-1.25,.1]],1.5,'#7b3fc0',.2); s.move(0,.42,-.25).box(.5,.4,1.1,DARK,.1); for(const x of [-.3,.3]) s.move(x,.75,.75,.5,0,x*-1.2).add(cyl(.03,.05,.8,6),STEEL); },s => { s.move(0,.12,1.02).add(ball(.32),RED); for(const x of [-.55,.55]) s.move(x,.14,.92).add(ball(.16),'#ffb02e'); });
+    const legs = []; for(const x of [-1,1]) for(let i=0;i<3;i++) legs.push(add(body,x*.65,-.05,.65-i*.65,s => { s.move(x*.5,.22,0,0,0,x*.6).box(1.15,.16,.18,STEEL,.05); s.move(x*1.12,-.3,0,0,0,x*-1.15).box(1.35,.13,.15,DARK,.05); })); return {body,legs}; },
+  saucer({add}){ const body = add(null,0,0,0,s => { s.move(0,0,0).add(cyl(1.5,3.1,.6,28),'#59647a'); s.move(0,-.5,0).add(cyl(3.1,1.4,.55,28),'#3c4458'); s.move(0,-.95,0).add(cyl(.55,.8,.5,14),DARK); s.move(0,.55,0).add(cyl(.5,.6,.7,12),'#39a35a'); s.move(0,1.1,0).add(ball(.62),'#4fc873'); s.move(0,1.12,.55).add(ball(.3),'#ffffff'); s.move(0,1.12,.8).add(ball(.14),DARK); },s => { for(let i=0;i<12;i++) s.move(Math.cos(i*TAU/12)*2.75,-.2,Math.sin(i*TAU/12)*2.75).add(ball(.2,1),i%2 ? '#7dff5a' : '#ffe14d'); s.move(0,-1.25,0).add(ball(.42),'#7dff5a'); });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.35,20,10,0,TAU,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#bff5d0',transparent:true,opacity:.28,roughness:.05,metalness:.2,depthWrite:false})); dome.position.y = .3; body.add(dome); return {body}; },
+  crusher({add}){ const body = add(null,0,3,0,s => { s.move(0,1.3,0).box(3.3,2.6,2.2,'#5b3b8c',.22); s.move(0,.0,0).box(2.2,.9,1.6,DARK,.12); for(let i=0;i<5;i++) s.move(-1.2+i*.6,.45,1.13,0,0,.5).box(.26,.7,.08,i%2 ? DARK : '#ffc21a',.02); s.move(0,1.3,-1.4).box(1.6,1.6,.8,'#3d2a63',.12); for(const x of [-.5,.5]) s.move(x,2.6,-1.4).add(cyl(.18,.22,1.4,10),STEEL); },s => { s.move(0,1.6,1.13).add(ball(.42),'#ff5a2a'); });
+    const head = add(body,0,2.85,.15,s => { s.box(1.25,.95,1.1,'#5b3b8c',.14); for(const x of [-.75,.75]) s.move(x,.45,0,0,0,x*-.7).add(cone(.2,.9),'#ffc21a'); s.move(0,-.3,.5).box(.8,.22,.16,STEEL,.03); },s => { for(const x of [-.27,.27]) s.move(x,.1,.55,0,0,x*1.1).box(.4,.15,.08,RED,.03); });
+    const arms = [-1,1].map(x => add(body,x*2.05,2,0,s => { s.move(0,0,0).add(ball(.75),'#3d2a63'); s.move(x*.1,-1,0).box(.6,1.6,.6,STEEL,.1); s.move(x*.1,-2.4,.1).box(1.35,1.4,1.5,'#5b3b8c',.2); s.move(x*.1,-2.4,.86).box(1,1,.1,'#ffc21a',.03); })), legs = [-1,1].map(x => add(null,x*.85,2.7,0,s => { s.move(0,-1,0).box(.75,1.9,.8,STEEL,.1); s.move(0,-2.3,.2).box(1.25,.75,1.9,'#3d2a63',.14); })); return {body,head,arms,legs}; },
+  rex({add}){ const G = '#3f7d5b', g2 = '#2c5a44', bone = '#e9e2cc', body = add(null,0,5,0,s => { s.slab([[-2,-.9],[1.6,-1.3],[2.6,.1],[1.8,1.35],[-1.6,1.1],[-2.3,.2]],2.7,G,.3); s.move(0,-.5,.4).box(2,1.3,2.9,DARK,.2); for(const x of [-1.38,1.38]) for(let i=0;i<4;i++) s.move(x,.2,-1.3+i*.85).box(.12,1.1,.5,g2,.04); },s => { for(let i=0;i<4;i++) s.move(0,1.6-i*.08,1.3-i*.95,-.25).add(cone(.42,1.2,5),'#ff7a2a'); s.move(0,-.2,2.3).add(ball(.45),'#ff7a2a'); });
+    const neck = add(body,0,.9,1.9,s => { s.move(0,.65,.35,.45).box(1.5,2,1.5,g2,.2); }), head = add(neck,0,1.75,.9,s => { s.slab([[-1.2,-.3],[2.5,-.25],[2.65,.15],[1.4,.62],[.4,1.05],[-1.1,.95]],1.75,G,.2); for(let i=0;i<6;i++) for(const x of [-.66,.66]) s.move(x,-.5,.35+i*.4,Math.PI,0,0).add(cone(.13,.46,5),bone); for(const x of [-.6,.6]) s.move(x,1.05,-.1,0,0,x*-.4).box(.3,.35,1.1,g2,.07); },s => { for(const x of [-.86,.86]) s.move(x,.45,.45).add(ball(.24),RED); for(const x of [-.4,.4]) s.move(x,.28,2.55).add(ball(.1,1),'#ff7a2a'); }), jaw = add(head,0,-.35,-.6,s => { s.slab([[-.3,-.35],[2.6,-.3],[2.85,.0],[0,.12]],1.5,g2,.14); for(let i=0;i<5;i++) for(const x of [-.55,.55]) s.move(x,.22,1+i*.4).add(cone(.12,.4,5),bone); });
+    let last = body; const tail = [0,1,2,3].map(i => last = add(last,0,i ? 0 : .1,i ? -1.7 : -2.1,s => { const w = 1.7-i*.4; s.move(0,0,-.75).box(w,w*.95,1.75,i%2 ? g2 : G,.16); },s => { s.move(0,.95-i*.18,-.7,-.35).add(cone(.3-i*.04,.9-i*.12,5),'#ff7a2a'); }));
+    const arms = [-1,1].map(x => add(body,x*1.45,-.5,1.7,s => { s.move(0,-.4,.3,-.7).box(.35,1.1,.35,STEEL,.06); s.move(0,-.8,.85).box(.4,.3,.5,DARK,.06); })), legs = [-1,1].map(x => { const hip = add(null,x*1.5,4.8,-.3,s => { s.move(0,-.8,.1,-.35).box(1.15,2.5,1.7,G,.24); }), knee = add(hip,0,-1.9,.6,s => { s.move(0,-.95,-.5,.5).box(.7,2.3,.8,STEEL,.12); s.move(0,-2.5,-.4).box(1.35,.7,1.7,g2,.12); for(const t of [-.42,0,.42]) s.move(t,-2.65,.8,Math.PI/2,0,0).add(cone(.18,.75,6),bone); }); hip.knee = knee; return hip; }); return {body,neck,head,jaw,tail,arms,legs}; },
+  octo({add}){ const body = add(null,0,4.2,0,s => { s.move(0,1.6,0).add(new THREE.SphereGeometry(2.7,24,18),'#c2418c'); s.move(0,-.3,0).add(cyl(2.5,1.9,1.4,22),'#8a2c68'); for(let i=0;i<8;i++) s.move(Math.cos(i*TAU/8)*2.35,.3,Math.sin(i*TAU/8)*2.35).add(ball(.28,1),STEEL); for(const x of [-1,1]) s.move(x*.95,2.35,2.1,0,0,x*-.35).box(1.1,.28,.7,DARK,.08); s.move(0,.35,2.45).box(1.3,.35,.5,DARK,.1); },s => { for(const x of [-.95,.95]) s.move(x,1.6,2.12).add(ball(.6),'#ffe14d'); for(let i=0;i<4;i++) s.move(-.45+i*.3,.35,2.72).box(.16,.24,.06,'#ffe14d',.02); }), pupils = add(body,0,1.6,2.62,s => { for(const x of [-.95,.95]) s.move(x,0,0).add(ball(.24),DARK); });
+    const arms = []; for(let i=0;i<8;i++){ const a = (i+.5)*TAU/8, base = add(null,Math.sin(a)*2,3.6,Math.cos(a)*2); base.rotation.y = a; const one = add(base,0,0,0,s => s.move(0,0,1.1).box(.95,.9,2.4,'#c2418c',.2)), two = add(one,0,0,2.2,s => s.move(0,0,1.05).box(.75,.7,2.3,'#a8377a',.16)), three = add(two,0,0,2.1,s => { s.move(0,0,.95).box(.55,.5,2.1,'#8a2c68',.12); s.move(0,0,2.1).add(ball(.42),STEEL); }); arms.push([one,two,three]); } return {body,pupils,arms}; },
+  stinger({add}){ const body = add(null,0,2.4,0,s => { s.slab([[-2.8,-.5],[2.2,-.6],[2.9,.0],[2,.75],[-2.2,.85],[-3,.2]],3.2,'#c4922b',.3); for(let i=0;i<4;i++) s.move(0,.85,1.4-i*1.15).box(2.5,.25,.85,'#7a4d18',.08); s.move(0,-.1,2.8).box(1.4,.5,.7,DARK,.1); },s => { for(const x of [-.75,-.3,.3,.75]) s.move(x,.5,2.62-Math.abs(x)*.2).add(ball(Math.abs(x)>.5 ? .18 : .27),RED); });
+    let last = body; const tail = [0,1,2,3,4].map(i => last = add(last,0,i ? 1.35 : .3,i ? 0 : -2.6,s => { s.move(0,.65,0).box(1.35-i*.17,1.3,1.35-i*.17,i%2 ? '#7a4d18' : '#c4922b',.16); },i===4 ? s => { s.move(0,1.5,.25,.5).add(cone(.5,1.7,10),'#7dff5a'); } : null)), legs = []; for(const x of [-1,1]) for(let i=0;i<3;i++) legs.push(add(body,x*1.5,0,1-i*1.35,s => { s.move(x*.9,.45,0,0,0,x*.6).box(2.1,.32,.36,STEEL,.08); s.move(x*2.05,-.75,0,0,0,x*-1.2).box(2.9,.26,.3,'#7a4d18',.08); }));
+    const arms = [-1,1].map(x => { const arm = add(body,x*1.5,.1,2.2,s => { s.move(x*.9,0,.7,0,x*.9,0).box(.6,.6,2.4,STEEL,.12); }), claw = add(arm,x*1.6,0,1.5,s => { s.move(x*.35,0,1.2,0,x*.12,0).slab([[-1,-.5],[1.5,-.2],[1.7,.2],[-1,.5]],.7,'#c4922b',.12); }), nip = add(claw,-x*.45,0,.2,s => { s.move(0,0,1,0,x*-.1,0).slab([[-.7,-.4],[1.3,-.15],[1.4,.15],[-.7,.4]],.5,'#7a4d18',.1); }); arm.nip = nip; return arm; }); return {body,tail,legs,arms}; }
+};
+
+export function makeVillains(scene,city,api){ // api: see game.js
+  const list = [], balls = [], ballMesh = new THREE.InstancedMesh(ball(.75),new THREE.MeshBasicMaterial({color:'#8dff5a'}),28), o3 = new THREE.Object3D(), out = new THREE.Vector3(); ballMesh.frustumCulled = false; ballMesh.count = 0; scene.add(ballMesh);
+  let wave = 0, boss = null, bossDone = false, nextAt = WAVE[0]; const {h,sound:snd} = api;
+  const grow = () => Math.pow(api.size()/1.75,.62); // they get bigger along with the robot, though not as fast
+  function spawn(kind,ahead = 0,round = 0){
+    const K = KINDS[kind], tint = round ? ['#fff','#9fb4ff','#ff9f9f','#ffe9a0'][round%4] : '#fff', m = maker(kind,tint), k = grow()*(kind==='bug' ? 1.35 : kind==='saucer' ? 1.1 : kind==='crusher' ? 1.7 : 1.95)*(1+Math.min(round,4)*.08), a = h.yaw+(ahead||rnd(-.6,.6)), d = K.boss ? 48 : rnd(34,46);
+    const lim = HALF+4, v = {kind,K,k,round,...m,x:clamp(h.x+Math.sin(a)*d,-lim,lim),z:clamp(h.z+Math.cos(a)*d,-lim,lim),y:kind==='bug' ? 0 : 60,vx:0,vy:0,vz:0,a:a+Math.PI,mode:kind==='bug' ? 'come' : 'land',t:0,ph:rnd(0,6),n:0,flash:0,cold:0,safe:0,run:0,stuck:0,side:Math.random()<.5 ? -1 : 1};
+    if(Math.hypot(v.x-h.x,v.z-h.z)<20){ v.x = clamp(h.x-Math.sin(a)*d,-lim,lim); v.z = clamp(h.z-Math.cos(a)*d,-lim,lim); }
+    v.max = v.hp = K.hp*(1+(api.level()-1)*HARDER)*(1+round*.25)*(K.boss ? 1+Math.max(0,api.level()-8)*.22 : 1); v.r = K.r*k; v.tall = K.tall*k; v.p = LOOK[kind](m); v.name = K.boss ? (round ? ['','Mega ','Turbo ','Ultra '][Math.min(round,3)] : '')+K.boss : ''; m.root.scale.setScalar(k); scene.add(m.root); list.push(v); if(K.boss) boss = v; return v; }
+  function drop(v){ scene.remove(v.root); v.mat.dispose(); v.lit.dispose(); const i = list.indexOf(v); if(i>=0) list.splice(i,1); if(boss===v) boss = null; }
+  function shoot(x,y,z,tx,ty,tz,speed = BALL){ if(balls.length>=28) return; const d = Math.hypot(tx-x,ty-y,tz-z)||1; balls.push({x,y,z,vx:(tx-x)/d*speed,vy:(ty-y)/d*speed,vz:(tz-z)/d*speed,t:0}); snd.spit(); }
+  const middle = v => v.y+v.tall*(v.K.fly ? 0 : 1);
+
+  // everything the robot does to the city goes through here too; returns how many were hit
+  function strike(x,y,z,r,dmg,small){ let n = 0;
+    for(const v of [...list]){ if(v.mode==='leave' || (v.safe>0 && dmg<.5) || (small && v.kind!=='bug')) continue; const d = Math.hypot(v.x-x,v.z-z); if(d>r+v.r || y-r>middle(v)+v.tall+v.r || y+r<v.y-v.r) continue; n++; v.safe = .1; if(v.flash<-.3) v.flash = .09; v.hp -= dmg; const q = d||1, push = (v.K.boss ? 3 : 11)*Math.min(1.5,dmg); v.vx += (v.x-x)/q*push; v.vz += (v.z-z)/q*push; if(!v.K.boss && dmg>=.5 && v.mode!=='land'){ v.mode = 'rest'; v.t = .5; } city.sparks(v.x+(x-v.x)/q*v.r*.7,clamp(y,v.y+1,v.y+v.tall*2),v.z+(z-v.z)/q*v.r*.7,7,'#ffe08a',11); snd.clank(); if(v.hp<=0) beat(v); }
+    for(let i=balls.length-1;i>=0;i--){ const b = balls[i]; if(Math.hypot(b.x-x,b.y-y,b.z-z)<r+1){ city.sparks(b.x,b.y,b.z,6,'#8dff5a',7); balls.splice(i,1); } } return n; }
+  function beat(v){ const y = middle(v), big = v.K.boss; for(let i=0;i<(big ? 5 : 1);i++) city.cloud(v.x+rnd(-1,1)*v.r*(big ? 1 : .2),y+rnd(-1,1)*v.r*.5,v.z+rnd(-1,1)*v.r*(big ? 1 : .2),big ? 6 : 4,big ? 4.5 : 2.4,i%2 ? '#6b6470' : '#c9bfb0',big ? 14 : 7); city.sparks(v.x,y,v.z,big ? 60 : 18,'#ffb13c',big ? 26 : 14); city.sparks(v.x,y,v.z,big ? 30 : 6,'#fff3c0',big ? 20 : 9); city.scrap(v.x,y,v.z,big ? 34 : 8,big ? 2 : 1); if(big) bossDone = true; drop(v); api.beaten(v); }
+  const freeze = (x,y,z,r) => { for(const v of list) if(Math.hypot(v.x-x,v.z-z)<r+v.r) { if(!v.K.boss) v.cold = 3.5; else if(v.cold<-5){ v.cold = 1.8; } } };
+
+  // ---------- What they do ----------
+  const facing = (v,to,dt,k) => { v.a += wrap(to-v.a)*Math.min(1,dt*k); };
+  function hitHero(v,reach,power,low){ const d = Math.hypot(h.x-v.x,h.z-v.z); if(d<reach && Math.abs(wrap(Math.atan2(h.x-v.x,h.z-v.z)-v.a))<1.3) api.hurt(v.x,v.z,power,low,v); }
+  function act(v,dt,s){ // the moment the attack starts
+    v.n++; const y = middle(v);
+    if(v.kind==='bug'){ v.vy = 11; const d = Math.hypot(h.x-v.x,h.z-v.z)||1; v.lx = (h.x-v.x)/d*Math.min(20,d*1.6); v.lz = (h.z-v.z)/d*Math.min(20,d*1.6); v.hop = 1; v.t = .9; }
+    else if(v.kind==='saucer'){ shoot(v.x,v.y-1.4*v.k,v.z,h.x,h.y+2.6*s,h.z); v.t = .3; }
+    else if(v.kind==='crusher'){ hitHero(v,v.r+3.4*v.k+s*1.2,15); snd.swing(); v.t = .35; }
+    else if(v.kind==='rex'){ if(v.n%2){ v.t = 1.25; v.dash = 1; snd.roar(); } else { v.t = 1.5; v.fire = 1; snd.roar(); } }
+    else if(v.kind==='octo'){ if(v.n%2){ v.t = .4; hitHero({...v,a:Math.atan2(h.x-v.x,h.z-v.z)},17*v.k,17,true); api.quake(v.x,v.z,17*v.k); } else { v.t = .6; for(let i=-2;i<=2;i++){ const a = Math.atan2(h.x-v.x,h.z-v.z)+i*.24, d = Math.hypot(h.x-v.x,h.z-v.z); shoot(v.x+Math.sin(a)*v.r,y,v.z+Math.cos(a)*v.r,v.x+Math.sin(a)*d,h.y+2.4*s,v.z+Math.cos(a)*d,14); } } }
+    else if(v.kind==='stinger'){ if(v.n%2){ v.t = 1.1; v.zap = 0; } else { v.t = .8; v.dash = 1; snd.swing(); } }
+  }
+  function step(dt,night,clock){
+    if(night){ if(!wave && clock>WAVE[0]-.5) api.warn('Villains!'); if(clock>nextAt && list.length<6 && !(boss && list.length>2)){ const L = api.level(), kinds = ['saucer','crusher'].filter(k => L>=KINDS[k].from); if(wave%2===0 || !kinds.length){ const a = rnd(-.7,.7)||.1; for(let i=0;i<Math.min(5,3+(L/6|0));i++) spawn('bug',a+i*.09); } else { const k = kinds[Math.random()*kinds.length|0]; for(let i=0;i<(k==='saucer' ? 2+(L>10) : 1+(L>12));i++) spawn(k,rnd(-.7,.7)||.1); } wave++; nextAt = wave<WAVE.length ? WAVE[wave] : clock+AGAIN; }
+      if(!boss && !bossDone && clock>BOSS_AT){ const n = api.night(); const v = spawn(BOSSES[n%BOSSES.length],.12,n/BOSSES.length|0); api.warn('Look out!',v.name+'!'); snd.siren(); } }
+    const s = api.size();
+    for(const v of [...list]){ const K = v.K, dx = h.x-v.x, dz = h.z-v.z, d = Math.hypot(dx,dz)||1, to = Math.atan2(dx,dz); v.safe -= dt; v.flash -= dt; v.cold -= dt; let run = 0;
+      if(v.mode==='leave'){ v.y += (v.vy += 30*dt)*dt; v.root.scale.multiplyScalar(1-dt*1.3); if(v.y>70) drop(v); }
+      else if(v.cold>0){ /* frozen stiff */ }
+      else if(v.mode==='land'){ const low = K.fly ? K.fly*v.k+s : 0; v.y = Math.max(low,v.y-(K.fly ? 24 : 58)*dt); facing(v,to,dt,9); if(v.y<=low){ v.mode = 'come'; if(!K.fly){ api.quake(v.x,v.z,v.r*2.4); api.trample(v.x,3,v.z,v.r*1.2); city.cloud(v.x,.5,v.z,14,3,'#a89c8c',13); if(K.boss) snd.roar(); } } }
+      else if(v.mode==='come'){ facing(v,to,dt,K.boss ? 2.4 : 5); const near = (K.near*v.k)+(K.fly ? 0 : s*.8); if(d>near){ run = 1; const q = K.speed*(1+(api.level()-1)*.02); v.x += Math.sin(v.a)*q*dt; v.z += Math.cos(v.a)*q*dt; } else if(K.fly){ v.x += Math.cos(v.a)*v.side*5*dt; v.z -= Math.sin(v.a)*v.side*5*dt; } v.t -= dt; if(d<near*1.2 && v.t<=0){ v.mode = 'wind'; v.t = K.wind; if(K.boss) snd.charge(3); } }
+      else if(v.mode==='wind'){ facing(v,to,dt,4); if((v.t -= dt)<=0){ v.mode = 'hit'; act(v,dt,s); } }
+      else if(v.mode==='hit'){ v.t -= dt; const y = middle(v);
+        if(v.hop){ v.x += v.lx*dt; v.z += v.lz*dt; if(d<v.r+s*1.1 && v.y>.3){ api.hurt(v.x,v.z,7,false,v); v.hop = 0; v.vx = -dx/d*12; v.vz = -dz/d*12; } }
+        if(v.dash){ const q = v.kind==='rex' ? 25 : 30; run = 1.8; v.x += Math.sin(v.a)*q*dt; v.z += Math.cos(v.a)*q*dt; facing(v,to,dt,1); if(d<v.r+s*1.5){ api.hurt(v.x,v.z,22,false,v); v.dash = 0; v.t = Math.min(v.t,.3); } }
+        if(v.fire){ facing(v,to,dt,1.1); for(let i=0;i<2;i++){ const a = v.a+rnd(-.17,.17), q = rnd(20,30); city.puff(v.x+Math.sin(v.a)*6*v.k,y+1.9*v.k,v.z+Math.cos(v.a)*6*v.k,Math.sin(a)*q,rnd(-6,-1),Math.cos(a)*q,rnd(1.6,3)*v.k,['#ff7a2a','#ffd23c','#ff4a2a'][Math.random()*3|0],rnd(.5,.9),true); } if(d<20*v.k && Math.abs(wrap(to-v.a))<.35) api.hurt(v.x,v.z,9,false,v); }
+        if(v.kind==='stinger' && !v.dash && (v.zap -= dt)<=0){ v.zap = .3; shoot(v.x+Math.sin(v.a)*2,v.y+8*v.k,v.z+Math.cos(v.a)*2,h.x+rnd(-1,1),h.y+2.5*s,h.z+rnd(-1,1),22); }
+        if(v.t<=0){ v.mode = 'rest'; v.t = K.rest; v.dash = v.fire = v.hop = 0; } }
+      else if(v.mode==='rest'){ if((v.t -= dt)<=0){ v.mode = 'come'; v.t = K.fly ? .4 : 0; } }
+      if(v.mode!=='leave'){ v.x += v.vx*dt; v.z += v.vz*dt; v.vx *= 1-Math.min(1,dt*4); v.vz *= 1-Math.min(1,dt*4); const lim = HALF+9; v.x = clamp(v.x,-lim,lim); v.z = clamp(v.z,-lim,lim);
+        if(v.kind==='bug'){ v.vy -= 26*dt; v.y += v.vy*dt; if(v.y<=0){ v.y = v.vy = 0; const q = {x:v.x,y:0,z:v.z,a:v.a,v:8}; if(city.bump(q,1.4)>.3) v.stuck += dt; else v.stuck *= .97; v.x = q.x; v.z = q.z; if(v.stuck>.5){ v.stuck = 0; v.vy = 25; } } else if(v.mode==='come'){ v.x += Math.sin(v.a)*9*dt; v.z += Math.cos(v.a)*9*dt; } } // a bug that bumps into a house jumps over it
+        else if(K.fly) v.y += (K.fly*v.k+s*1.2+Math.sin(v.ph*.4)*1.2-v.y)*Math.min(1,dt*(v.mode==='land' ? 0 : 1.5));
+        else if(v.mode!=='land'){ if(run && (v.tread = (v.tread||0)-dt)<=0){ v.tread = .18; api.trample(v.x+Math.sin(v.a)*v.r*.6,v.tall,v.z+Math.cos(v.a)*v.r*.6,v.r*1.05); } const gap = v.r*.8+s*.9-d; if(gap>0){ h.x += dx/d*gap*.5; h.z += dz/d*gap*.5; v.x -= dx/d*gap*.5; v.z -= dz/d*gap*.5; } } }
+      v.run += (run-v.run)*Math.min(1,dt*8); if(v.cold<=0) v.ph += dt*(3+v.run*(v.kind==='bug' ? 15 : 6)); animate(v,dt); }
+    for(let i=0;i<list.length;i++) for(let j=i+1;j<list.length;j++){ const a = list[i], b = list[j], x = b.x-a.x, z = b.z-a.z, d = Math.hypot(x,z)||.1, gap = (a.r+b.r)*.8-d; if(gap>0 && !a.K.fly===!b.K.fly){ const w = a.K.boss ? 0 : b.K.boss ? 1 : .5; a.x -= x/d*gap*w; a.z -= z/d*gap*w; b.x += x/d*gap*(1-w); b.z += z/d*gap*(1-w); } } // they don't stand in each other
+    for(let i=balls.length-1;i>=0;i--){ const b = balls[i]; b.t += dt; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; city.puff(b.x,b.y,b.z,0,0,0,rnd(.5,1),'#7dff5a',.35,true); const hit = Math.hypot(b.x-h.x,b.z-h.z)<s*1.2 && b.y>h.y && b.y<h.y+6*s; if(hit) api.hurt(b.x-b.vx,b.z-b.vz,8,false,null); if(hit || b.y<.4 || b.t>5){ city.sparks(b.x,b.y,b.z,12,'#8dff5a',9); snd.splat(); balls.splice(i,1); } }
+    ballMesh.count = balls.length; balls.forEach((b,i) => { o3.position.set(b.x,b.y,b.z); o3.scale.setScalar(1+Math.sin(b.t*20)*.14); o3.updateMatrix(); ballMesh.setMatrixAt(i,o3.matrix); }); ballMesh.instanceMatrix.needsUpdate = true;
+  }
+  function animate(v,dt){ const {p} = v, w = v.ph, wind = v.mode==='wind' ? 1-clamp(v.t/v.K.wind,0,1) : 0, hit = v.mode==='hit' ? 1 : 0, S = Math.sin; const ease = (o,k,to,q = 12) => { o[k] += (to-o[k])*Math.min(1,dt*q); };
+    v.root.position.set(v.x,v.y,v.z); v.root.rotation.y = v.a; v.mat.emissive.set(v.flash>0 ? '#ffffff' : v.cold>0 ? '#2f8fd8' : wind>0 && S(w*8)>0 ? '#7a1208' : '#000'); v.mat.emissiveIntensity = v.flash>0 ? .4 : .7; v.lit.color.setScalar(v.cold>0 ? .4 : 1);
+    if(v.cold>0) return;
+    if(v.kind==='bug'){ p.legs.forEach((l,i) => { const s = i<3 ? -1 : 1, k = w+(i%3)*2.1+(i<3 ? 0 : 3.14); l.rotation.y = S(k)*.4*(v.run+.1); l.rotation.z = s*Math.max(0,Math.cos(k))*.35*(v.run+.1); }); p.body.position.y = 1.15-wind*.5; p.body.rotation.x = v.y>.2 ? -.35 : 0; }
+    if(v.kind==='saucer'){ p.body.rotation.y = 0; p.body.rotation.z = S(w*.7)*.09; p.body.rotation.x = v.run*.14+(v.mode==='rest' ? S(w*3)*.12 : 0); p.body.position.y = -wind*.6; }
+    if(v.kind==='crusher'){ p.legs.forEach((l,i) => { l.rotation.x = S(w+i*3.14)*.55*v.run; }); p.body.position.y = 3+Math.abs(S(w))*.18*v.run; ease(p.body.rotation,'y',wind ? -.5 : hit ? .6 : 0); p.arms.forEach((a,i) => { ease(a.rotation,'x',i ? (wind ? -2.6 : hit ? -.9 : S(w)*.5*v.run) : hit ? .5 : -S(w)*.5*v.run,hit ? 28 : 10); }); ease(p.head.rotation,'z',v.mode==='rest' ? S(w*3)*.3 : 0); }
+    if(v.kind==='rex'){ p.legs.forEach((l,i) => { const k = w+i*3.14; l.rotation.x = -S(k)*.55*v.run; l.knee.rotation.x = Math.max(0,Math.cos(k))*.6*v.run; }); p.body.position.y = 5+Math.abs(S(w))*.25*v.run-wind*.6; ease(p.body.rotation,'x',v.dash ? .16 : wind ? -.14 : v.mode==='rest' ? .12 : 0,7); ease(p.neck.rotation,'x',wind ? -.35 : v.dash ? .35 : v.mode==='rest' ? .4 : 0,7); ease(p.jaw.rotation,'x',v.fire||v.dash ? .6 : wind ? .35 : .06+Math.max(0,S(w*.6))*.12); p.head.rotation.y = v.mode==='rest' ? S(w*1.6)*.4 : 0; p.tail.forEach((t,i) => { t.rotation.y = S(w*.8-i*.7)*(.14+.08*v.run); }); p.arms.forEach((a,i) => { a.rotation.x = S(w*2+i)*.2; }); }
+    if(v.kind==='octo'){ p.body.position.y = 4.2+S(w*.9)*.3-wind*.8+hit*.5; p.body.rotation.z = v.mode==='rest' ? S(w*1.8)*.14 : 0; p.pupils.position.x = S(w*.5)*.12; p.arms.forEach(([a,b,c],i) => { const k = w+i*2.2, up = wind*(i%2 ? .9 : 1.25); ease(a.rotation,'x',.1-up+S(k)*.16+hit*.25,hit ? 30 : 9); ease(b.rotation,'x',.5-up*.5+S(k-.8)*.2,hit ? 30 : 9); ease(c.rotation,'x',-.25-up*.4+S(k-1.6)*.3,hit ? 30 : 9); a.rotation.y = S(k*.7)*.14; }); }
+    if(v.kind==='stinger'){ p.legs.forEach((l,i) => { const s = i<3 ? -1 : 1, k = w*1.6+(i%3)*2.1+(i<3 ? 0 : 3.14); l.rotation.y = S(k)*.3*v.run; l.rotation.z = s*Math.max(0,Math.cos(k))*.22*v.run; }); const sting = v.mode==='hit' && !v.dash; p.tail.forEach((t,i) => ease(t.rotation,'x',(i ? .42 : -.55)+(sting ? .1*S(w*6) : -wind*.12)+S(w*.7-i*.5)*.05,9)); p.arms.forEach((a,i) => { const s = i ? 1 : -1; ease(a.rotation,'y',v.dash ? -s*.5 : wind ? s*.45 : S(w*.8+i)*.1); a.nip.rotation.y = s*(wind ? .6 : .2+.2*S(w*1.6+i*2)); }); p.body.rotation.z = v.mode==='rest' ? S(w*2)*.06 : 0; }
+  }
+  return {list,balls,strike,step,spawn,freeze,middle,boss:() => boss,met:() => !!boss || bossDone,begin(){ wave = 0; bossDone = false; nextAt = WAVE[0]; },leave(){ for(const v of list){ v.mode = 'leave'; v.vy = 4; v.cold = 0; } balls.length = 0; },
+    nearest(far = 1e9,front = 9){ let best = null, q = far; for(const v of list){ if(v.mode==='leave') continue; const d = Math.hypot(v.x-h.x,v.z-h.z)-v.r; if(d<q && Math.abs(wrap(Math.atan2(v.x-h.x,v.z-h.z)-h.a))<front){ best = v; q = d; } } return best; }};
+}

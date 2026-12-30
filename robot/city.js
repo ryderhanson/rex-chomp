@@ -1,7 +1,7 @@
 // The city: streets, buildings made of room-sized blocks that can be knocked out, the things standing around, traffic, and the sky.
 import * as THREE from '../adventures/three.js';
-import {Sculpt,skin,inked,inkMat,PAINTS,real} from './hero.js?v=3';
-import {wall as deepWall,ROOM,asphalt as roadway,paving,grass as lawnPicture,gravel,leaves,softBox,farWall} from './walls.js?v=3';
+import {Sculpt,skin,inked,inkMat,PAINTS,real} from './hero.js?v=4';
+import {wall as deepWall,ROOM,asphalt as roadway,paving,grass as lawnPicture,gravel,leaves,softBox,farWall} from './walls.js?v=4';
 const TAU = Math.PI*2, clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 
 // ---------- Things to tweak ----------
@@ -190,6 +190,7 @@ export function buildCity(scene){
   const sparks = (x,y,z,n,c,power = 9) => { for(let i=0;i<n;i++) puff(x,y,z,rnd(-power,power),rnd(-power*.3,power),rnd(-power,power),rnd(.25,.6),c,rnd(.3,.7),true); };
 
   // ---------- Wrecking ----------
+  const scrap = (x,y,z,n,size) => { for(let i=0;i<n;i++) chunk(x+rnd(-1,1)*size,y+rnd(-1,1)*size,z+rnd(-1,1)*size,rnd(-10,10)*size**.5,rnd(4,14)*size**.5,rnd(-10,10)*size**.5,rnd(.5,1.1)*size,['#8b93a0','#3a3d48','#c08a2a','#59647a'][i%4]); }; // what is left of a villain
   const moving = new Set(), flying = new Set(), dustColor = real ? '#b7aa98' : '#fff1d8', events = {crunch(){},thud(){},down(){}}, qa = new THREE.Quaternion(), axis = new THREE.Vector3();
   function spin(o,dt){ axis.set(o.wx,o.wy,o.wz); const l = axis.length(); if(l>.01){ qa.setFromAxisAngle(axis.divideScalar(l),l*dt); o.q.premultiply(qa); } }
   function crumble(c,vx,vz,n = 5){ for(let i=0;i<n;i++) chunk(c.x+rnd(-1.4,1.4),Math.max(.5,c.y+rnd(-1,1)),c.z+rnd(-1.4,1.4),vx*.4+rnd(-5,5),rnd(1,8),vz*.4+rnd(-5,5),rnd(.55,1.45),c.b.tint); cloud(c.x,Math.max(1,c.y),c.z,2,3.4,dustColor,3.5); }
@@ -282,5 +283,5 @@ export function buildCity(scene){
     if(size!==wide){ size = wide; const c = sun.shadow.camera; c.left = c.bottom = -wide; c.right = c.top = wide; c.near = 10; c.far = 320; c.updateProjectionMatrix(); }
     const shineAt = clamp((n-.4)*2.5,0,1); glow.value = shineAt; if(farMat) farMat.emissiveIntensity = shineAt*.9; for(const s of sheets) if(!real) s.m.emissiveIntensity = shineAt*.95; poolMat.opacity = shineAt*.55; bulbMat.color.set('#c9c4b4').lerp(c1.set('#fff0c0'),shineAt); puffMat.uniforms.dim.value = 1-u.night.value*.45; scene.environmentIntensity = 1-n*.75; }
 
-  return {buildings,things,traffic,ramps,ground,smash,kick,physics,mend,mendStep,tidy,drive,startTraffic,bump,light,firstHit,puff,cloud,sparks,events,sun,puffMat,isMending:() => !!mending,glowTex};
+  return {buildings,things,traffic,ramps,ground,smash,kick,physics,mend,mendStep,tidy,drive,startTraffic,bump,light,firstHit,puff,cloud,sparks,scrap,events,sun,puffMat,isMending:() => !!mending,glowTex};
 }

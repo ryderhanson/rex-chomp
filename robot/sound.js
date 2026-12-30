@@ -33,7 +33,16 @@ export const levelUp = n => { [0,4,7,12,16,19,24].forEach((k,i) => { tone(i*.085
 export const rocket = () => { if(often('rocket',60)){ hiss(0,.5,900,3600,.22,'bandpass'); tone(0,.35,240,700,.08,'sawtooth'); } };
 export const blast = () => { if(often('blast',80)){ tone(0,.4,130,32,.6); hiss(0,.5,2400,90,.5); } };
 export const zap = () => { if(often('zap',90)) for(let i=0;i<5;i++) tone(i*.028,.03,900+Math.random()*2600,300+Math.random()*900,.09,'sawtooth'); };
+export const spit = () => { if(often('spit',80)){ tone(0,.22,620,170,.16,'sawtooth'); hiss(0,.14,2200,600,.16,'bandpass'); } };
+export const splat = () => { if(often('splat',70)){ hiss(0,.2,1500,250,.3); tone(0,.16,300,90,.2,'triangle'); } };
+export const clank = () => { if(often('clank',70)) for(const [f,v] of [[410,.2],[1130,.1],[1790,.07]]) tone(0,.2+v,f*(.92+Math.random()*.16),f*.96,v,'triangle'); };
+export const roar = () => { if(often('roar',500)){ tone(0,1.1,170,55,.4,'sawtooth'); tone(.05,1,240,70,.22,'square'); hiss(0,1.1,900,180,.55); } };
+export const siren = () => { for(let i=0;i<3;i++){ tone(i*.5,.26,440,740,.17,'square'); tone(i*.5+.25,.25,740,440,.17,'square'); } tone(0,1.6,55,50,.4,'sawtooth'); };
+export const shield = () => { tone(0,.5,900,1800,.2); tone(0,.35,1350,700,.12,'triangle'); hiss(0,.25,6000,1500,.15,'bandpass'); };
+export const pew = () => { if(often('pew',120)) tone(0,.12,1700,520,.07,'square'); };
+export const flame = () => { hiss(0,.6,700,2400,.34,'bandpass'); tone(0,.4,120,60,.25,'sawtooth'); };
+export const wind = () => { hiss(0,3,300,1300,.4,'bandpass'); hiss(2.2,3,1300,250,.36,'bandpass'); };
 let beat = 0, wait = 0; const DAY = [0,7,12,7,9,7,12,14,5,9,12,9,7,11,14,11], NIGHT = [0,0,12,0,3,0,10,0,0,0,12,0,5,3,10,7];
-export function music(dt,night,bars){ if((wait -= dt)>0) return; const step = night ? .155 : .19; wait = Math.max(0,wait+step); const i = beat++%16, up = [0,0,5,3][(beat>>5)%4];
-  if(night){ if(i%4===0) tone(0,.16,110,42,.34); if(i%8===4) hiss(0,.11,3200,900,.13); if(NIGHT[i]||i%4<1) tone(0,.14,55*2**((NIGHT[i]+up)/12),55*2**((NIGHT[i]+up)/12),.13,'sawtooth'); if(i%2) hiss(0,.03,9000,7000,.035); }
+export function music(dt,night,boss){ if((wait -= dt)>0) return; const step = night ? (boss ? .126 : .155) : .19; wait = Math.max(0,wait+step); const i = beat++%16, up = [0,0,5,3][(beat>>5)%4];
+  if(night){ if(i%4===0) tone(0,.16,110,42,.34); if(i%8===4) hiss(0,.11,3200,900,.13); if(NIGHT[i]||i%4<1) tone(0,.14,55*2**((NIGHT[i]+up)/12),55*2**((NIGHT[i]+up)/12),.13,'sawtooth'); if(i%2) hiss(0,.03,9000,7000,.035); if(boss && i%4===2) tone(0,.2,220*2**(([0,1,0,3][(beat>>2)%4]+up)/12),220*2**(([0,1,0,3][(beat>>2)%4]+up)/12),.07,'square'); }
   else { if(i%2===0) tone(0,.2,262*2**((DAY[i]+up-12*(i%4>1))/12),262*2**((DAY[i]+up-12*(i%4>1))/12),.055,'triangle'); if(i%4===0) tone(0,.18,65.4*2**(up/12),65.4*2**(up/12),.15,'triangle'); if(i%4===2) hiss(0,.035,8000,6000,.03); } }
