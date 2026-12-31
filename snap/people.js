@@ -1,6 +1,6 @@
 // The players as the other one sees them: little explorers in raincoats, with a camera around the neck. One has an orange coat, the other a blue one.
 import * as T from '../adventures/three.js';
-import {colorOf} from './world.js?v=2';
+import {colorOf,W} from './world.js?v=3';
 export const COATS = [0xff8a24,0x2f86f0];
 export function person(scene,i,real){
   const lam = (c,o) => new T.MeshLambertMaterial({color:c,...o}), hue = new T.Color(COATS[i]); if(real) hue.lerp(new T.Color(0x6f6a62),.25); const coat = lam(hue), trim = lam(hue.clone().lerp(new T.Color(0xffffff),.55)), face = lam(0xffe3c2), dark = lam(0x2b1a2e), boot = lam(0xffd23c), glass = lam(0x8fdcf5,{emissive:0x224455});
@@ -12,5 +12,6 @@ export function person(scene,i,real){
   const held = new T.Mesh(new T.BoxGeometry(.24,.24,.24),lam(0xffffff)); held.position.set(0,-.52,-.14); arms[1].add(held); scene.add(g); let t = 0, px = 0, pz = 0, busy = 0;
   return {g,wave(){ busy = .3; },step(dt,p,tool){ const v = Math.min(1,Math.hypot(p.x-px,p.z-pz)/Math.max(dt,.001)/5); px = p.x; pz = p.z; t += dt*(4+v*8); busy = Math.max(0,busy-dt); const s = Math.sin(t)*v;
     g.position.set(p.x,p.y+(v ? Math.abs(Math.cos(t))*.05*v : 0),p.z); g.rotation.y = p.yaw; head.rotation.x = Math.max(-.7,Math.min(.7,p.pitch)); legs[0].rotation.x = s*.9; legs[1].rotation.x = -s*.9; arms[0].rotation.x = p.fly ? .3 : -s*.8; arms[1].rotation.x = .75+s*.2+Math.sin(busy/.3*Math.PI)*1.1; arms[0].rotation.z = p.fly ? -1.2-Math.sin(t)*.3 : -.15;
-    held.visible = typeof tool==='number'; if(held.visible){ const c = colorOf(tool,real); held.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255,T.SRGBColorSpace); } }};
+    g.rotation.order = 'YXZ'; g.rotation.x = 0; if(p.sleep){ const i = p.sleep.i; g.position.set(i%W+.5,(i/W/W|0)+.6,((i/W|0)%W)+1.3); g.rotation.set(Math.PI/2,Math.PI,0); head.rotation.x = 0; for(const l of [...arms,...legs]) l.rotation.x = 0; }
+    held.visible = !p.sleep && typeof tool==='number'; if(held.visible){ const c = colorOf(tool,real); held.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255,T.SRGBColorSpace); } }};
 }

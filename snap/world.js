@@ -12,8 +12,8 @@ const SMOOTH = 0, MOSS = 1, ROCK = 2, BARK = 3, LEAF = 4, CRYSTAL = 5, CLOUD = 6
 export const KIND = [null,
   [MOSS,0x35c9a0,0x4f8f68],[ROCK,0xff8f7a,0xa8674f],[ROCK,0xa99bea,0x8b88a0],[BARK,0x8a4f8f,0x6b4b3e],[LEAF,0xffc83d,0xc99a34],[LEAF,0xff86b8,0xc97a92],[LEAF,0x3fb6d9,0x4f8a86],
   [CRYSTAL,0x7df5ff,0x8fdcf0,.75],[CLOUD,0xffffff,0xeef2f6,.25],[PLANK,0xf0a35e,0xa9794c],[SAND,0xffe9b0,0xd9c39a],
-  [SMOOTH,0xef3f36,0xb8352c],[SMOOTH,0xff8a24,0xcf7427],[SMOOTH,0xffd52e,0xd9b02f],[SMOOTH,0x56c840,0x4c8f3c],[SMOOTH,0x2f86f0,0x2f66ad],[SMOOTH,0x9a55e0,0x70499c],[SMOOTH,0xffffff,0xe9e7e2],[SMOOTH,0x3a3344,0x2c2a30],[SMOOTH,0x94603a,0x6e4a31]];
-export const K = {moss:1,clay:2,rock:3,bark:4,gold:5,pink:6,teal:7,crystal:8,cloud:9,plank:10,sand:11,red:12,orange:13,yellow:14,green:15,blue:16,purple:17,white:18,black:19,brown:20};
+  [SMOOTH,0xef3f36,0xb8352c],[SMOOTH,0xff8a24,0xcf7427],[SMOOTH,0xffd52e,0xd9b02f],[SMOOTH,0x56c840,0x4c8f3c],[SMOOTH,0x2f86f0,0x2f66ad],[SMOOTH,0x9a55e0,0x70499c],[SMOOTH,0xffffff,0xe9e7e2],[SMOOTH,0x3a3344,0x2c2a30],[SMOOTH,0x94603a,0x6e4a31],[SMOOTH,0xf4f0ff,0xe9e6ee]];
+export const K = {moss:1,clay:2,rock:3,bark:4,gold:5,pink:6,teal:7,crystal:8,cloud:9,plank:10,sand:11,red:12,orange:13,yellow:14,green:15,blue:16,purple:17,white:18,black:19,brown:20,bed:21};
 export const colorOf = (v,real) => v>=0x8000 ? [(v>>10&31)*8.226,(v>>5&31)*8.226,(v&31)*8.226] : (c => [c>>16,c>>8&255,c&255])(KIND[v][real ? 2 : 1]);
 
 // ---------- The islands at the start ----------
@@ -67,13 +67,13 @@ export function makeMaterial(real,sharp){
     const i = (l*S*S+y*S+x)*4; px[i] = px[i+1] = px[i+2] = Math.max(0,Math.min(255,g*170)); px[i+3] = 255;
   }
   const tex = new T.DataArrayTexture(px,S,S,LAYERS); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = sharp; tex.needsUpdate = true;
-  const make = ghost => new T.ShaderMaterial({glslVersion:T.GLSL3,transparent:ghost,uniforms:{tex:{value:tex},fog:{value:new T.Color()},time:{value:0},real:{value:real ? 1 : 0}},
+  const make = ghost => new T.ShaderMaterial({glslVersion:T.GLSL3,transparent:ghost,uniforms:{tex:{value:tex},fog:{value:new T.Color()},time:{value:0},day:{value:1},real:{value:real ? 1 : 0}},
     vertexShader:`in vec4 aPos; in vec4 aCol; in vec4 aInf; out vec3 vUv; out vec3 vCol; out float vL; out float vGlow; out float vFar; flat out float vFace;
       void main(){ vec4 p = modelViewMatrix*vec4(aPos.xyz,1.); vUv = vec3(aInf.xy,aPos.w); vCol = aCol.rgb; vL = aCol.a; vFace = aInf.z; vGlow = aInf.w/255.; vFar = length(p.xyz); gl_Position = projectionMatrix*p; }`,
-    fragmentShader:`precision highp sampler2DArray; uniform sampler2DArray tex; uniform vec3 fog; uniform float time, real; in vec3 vUv; in vec3 vCol; in float vL; in float vGlow; in float vFar; flat in float vFace; out vec4 o;
+    fragmentShader:`precision highp sampler2DArray; uniform sampler2DArray tex; uniform vec3 fog; uniform float time, real, day; in vec3 vUv; in vec3 vCol; in float vL; in float vGlow; in float vFar; flat in float vFace; out vec4 o;
       void main(){ float g = texture(tex,vUv).r*1.5; int f = int(vFace+.5); // sides: +x -x +y -y +z -z
         vec3 sun = f==2 ? vec3(1.06,1.04,1.) : f==0 ? vec3(.95,.92,.9) : f==4 ? vec3(.86,.85,.88) : f==5 ? vec3(.74,.74,.84) : f==1 ? vec3(.68,.68,.8) : vec3(.55,.55,.7);
-        vec3 lit = sun*mix(vec3(.36,.36,.5),vec3(1.),vL); lit = mix(lit,vec3(1.12),vGlow); vec3 c = vCol*g*lit; if(real>.5) c = pow(max(c,0.),vec3(1.08));
+        vec3 lit = sun*mix(vec3(.36,.36,.5),vec3(1.),vL); lit *= mix(vec3(.3,.36,.66),vec3(1.),day); lit = mix(lit,vec3(mix(1.3,1.12,day)),vGlow); vec3 c = vCol*g*lit; if(real>.5) c = pow(max(c,0.),vec3(1.08));
         float h = clamp((vFar-55.)/110.,0.,.75); c = mix(c,fog,h*h*1.3); o = vec4(c,${ghost ? '.72+.16*sin(time*5.)' : '1.'}); }`});
   return {solid:make(false),ghost:make(true)};
 }
@@ -87,7 +87,7 @@ let pos = new Uint8Array(1<<18), col = new Uint8Array(1<<18), inf = new Uint8Arr
 export function mesh(get,sky,x0,x1,y1,z0,z1,real){
   let n = 0; const idx = [];
   for(let y=0;y<y1;y++) for(let z=z0;z<z1;z++) for(let x=x0;x<x1;x++){
-    const v = get(x,y,z); if(!v) continue; let rgb = null, kind;
+    const v = get(x,y,z); if(!v || v===K.bed) continue; let rgb = null, kind;
     for(let s=0;s<6;s++){ const [d,cs] = SIDES[s], ax = x+d[0], ay = y+d[1], az = z+d[2]; if(get(ax,ay,az)) continue;
       if(!rgb){ rgb = colorOf(v,real); kind = v<0x8000 ? KIND[v] : null; const j = v<0x8000 && kind[0]!==SMOOTH ? .94+.12*hash(x*7+y,z*5-y) : 1; rgb = rgb.map(c => Math.min(255,c*j)); }
       if(n*4+16>pos.length){ const big = a => { const b = new Uint8Array(a.length*2); b.set(a); return b; }; pos = big(pos); col = big(col); inf = big(inf); }
@@ -103,13 +103,14 @@ export function mesh(get,sky,x0,x1,y1,z0,z1,real){
   g.boundingSphere = new T.Sphere(new T.Vector3((x0+x1)/2,y1/2,(z0+z1)/2),Math.hypot(x1-x0,y1,z1-z0)/2); return g;
 }
 const C = 16, N = W/C, high = new Uint8Array(W*W);
-export function chunks(scene,mat,real){
+export function chunks(scene,mat,real,beds){
   const parts = [], dirty = new Set(), column = (x,z) => { high[x+z*W] = ground(x,z)+1; };
-  const sky = (x,y,z) => x<0||z<0||x>=W||z>=W||y>=high[x+z*W] ? 1 : Math.max(.45,.8-(high[x+z*W]-y)*.03), fast = (x,y,z) => x<0||y<0||z<0||x>=W||y>=H||z>=W ? 0 : cells[x+z*W+y*W*W];
+  const sky = (x,y,z) => x<0||z<0||x>=W||z>=W||y>=high[x+z*W] ? 1 : Math.max(.45,.8-(high[x+z*W]-y)*.03), fast = (x,y,z) => x<0||y<0||z<0||x>=W||y>=H||z>=W ? 0 : (v => v===K.bed ? 0 : v)(cells[x+z*W+y*W*W]);
   for(let i=0;i<N*N;i++){ const m = new T.Mesh(new T.BufferGeometry(),mat); m.visible = false; m.matrixAutoUpdate = false; scene.add(m); parts.push(m); }
   const build = i => { const x = i%N*C, z = (i/N|0)*C; let top = 0; for(let a=x;a<x+C;a++) for(let b=z;b<z+C;b++) top = Math.max(top,high[a+b*W]); const g = mesh(fast,sky,x,x+C,top,z,z+C,real); parts[i].geometry.dispose(); parts[i].geometry = g; parts[i].visible = g.index.count>0; };
-  const all = () => { for(let x=0;x<W;x++) for(let z=0;z<W;z++) column(x,z); for(let i=0;i<N*N;i++) build(i); dirty.clear(); };
-  const set = (x,y,z,v) => { cells[at(x,y,z)] = v; column(x,z); for(let a=x-1;a<=x+1;a++) for(let b=z-1;b<=z+1;b++) if(a>=0&&b>=0&&a<W&&b<W) dirty.add((a/C|0)+(b/C|0)*N); };
+  const all = () => { for(let x=0;x<W;x++) for(let z=0;z<W;z++) column(x,z); for(let i=0;i<N*N;i++) build(i); dirty.clear(); beds.all(); };
+  const calmly = async () => { for(let x=0;x<W;x++) for(let z=0;z<W;z++) column(x,z); let t = performance.now(); for(let i=0;i<N*N;i++){ build(i); if(performance.now()-t>40){ await new Promise(r => setTimeout(r)); t = performance.now(); } } dirty.clear(); beds.all(); }; // while loading: lets the page breathe
+  const set = (x,y,z,v) => { cells[at(x,y,z)] = v; beds.set(at(x,y,z),v); column(x,z); for(let a=x-1;a<=x+1;a++) for(let b=z-1;b<=z+1;b++) if(a>=0&&b>=0&&a<W&&b<W) dirty.add((a/C|0)+(b/C|0)*N); };
   const flush = (n=99) => { for(const i of dirty){ if(n--<=0) break; dirty.delete(i); build(i); } };
-  return {all,set,flush};
+  return {all,calmly,set,flush};
 }

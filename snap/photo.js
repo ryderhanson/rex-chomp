@@ -1,8 +1,8 @@
 // From a photo to a sculpture: cut the thing out, make a coarse picture of it, and puff that up into a solid shape.
-import {paint} from './world.js?v=2';
+import {paint} from './world.js?v=3';
 const COLORS = 14;      // how many colors one sculpture may have
 let worker, turn = 0; const waiting = new Map();
-export function warm(){ if(worker) return; worker = new Worker(new URL('cutout.js?v=2',import.meta.url),{type:'module'}); worker.onmessage = e => { const m = e.data, w = waiting.get(m.n); if(!w) return; waiting.delete(m.n); m.type==='mask' ? w[0](m) : w[1](Error(m.text)); }; worker.onerror = () => { for(const w of waiting.values()) w[1](Error('worker')); waiting.clear(); worker = null; }; worker.postMessage({type:'load'}); }
+export function warm(){ if(worker) return; worker = new Worker(new URL('cutout.js?v=3',import.meta.url),{type:'module'}); worker.onmessage = e => { const m = e.data, w = waiting.get(m.n); if(!w) return; waiting.delete(m.n); m.type==='mask' ? w[0](m) : w[1](Error(m.text)); }; worker.onerror = () => { for(const w of waiting.values()) w[1](Error('worker')); waiting.clear(); worker = null; }; worker.postMessage({type:'load'}); }
 const canvas = (w,h) => { const c = document.createElement('canvas'); c.width = Math.max(1,Math.round(w)); c.height = Math.max(1,Math.round(h)); return c; };
 
 // picture: anything a canvas can draw. Gives {url, whole}: the thing on a see-through background, or the whole picture if nothing stood out.

@@ -13,6 +13,7 @@ const S = {
   shutter(){ puff(0,.05,.9,3200); puff(.09,.06,.7,2200); }, back(){ tone(900,0,.5,.2,'sine',240); },
   giggle(){ const f = 620+Math.random()*260; for(let i=0;i<4;i++) tone(f*(1+i*.09),i*.085,.08,.22,'triangle',f*(1.25+i*.09)); },
   layer(t){ const n = NOTES[Math.min(10,t*11|0)]; tone(262*2**(n/12),0,.22,.3,'triangle'); puff(0,.05,.3,1600); },
+  sleep(){ [16,12,9,7,4,0].forEach((n,i) => tone(262*2**(n/12),i*.55,1.3,.16,'sine')); }, morning(){ [0,7,4,12,9,16].forEach((n,i) => tone(523*2**(n/12),i*.12,.4,.18,'triangle')); },
   done(){ [0,4,7,12,16].forEach((n,i) => tone(392*2**(n/12),i*.09,.5,.26,'triangle')); }
 };
 export function play(n,...a){ if(on && ac?.state==='running') try{ S[n](...a); }catch(e){} }
