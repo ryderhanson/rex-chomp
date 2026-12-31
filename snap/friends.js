@@ -1,7 +1,7 @@
 // The Pips: round bouncy creatures that live on the big island. They come over, giggle when tapped, and dance around anything new.
 import * as T from '../adventures/three.js';
-import {ground,get,W} from './world.js?v=3';
-import {play} from './sound.js?v=3';
+import {ground,get,W} from './world.js?v=4';
+import {play} from './sound.js?v=4';
 const HUES = [0xff7f6b,0x8f7bf0,0xffc93c,0x3fc3b8,0xff8fc6];
 export function friends(scene,real){
   const ball = new T.SphereGeometry(1,20,14), dark = new T.MeshLambertMaterial({color:0x2b1a2e}), white = new T.MeshLambertMaterial({color:0xffffff,emissive:0x555555}), glow = new T.MeshBasicMaterial({color:0xfff3a0}), all = [];

@@ -1,7 +1,7 @@
 // Beds, and the day and night around them. A bed is one block in the world (K.bed) that is drawn as a round little cloud with a striped
 // blanket and a moon for a pillow. The pillow is always on the -z side.
 import * as T from '../adventures/three.js';
-import {W,H,K,cells} from './world.js?v=3';
+import {W,H,K,cells} from './world.js?v=4';
 export const CLOCK = {day:300,night:130,sleep:7,wake:.05,start:.12};  // seconds a day, a night and a sleep take; when people wake up; when a new world starts
 const DUSK = .7;                                                       // the clock runs from 0 (sunrise) to 1; from here on it is night
 const mix = (a,b,t) => a+(b-a)*t, soft = (a,b,v) => { const t = Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); };

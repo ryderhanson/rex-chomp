@@ -12,8 +12,8 @@ const SMOOTH = 0, MOSS = 1, ROCK = 2, BARK = 3, LEAF = 4, CRYSTAL = 5, CLOUD = 6
 export const KIND = [null,
   [MOSS,0x35c9a0,0x4f8f68],[ROCK,0xff8f7a,0xa8674f],[ROCK,0xa99bea,0x8b88a0],[BARK,0x8a4f8f,0x6b4b3e],[LEAF,0xffc83d,0xc99a34],[LEAF,0xff86b8,0xc97a92],[LEAF,0x3fb6d9,0x4f8a86],
   [CRYSTAL,0x7df5ff,0x8fdcf0,.75],[CLOUD,0xffffff,0xeef2f6,.25],[PLANK,0xf0a35e,0xa9794c],[SAND,0xffe9b0,0xd9c39a],
-  [SMOOTH,0xef3f36,0xb8352c],[SMOOTH,0xff8a24,0xcf7427],[SMOOTH,0xffd52e,0xd9b02f],[SMOOTH,0x56c840,0x4c8f3c],[SMOOTH,0x2f86f0,0x2f66ad],[SMOOTH,0x9a55e0,0x70499c],[SMOOTH,0xffffff,0xe9e7e2],[SMOOTH,0x3a3344,0x2c2a30],[SMOOTH,0x94603a,0x6e4a31],[SMOOTH,0xf4f0ff,0xe9e6ee]];
-export const K = {moss:1,clay:2,rock:3,bark:4,gold:5,pink:6,teal:7,crystal:8,cloud:9,plank:10,sand:11,red:12,orange:13,yellow:14,green:15,blue:16,purple:17,white:18,black:19,brown:20,bed:21};
+  [SMOOTH,0xef3f36,0xb8352c],[SMOOTH,0xff8a24,0xcf7427],[SMOOTH,0xffd52e,0xd9b02f],[SMOOTH,0x56c840,0x4c8f3c],[SMOOTH,0x2f86f0,0x2f66ad],[SMOOTH,0x9a55e0,0x70499c],[SMOOTH,0xffffff,0xe9e7e2],[SMOOTH,0x3a3344,0x2c2a30],[SMOOTH,0x94603a,0x6e4a31],[SMOOTH,0xf4f0ff,0xe9e6ee],[ROCK,0x4a4378,0x3a3846]];
+export const K = {moss:1,clay:2,rock:3,bark:4,gold:5,pink:6,teal:7,crystal:8,cloud:9,plank:10,sand:11,red:12,orange:13,yellow:14,green:15,blue:16,purple:17,white:18,black:19,brown:20,bed:21,bedrock:22};
 export const colorOf = (v,real) => v>=0x8000 ? [(v>>10&31)*8.226,(v>>5&31)*8.226,(v&31)*8.226] : (c => [c>>16,c>>8&255,c&255])(KIND[v][real ? 2 : 1]);
 
 // ---------- The islands at the start ----------
@@ -22,12 +22,14 @@ const noise = (x,y) => { const i = Math.floor(x), j = Math.floor(y), s = t => t*
 // x, z, radius, height, what the top is made of, leaves, how hilly, trees
 const ISLES = [[64,64,35,22,K.moss,K.gold,6,13],[20,28,14,28,K.moss,K.pink,3,9],[108,26,15,18,K.sand,K.teal,2,3],[18,100,13,17,K.rock,K.teal,7,2],[107,104,15,27,K.cloud,K.pink,3,4]];
 export const START = [64.5,30,72.5];
+// The lowest block under every spot of an island is bedrock: nothing can break it (see change() in game.js)
+const floors = new Map(); export function bedrock(){ for(const [i,y] of floors) cells[i+y*W*W] = K.bedrock; }
 export function grow(){
-  cells.fill(0); const put = (x,y,z,v,over) => { if(inside(x,y,z) && (over || !cells[at(x,y,z)])) cells[at(x,y,z)] = v; };
+  floors.clear();  cells.fill(0); const put = (x,y,z,v,over) => { if(inside(x,y,z) && (over || !cells[at(x,y,z)])) cells[at(x,y,z)] = v; };
   ISLES.forEach(([cx,cz,r,y0,top,,hill],k) => { for(let x=cx-r-4;x<=cx+r+4;x++) for(let z=cz-r-4;z<=cz+r+4;z++){
     if(x<0||z<0||x>=W||z>=W) continue; const a = Math.hypot(x-cx,z-cz), rr = r*(.86+.24*noise(x*.13+cx,z*.13)); if(a>=rr) continue;
     const e = 1-(a/rr)**2, far = Math.min(1,Math.max(0,(a/r-(k ? .3 : .58))/.3)), t = y0+Math.floor(noise(x*.09,z*.09+cx)*hill*far*Math.min(1,e*2.4)), b = y0-1-Math.floor(e**.8*r*.42*(.6+.7*noise(x*.2,z*.2+9)));
-    for(let y=Math.max(1,b);y<=t;y++) put(x,y,z,y===t ? top : y>t-3 ? (top===K.moss ? K.clay : top) : (top===K.cloud && y>t-6 ? K.cloud : K.rock),true);
+    floors.set(x+z*W,Math.max(1,Math.min(b,t-1))); for(let y=Math.max(1,Math.min(b,t-1));y<=t;y++) put(x,y,z,y===t ? top : y>t-3 ? (top===K.moss ? K.clay : top) : (top===K.cloud && y>t-6 ? K.cloud : K.rock),true);
   } });
   // arched rainbow bridges from the big island to the others
   const RAIN = [K.red,K.orange,K.yellow,K.green,K.blue,K.purple];
@@ -40,6 +42,7 @@ export function grow(){
     const tall = 4+Math.floor(hash(i,k+40)*3), R = 2.3+hash(i,k+50)*1.1, l = k===0 ? [K.gold,K.pink,K.teal][made%3] : leaf; for(let u=1;u<=tall;u++) put(x,y+u,z,K.bark,true);
     for(let a=-4;a<=4;a++) for(let b=-4;b<=4;b++) for(let c=-4;c<=4;c++) if(Math.hypot(a,b*1.15,c)<=R) put(x+a,y+tall+1+b,z+c,l); } });
   for(let i=0;i<9;i++){ const a = i*.7, q = 3+hash(i,77)*7, x = Math.round(18+Math.cos(a)*q), z = Math.round(100+Math.sin(a)*q), y = ground(x,z), h = 2+Math.floor(hash(i,78)*5); if(y>0) for(let u=1;u<=h;u++){ put(x,y+u,z,K.crystal); if(u<h-1) put(x+(i&1 ? 1 : -1),y+u,z,K.crystal); } }
+  bedrock();
 }
 export function ground(x,z,from=H-1){ for(let y=from;y>=0;y--) if(cells[at(x,y,z)]) return y; return -1; }
 

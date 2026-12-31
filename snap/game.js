@@ -1,18 +1,20 @@
 // Snap world: walk around floating islands, dig, put blocks down, and turn photos into things made of blocks.
 import * as T from '../adventures/three.js';
-import {W,H,K,cells,get,at,inside,grow,ground,START,pack,unpack,makeMaterial,mesh,chunks,colorOf,KIND} from './world.js?v=3';
-import {warm,cutOut,picture,sculpt,turned} from './photo.js?v=3';
-import {friends} from './friends.js?v=3';
-import {CLOCK,pace,ahead,light,bedMaker} from './bed.js?v=3';
-import {person,COATS} from './people.js?v=3';
-import * as snd from './sound.js?v=3';
+import {W,H,K,cells,get,at,inside,grow,ground,START,pack,unpack,makeMaterial,mesh,chunks,colorOf,KIND,bedrock,paint} from './world.js?v=4';
+import {warm,cutOut,picture,sculpt,turned} from './photo.js?v=4';
+import {friends} from './friends.js?v=4';
+import {CLOCK,pace,ahead,light,bedMaker} from './bed.js?v=4';
+import {monsterMaker,starMaker,weapon,ARMS,SORTS} from './monsters.js?v=4';
+import {person,COATS} from './people.js?v=4';
+import * as snd from './sound.js?v=4';
 
 // ---------- Numbers to play with ----------
 const WALK = 6, FLY = 10, GRAVITY = 24, JUMP = 9.2, REACH = 14;     // blocks per second; REACH in blocks
 const SIZES = [12,20,32];                                           // how tall a sculpture is, small to big
 const LAYER = .11;                                                  // seconds per layer while it is being built
 const SHELF = 24, UNDOS = 40;                                       // how many photos and steps back are kept
-const TOOLS = ['dig',K.bed,K.moss,K.clay,K.rock,K.plank,K.crystal,K.cloud,K.red,K.orange,K.yellow,K.green,K.blue,K.purple,K.white,K.black];
+const HEARTS = 5, HEAL = 5;                                         // hearts, and seconds until one comes back
+const TOOLS = ['dig','sword','wand','hammer',K.bed,K.moss,K.clay,K.rock,K.plank,K.crystal,K.cloud,K.red,K.orange,K.yellow,K.green,K.blue,K.purple,K.white,K.black];
 
 const $ = i => document.getElementById(i), real = REAL, clamp = (v,a,b) => Math.max(a,Math.min(b,v)), body = document.body, play = snd.play;
 const renderer = new T.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'}), scene = new T.Scene();
@@ -22,7 +24,7 @@ let dpr = Math.min(2,devicePixelRatio||1);
 
 // ---------- Players: each has a view (cam), a part of the screen (el, box) with its own buttons, and its own tool, steps back and photo shape ----------
 const NONE = {id:null,x:0,y:0}, people = [0,1].map(i => { const el = $('pane').content.firstElementChild.cloneNode(true); $('panes').append(el); const cam = new T.PerspectiveCamera(68,1,.08,420); cam.rotation.order = 'YXZ';
-  return {i,el,cam,q:c => el.querySelector('.'+c),box:{x:0,y:0,w:1,h:1},x:START[0]+i*2,y:START[1],z:START[2],vy:0,floor:false,safe:null,yaw:0,pitch:-.08,fly:false,tool:0,undo:[],ghost:null,job:null,up:false,stepUp:0,stick:{...NONE},look:{...NONE},sayT:0,sleep:null}; });
+  return {i,el,cam,q:c => el.querySelector('.'+c),box:{x:0,y:0,w:1,h:1},x:START[0]+i*2,y:START[1],z:START[2],vy:0,floor:false,safe:null,yaw:0,pitch:-.08,fly:false,tool:0,undo:[],ghost:null,job:null,up:false,stepUp:0,stick:{...NONE},look:{...NONE},sayT:0,sleep:null,hp:HEARTS,heal:0,safe4:0,wait:0,swing:0,kx:0,kz:0}; });
 let two = false, here = [people[0]];            // here = the players on this screen; with two screens the other one is only shown
 const both = () => two || Link.on ? people : [people[0]], other = p => both().find(o => o!==p);
 function resize(){ renderer.setPixelRatio(dpr); renderer.setSize(innerWidth,innerHeight,false); const wide = innerWidth>innerHeight, n = here.length;
@@ -52,7 +54,7 @@ let clock = CLOCK.start, rate = 0, hinted = false; const NIGHT = new T.Color(rea
 function shine(){ const l = light(clock); day = l.day; sky.day.value = l.day; sky.glow.value = l.glow; sky.sun.value.copy(l.sun); sky.turn.value = clock*6.283; for(const m of [mats.solid,mats.ghost]) m.uniforms.day.value = l.day; FOG.copy(NIGHT).lerp(DAYFOG,l.day).lerp(DAWN,l.glow*.25); air.intensity = .75+1.35*l.day; sun.intensity = .25+1.35*l.day; sun.color.set(0x9fb0ff).lerp(new T.Color(0xfff0d8),l.day); puffs.material.emissive.copy(puffGlow).multiplyScalar(.25+.75*l.day); }
 function pass(dt){ const abed = both().filter(p => p.sleep); if(!guest()){ if(abed.length){ if(!rate){ const d = ahead(clock,CLOCK.wake); rate = (d<.05 ? d+1 : d)/CLOCK.sleep; } } else rate = 0; clock = (clock+(rate||pace(clock))*dt)%1; } else if(target!==null) clock = (clock+ahead(clock-.5,target)*Math.min(1,dt*8)-.5*Math.min(1,dt*8)+1)%1;
   for(const p of here) if(p.sleep){ const s = p.sleep, left = ahead(clock,CLOCK.wake); s.t += dt; if((left>s.left+.4 && s.t>1.2) || s.t>CLOCK.sleep*2.2) getUp(p,true); else s.left = left; } if(rate && here.concat(both()).every(p => !p.sleep)) rate = 0;
-  if(clock>.68 && clock<.8){ if(!hinted){ hinted = true; for(const p of here) if(!p.sleep && !p.ghost) say(p,'It is getting dark! Put down a bed and tap it.'); } } else hinted = false; shine(); }
+  if(clock>.68 && clock<.8){ if(!hinted){ hinted = true; for(const p of here) if(!p.sleep && !p.ghost) say(p,scary ? 'It is getting dark! Get your sword, or sleep in a bed.' : 'It is getting dark! Put down a bed and tap it.'); } } else hinted = false; shine(); }
 let target = null; // two screens: the time on the device in charge
 function goSleep(p,i){ const [x,y,z] = spot(i); if(both().some(o => o!==p && o.sleep?.i===i)){ say(p,'Someone is in there! Make another bed.'); play('no'); return; } drop(p); Object.assign(p.stick,NONE); p.up = false; p.q('stick').style.opacity = 0; p.sleep = {i,t:0,left:ahead(clock,CLOCK.wake)}; p.x = x+.5; p.z = z+.5; p.y = y+1.001; p.vy = 0; p.fly = false; showFly(p); p.el.classList.add('sleeping'); play('sleep'); say(p,'Good night!'); }
 function getUp(p,rested){ if(!p.sleep) return; p.sleep = null; p.stepUp = -.4; p.pitch = -.05; freeMe(p); p.el.classList.remove('sleeping'); if(rested){ play('morning'); say(p,'Good morning!'); } save(); }
@@ -68,17 +70,17 @@ async function load(...names){ let why; for(const ms of [1200,2000,3000]) try{ r
 async function store(k,v){ if(!keeps) return; for(let i=0;i<2;i++) try{ const d = await inTime(connect(),2500); d.transaction('all','readwrite').objectStore('all').put(v,k); return; }catch(e){ hangUp(); } }
 let saving = 0; const save = () => { clearTimeout(saving); saving = setTimeout(saveNow,900); };
 const guest = () => Link.on && Link.me===1; // a guest plays in the other device's world, so its own saved world is left alone
-function saveNow(){ clearTimeout(saving); saving = 0; if(guest() || syncing) return; store('world',pack()); store('clock',clock); for(const p of here) store(p.i ? 'me2' : 'me',{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,fly:p.fly}); }
+function saveNow(){ clearTimeout(saving); saving = 0; if(guest() || syncing) return; store('world',pack()); store('clock',clock); store('wins',wins); for(const p of here) store(p.i ? 'me2' : 'me',{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,fly:p.fly}); }
 addEventListener('pagehide',() => { rush(); saveNow(); }); document.addEventListener('visibilitychange',() => { if(document.hidden){ rush(); saveNow(); } });
 
 // ---------- Start ----------
-let things = [];
+let things = [], wins = 0, scary = true;
 const place = (p,m) => { if(m && [m.x,m.y,m.z,m.yaw,m.pitch].every(Number.isFinite) && inside(m.x|0,Math.min(H-1,Math.max(0,m.y|0)),m.z|0)) Object.assign(p,{x:m.x,y:m.y,z:m.z,yaw:m.yaw,pitch:m.pitch,fly:!!m.fly}); else atStart(p); p.vy = 0; freeMe(p); };
 const atStart = p => { p.x = START[0]+p.i*2; p.z = START[2]; p.y = ground(p.x|0,p.z|0)+1; p.vy = 0; p.yaw = 0; p.pitch = -.08; };
 const beds = bedMaker(scene,real), land = chunks(scene,mats.solid,real,beds);
-async function ownWorld(){ let o = {}; keeps = true; try{ o = await load('world','me','me2','things','clock'); }catch(e){ keeps = false; } if(!(o.world && unpack(o.world))){ if(o.world) store('world-old',o.world); grow(); } await land.calmly(); clock = o.clock>=0 && o.clock<1 ? o.clock : CLOCK.start; place(people[0],o.me); place(people[1],o.me2); for(const p of people) clearUndo(p); if(o.things) things = o.things; }
+async function ownWorld(){ let o = {}; keeps = true; try{ o = await load('world','me','me2','things','clock','wins','scary'); }catch(e){ keeps = false; } if(!(o.world && unpack(o.world))){ if(o.world) store('world-old',o.world); grow(); } else if(!cells.includes(K.bedrock)){ const mine = cells.slice(); grow(); cells.set(mine); bedrock(); } wins = o.wins|0; scary = o.scary!==false; await land.calmly(); clock = o.clock>=0 && o.clock<1 ? o.clock : CLOCK.start; place(people[0],o.me); place(people[1],o.me2); for(const p of people) clearUndo(p); if(o.things) things = o.things; }
 await ownWorld();
-const pips = friends(scene,real); for(const p of people) p.body = person(scene,p.i,real);
+const pips = friends(scene,real), foes = monsterMaker(scene,real,{burst:(...a) => crumbs(...a),beaten:m => { wins++; save(); if(m.kind==='king'){ play('done'); tell({king:1}); for(const p of here) say(p,'You beat the Mud King! Hooray!'); } }}), stars = starMaker(scene,(...a) => crumbs(...a)); for(const p of people) p.body = person(scene,p.i,real);
 
 // ---------- Moving about ----------
 const R = .3, TALL = 1.7, EYE = 1.5, solid = (x,y,z) => { for(let a=Math.floor(x-R);a<=Math.floor(x+R);a++) for(let c=Math.floor(z-R);c<=Math.floor(z+R);c++) for(let b=Math.floor(y);b<=Math.floor(y+TALL);b++) if(get(a,b,c)) return true; return false; };
@@ -86,9 +88,9 @@ function freeMe(me){ let n = 0; while(solidAt(me.x,me.y,me.z) && n++<H) me.y = M
 const keys = {};
 function move(me,dt){ const stick = me.stick, k = me===here[0] ? keys : {}, fly = me.fly;
   let f = -stick.y+(k.w||k.arrowup ? 1 : 0)-(k.s||k.arrowdown ? 1 : 0), r = stick.x+(k.d ? 1 : 0)-(k.a ? 1 : 0); const L = Math.hypot(f,r); if(L>1){ f /= L; r /= L; } if(k.arrowleft) me.yaw += dt*2; if(k.arrowright) me.yaw -= dt*2;
-  const s = fly ? FLY : WALK, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = fly ? Math.cos(me.pitch) : 1, vx = (-sy*f*cp+cy*r)*s, vz = (-cy*f*cp-sy*r)*s, jump = me.up||k[' '];
+  const s = fly ? FLY : WALK, sy = Math.sin(me.yaw), cy = Math.cos(me.yaw), cp = fly ? Math.cos(me.pitch) : 1, vx = (-sy*f*cp+cy*r)*s+me.kx, vz = (-cy*f*cp-sy*r)*s+me.kz, jump = me.up||k[' '];
   if(fly) me.vy = Math.sin(me.pitch)*f*s*(Math.abs(me.pitch)>.25 ? 1 : 0)+(jump ? 7 : 0); else { me.vy = Math.max(-30,me.vy-GRAVITY*dt); if(jump && me.floor){ me.vy = JUMP; me.floor = false; play('hop'); } }
-  const n = Math.ceil(Math.max(Math.abs(vx),Math.abs(vz),Math.abs(me.vy))*dt/.25)||1, d = dt/n;
+  me.kx *= Math.exp(-dt*6); me.kz *= Math.exp(-dt*6); const n = Math.ceil(Math.max(Math.abs(vx),Math.abs(vz),Math.abs(me.vy))*dt/.25)||1, d = dt/n;
   for(let i=0;i<n;i++){
     for(const [ax,v] of [['x',vx],['z',vz]]){ const was = me[ax]; me[ax] = clamp(was+v*d,.5,W-.5); if(solid(me.x,me.y,me.z)){ const y = Math.floor(me.y+.01)+1.001; if((me.floor||fly||me.vy<0) && !solid(me.x,y,me.z) && (me.floor||fly)){ me.stepUp += me.y-y; me.y = y; } else me[ax] = was; } }
     const y = me.y; me.y += me.vy*d; me.floor = false; if(solid(me.x,me.y,me.z)){ if(me.vy<=0){ me.y = Math.floor(y+.001)+.001; if(solid(me.x,me.y,me.z)) me.y = y; const under = get(Math.floor(me.x),Math.floor(me.y-.5),Math.floor(me.z)); if(under===K.cloud && me.vy<-9 && !fly){ me.vy = Math.min(17,-me.vy*.95+3); play('boing'); } else { me.vy = 0; me.floor = true; } } else { me.y = y; me.vy = 0; } }
@@ -116,7 +118,7 @@ function hit(){ // the first block along the ray, and the empty spot in front of
   while(far<REACH){ if(get(...p)) return {p:[...p],before:last,far}; last = [...p]; const i = t[0]<t[1] ? (t[0]<t[2] ? 0 : 2) : (t[1]<t[2] ? 1 : 2); far = t[i]; t[i] += dt[i]; p[i] += s[i]; } return null;
 }
 function use(p,x,y,again){ if(syncing) return;
-  v2.set((x-p.box.x)/p.box.w*2-1,1-(y-p.box.y)/p.box.h*2); p.cam.updateMatrixWorld(); ray.setFromCamera(v2,p.cam); const h = hit(), pal = !again && pips.tapped(ray.ray); if(pal && (!h || pal.far<h.far+1)){ pips.cheer(pal.f); tell({cheer:pips.all.indexOf(pal.f)}); return; } if(!h || p.ghost) return;
+  v2.set((x-p.box.x)/p.box.w*2-1,1-(y-p.box.y)/p.box.h*2); p.cam.updateMatrixWorld(); ray.setFromCamera(v2,p.cam); const h = hit(); if(ARMS[TOOLS[p.tool]] && (again || !h || cells[at(...h.p)]!==K.bed)) return fight(p); const foe = foes.along(ray.ray,6); if(foe && (!h || foe.far<h.far+1)){ if(p.wait<=0){ p.wait = .4; strike(p,foe.m,1); } return; } const pal = !again && pips.tapped(ray.ray); if(pal && (!h || pal.far<h.far+1)){ pips.cheer(pal.f); tell({cheer:pips.all.indexOf(pal.f)}); return; } if(!h || p.ghost) return;
   if(!again && cells[at(...h.p)]===K.bed) return goSleep(p,at(...h.p)); // a bed is taken away by holding a finger on it with the digging tool
   if(TOOLS[p.tool]==='dig') change(p,[[at(...h.p),0]],'dig');
   else { const b = h.before; if(!b || !inside(...b)) return; const v = TOOLS[p.tool], i = at(...b), was = cells[i]; cells[i] = v; // nobody may get stuck in a block; standing right there lifts you onto it
@@ -124,13 +126,31 @@ function use(p,x,y,again){ if(syncing) return;
 }
 // ---------- Every change to the world goes through here: list = [[cell, new block], ...] ----------
 const spot = i => [i%W,i/W/W|0,(i/W|0)%W];
-function change(p,list,how,step){ const u = step || []; for(const [i,v] of list) if(cells[i]!==v) u.push([i,cells[i],v]); if(!step && how!=='undo'){ p.undo.push(u); if(p.undo.length>UNDOS) p.undo.shift(); p.q('undo').disabled = false; }
+function change(p,list,how,step){ const all = list.length; list = list.filter(([i,v]) => cells[i]!==K.bedrock || v===K.bedrock); if(!list.length && all){ if(how==='dig') play('clank'); if(how==='dig' && Math.random()<.3) say(p,'Bedrock! Nothing can break it.'); if(!step) return; } const u = step || []; for(const [i,v] of list) if(cells[i]!==v) u.push([i,cells[i],v]); if(!step && how!=='undo'){ p.undo.push(u); if(p.undo.length>UNDOS) p.undo.shift(); p.q('undo').disabled = false; }
   effect(list,how); p.body.wave(); apply(list); if(Link.on) for(let i=0;i<list.length;i+=600) tell({e:list.slice(i,i+600).flat(),how:i ? '' : how}); save(); }
-function apply(list){ for(const [i,v] of list) if(cells[i]!==v){ const [x,y,z] = spot(i); land.set(x,y,z,v); } }
+function apply(list){ for(const [i,v] of list) if(cells[i]!==v && cells[i]!==K.bedrock){ const [x,y,z] = spot(i); land.set(x,y,z,v); } }
 function effect(list,how){ if(!list.length) return; const [i,v] = list[0], [x,y,z] = spot(i); if(how==='dig'){ crumbs(x+.5,y+.5,z+.5,cells[i]||v,9); play('dig'); } if(how==='put'){ crumbs(x+.5,y+.5,z+.5,v,4); play('put'); } if(how==='undo') play('back');
   if(how?.[0]==='L'){ play('layer',+how.slice(1)); for(let k=0;k<Math.min(14,list.length);k++){ const [j,c] = list[Math.random()*list.length|0], [a,b,d] = spot(j); if(c) bitAt(a+.5,b+3.5,d+.5,c,{vy:-9,g:10,s:.8,life:.28}); } } }
 function clearUndo(p){ p.undo = []; p.q('undo').disabled = true; }
 function undo(p){ if(p.job || syncing) return; const l = p.undo.pop(); if(!l) return; change(p,l.filter(([i,,now]) => cells[i]===now).map(([i,was]) => [i,was]),'undo'); here.forEach(freeMe); p.q('undo').disabled = !p.undo.length; } // blocks the other player has changed since stay as they are
+
+// ---------- Fighting ----------
+const hand = {}; for(const p of people){ hand[p.i] = new T.Group(); for(const k in ARMS){ const w = weapon(k,real); w.name = k; hand[p.i].add(w); } hand[p.i].visible = false; scene.add(hand[p.i]); }
+function fight(p){ // the ray already points where the finger is
+  if(p.wait>0) return; const k = TOOLS[p.tool], a = ARMS[k], o = ray.ray.origin.clone(), d = ray.ray.direction.clone(); p.wait = a.wait; p.swing = 1; p.body.wave(); tell({swing:1});
+  if(k==='wand'){ o.addScaledVector(d,.7); o.y -= .15; stars.shoot(o,d,p); play('zap'); tell({shot:[o.x,o.y,o.z,d.x,d.y,d.z].map(n2)}); return; }
+  if(k==='sword'){ play('swing'); const front = new Set(foes.around(p.x+d.x*2,p.y+.8+d.y*2,p.z+d.z*2,2.5)); const b = foes.along(ray.ray,a.reach,.5); if(b) front.add(b.m); for(const m of front) strike(p,m,a.harm); return; }
+  play('thump'); for(const m of foes.around(p.x+d.x*1.5,p.y+.6,p.z+d.z*1.5,a.reach)) strike(p,m,a.harm); const y = Math.floor(p.y-.5); for(let i=0;i<10;i++){ const t = i*.628, x = p.x+d.x*2+Math.cos(t)*1.6, z = p.z+d.z*2+Math.sin(t)*1.6, v = get(Math.floor(x),y,Math.floor(z)); if(v) crumbs(x,p.y+.2,z,v,1); } }
+function strike(p,m,harm){ const x = m.x-p.x, z = m.z-p.z, l = Math.hypot(x,z)||1; foes.sting(m); if(guest()) tell({hit:[m.id,harm,n2(x/l),n2(z/l)]}); else { tell({sting:m.id}); foes.hit(m.id,harm,x/l,z/l); } }
+function battle(dt){ const awake = both().filter(p => !p.sleep), sleepy = both().some(p => p.sleep); foes.step(dt,awake,day<.3,guest(),scary && !sleepy);
+  stars.step(dt,s => { const {x,y,z} = s.m.position, m = foes.around(x,y-.5,z,.55)[0]; if(m && s.mine) strike(s.mine,m,ARMS.wand.harm); return !!m; });
+  for(const p of here){ p.wait -= dt; p.swing = Math.max(0,p.swing-dt*3.4); p.safe4 -= dt; if(p.sleep) continue; const near = foes.around(p.x,p.y+.3,p.z,.75).find(m => Math.abs(m.y+m.up-p.y)<1.9*SORTS[m.kind].size);
+    if(near && p.safe4<=0){ const x = p.x-near.x, z = p.z-near.z, l = Math.hypot(x,z)||1; p.hp--; p.heal = 0; p.safe4 = 2.6; p.kx = x/l*11; p.kz = z/l*11; if(!p.fly) p.vy = 5; play('ouch'); p.el.classList.remove('ouch'); p.el.offsetWidth; p.el.classList.add('ouch'); near.rest = 2.2;
+      if(p.hp<=0){ drop(p); p.hp = HEARTS; p.kx = p.kz = 0; atStart(p); p.y += 6; freeMe(p); p.safe4 = 9; play('back'); say(p,'So dizzy! A kind cloud carried you home.'); } }
+    if(p.hp<HEARTS && (p.heal+=dt)>HEAL){ p.heal = 0; p.hp++; play('heal'); }
+    const show = p.hp<HEARTS || foes.all.size>0, key = show+'|'+p.hp+'|'+wins; if(p.hearts!==key){ p.hearts = key; const e = p.q('hearts'); e.hidden = !show; e.innerHTML = Array.from({length:HEARTS},(_,i) => `<svg viewBox="0 0 32 32"><path d="M16 28C2 19 3 6 10 5c3 0 5 2 6 4 1-2 3-4 6-4 7 1 8 14-6 23z" fill="${i<p.hp ? '#ff4d6d' : '#fff6'}"/></svg>`).join('')+`<b><svg viewBox="0 0 32 32"><path d="M16 3l4 8.500 9 1.200-6.700 6.300 1.800 9L16 23.600 7.900 28l1.800-9L3 12.700l9-1.200z" fill="#ffd23c"/></svg>${wins}</b>`; } } }
+function showHand(p){ const g = hand[p.i], k = TOOLS[p.tool], on = !!ARMS[k] && !p.sleep; g.visible = on; if(!on) return; for(const w of g.children) w.visible = w.name===k; const s = Math.sin(p.swing*Math.PI), c = p.cam, wide = Math.min(1,c.aspect); g.position.set(.33*wide-s*.2,-.42+s*.1,-.85-s*.15).applyQuaternion(c.quaternion).add(c.position); g.quaternion.copy(c.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(-.35-s*1.3,.2,-.25+s*.7))); g.scale.setScalar(.62); }
+$('scary').onclick = () => { scary = !scary; store('scary',scary); play('tap'); showScary(); }; const showScary = () => { $('scary').firstElementChild.textContent = scary ? 'Monsters: on' : 'Monsters: off'; };
 
 // ---------- Little flying blocks ----------
 const BITS = 240, bits = new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshLambertMaterial(),BITS), bit = Array.from({length:BITS},() => ({life:0})), o3 = new T.Object3D(), c3 = new T.Color(); let nextBit = 0; bits.frustumCulled = false; for(let i=0;i<BITS;i++) bits.setColorAt(i,c3.set(0xffffff)); scene.add(bits);
@@ -170,9 +190,9 @@ for(const i of ['take','pick']) $(i).onchange = async e => { const f = e.target.
 $('camx').onclick = () => { play('tap'); closeCam(); }; $('album').onclick = () => $('pick').click();
 
 // ---------- Things made before, and starting over ----------
-let boxFor = people[0]; const openShelf = p => { boxFor = p; letGo(); play('tap'); fill(); $('fresh').hidden = guest(); $('box').hidden = false; }; $('boxx').onclick = () => { play('tap'); $('box').hidden = true; };
+let boxFor = people[0]; const openShelf = p => { boxFor = p; letGo(); play('tap'); fill(); $('fresh').hidden = $('scary').hidden = guest(); showScary(); $('box').hidden = false; }; $('boxx').onclick = () => { play('tap'); $('box').hidden = true; };
 function fill(){ const l = $('list'); l.textContent = ''; $('none').hidden = !!things.length; for(const t of things){ const d = document.createElement('div'), b = document.createElement('button'), i = new Image(), x = document.createElement('button'); i.src = t.url; i.alt = ''; b.append(i); b.setAttribute('aria-label','Build this again'); b.onclick = () => { if(boxFor.job) return; $('box').hidden = true; play('tap'); hold(boxFor,t); }; x.className = 'del'; x.textContent = '×'; x.setAttribute('aria-label','Throw this photo away'); x.onclick = () => { things = things.filter(o => o!==t); store('things',things); play('no'); fill(); }; d.append(b,x); l.append(d); } }
-let fresh = 0; const stopFresh = () => { clearTimeout(fresh); $('fresh').classList.remove('on'); }; $('fresh').onpointerdown = () => { $('fresh').classList.add('on'); fresh = setTimeout(() => { stopFresh(); rush(); grow(); clock = CLOCK.start; land.all(); for(const p of here){ getUp(p); clearUndo(p); drop(p); atStart(p); } $('box').hidden = true; play('done'); saveNow(); for(const p of here) say(p,'A brand new world!'); if(Link.on) sendWorld(true); },2500); }; for(const n of ['pointerup','pointerleave','pointercancel']) $('fresh').addEventListener(n,stopFresh);
+let fresh = 0; const stopFresh = () => { clearTimeout(fresh); $('fresh').classList.remove('on'); }; $('fresh').onpointerdown = () => { $('fresh').classList.add('on'); fresh = setTimeout(() => { stopFresh(); rush(); grow(); clock = CLOCK.start; foes.clear(); land.all(); for(const p of here){ getUp(p); p.hp = HEARTS; clearUndo(p); drop(p); atStart(p); } $('box').hidden = true; play('done'); saveNow(); for(const p of here) say(p,'A brand new world!'); if(Link.on) sendWorld(true); },2500); }; for(const n of ['pointerup','pointerleave','pointercancel']) $('fresh').addEventListener(n,stopFresh);
 
 // ---------- Buttons ----------
 function beside(p,o){ Object.assign(p,{x:o.x,y:o.y,z:o.z,vy:0}); for(const [a,b] of [[1.2,0],[-1.2,0],[0,1.2],[0,-1.2]]) if(!solid(o.x+a,o.y+.01,o.z+b) && solid(o.x+a,o.y-1.2,o.z+b)){ p.x += a; p.z += b; break; } p.yaw = Math.atan2(p.x-o.x,p.z-o.z); freeMe(p); }
@@ -182,8 +202,8 @@ for(const p of people){ const on = (c,f) => p.q(c).onclick = () => { snd.wake();
   on('fly',() => { p.fly = !p.fly; p.vy = p.fly ? 3 : 0; play(p.fly ? 'boing' : 'tap'); showFly(p); save(); }); on('undo',() => undo(p)); on('camera',() => { if(!p.job && !syncing){ drop(p); openCam(p); } }); on('shelf',() => openShelf(p)); on('build',() => build(p)); on('nope',() => { play('tap'); drop(p); });
   on('size',g(o => { o.size = (o.size+1)%3; reshape(p); })); on('shape',g(o => { o.round = !o.round; reshape(p); })); on('spin',g(o => { o.turn++; aim(p); }));
   on('pal',() => { const o = other(p); if(!o || syncing) return; beside(p,o); play('boing'); });
-  TOOLS.forEach((t,i) => { const b = document.createElement('button'); b.setAttribute('aria-label',t==='dig' ? 'Dig' : 'Block: '+Object.keys(K).find(k => K[k]===t)); b.innerHTML = toolPicture(t); b.onclick = () => { p.tool = i; play('tap'); snd.wake(); showTool(p); }; p.q('tools').append(b); }); showTool(p); showFly(p); }
-function toolPicture(t){ if(t===K.bed) return '<svg viewBox="0 0 32 32" stroke-width="2"><path d="M5 25a5 5 0 0 1-1-9 5 5 0 0 1 6-5c3-4 9-4 12 0a5 5 0 0 1 6 5 5 5 0 0 1-1 9z" fill="#fff"/><path d="M4 21c7-5 17-5 24 0a4 4 0 0 1-1 4H5a4 4 0 0 1-1-4z" fill="#6f7bf0"/><path d="M20 3a6 6 0 1 0 6 8 6 6 0 0 1-6-8z" fill="#ffd97a"/></svg>'; if(t==='dig') return '<svg viewBox="0 0 32 32"><path d="M20 12L27 5M24 3l5 5"/><path d="M8 13l11 11c-3 5-9 6-15 4-2-6-1-12 4-15z" fill="#ffb23c"/><path d="M13 18l8-7"/></svg>'; const c = colorOf(t,real), k = f => `rgb(${c.map(v => Math.min(255,v*f)|0)})`; return `<svg viewBox="0 0 32 32" stroke-width="1.5"><path d="M16 3l12 6-12 6L4 9z" fill="${k(1.08)}"/><path d="M4 9l12 6v14L4 23z" fill="${k(.88)}"/><path d="M28 9l-12 6v14l12-6z" fill="${k(.7)}"/></svg>`; }
+  TOOLS.forEach((t,i) => { const b = document.createElement('button'); b.setAttribute('aria-label',typeof t==='string' ? t[0].toUpperCase()+t.slice(1) : 'Block: '+Object.keys(K).find(k => K[k]===t)); b.innerHTML = toolPicture(t); b.onclick = () => { p.tool = i; play('tap'); snd.wake(); showTool(p); }; p.q('tools').append(b); }); showTool(p); showFly(p); }
+function toolPicture(t){ if(t==='sword') return '<svg viewBox="0 0 32 32" stroke-width="2"><path d="M12 17L25 3l4 4-14 13z" fill="#62e0ee"/><path d="M8 15l9 9" stroke-width="5"/><path d="M8 15l9 9" stroke="#ffb23c" stroke-width="2.500"/><path d="M10 21l-6 6" stroke-width="5"/></svg>'; if(t==='wand') return '<svg viewBox="0 0 32 32" stroke-width="2"><path d="M4 28l12-12" stroke-width="5"/><path d="M4 28l12-12" stroke="#c07fc6" stroke-width="2.500"/><path d="M20 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd93b"/></svg>'; if(t==='hammer') return '<svg viewBox="0 0 32 32" stroke-width="2"><path d="M5 28L18 14" stroke-width="6"/><path d="M5 28L18 14" stroke="#d08a45" stroke-width="3"/><path d="M12 9l7-7 11 11-7 7z" fill="#ff6f6f"/></svg>'; if(t===K.bed) return '<svg viewBox="0 0 32 32" stroke-width="2"><path d="M5 25a5 5 0 0 1-1-9 5 5 0 0 1 6-5c3-4 9-4 12 0a5 5 0 0 1 6 5 5 5 0 0 1-1 9z" fill="#fff"/><path d="M4 21c7-5 17-5 24 0a4 4 0 0 1-1 4H5a4 4 0 0 1-1-4z" fill="#6f7bf0"/><path d="M20 3a6 6 0 1 0 6 8 6 6 0 0 1-6-8z" fill="#ffd97a"/></svg>'; if(t==='dig') return '<svg viewBox="0 0 32 32"><path d="M20 12L27 5M24 3l5 5"/><path d="M8 13l11 11c-3 5-9 6-15 4-2-6-1-12 4-15z" fill="#ffb23c"/><path d="M13 18l8-7"/></svg>'; const c = colorOf(t,real), k = f => `rgb(${c.map(v => Math.min(255,v*f)|0)})`; return `<svg viewBox="0 0 32 32" stroke-width="1.5"><path d="M16 3l12 6-12 6L4 9z" fill="${k(1.08)}"/><path d="M4 9l12 6v14L4 23z" fill="${k(.88)}"/><path d="M28 9l-12 6v14l12-6z" fill="${k(.7)}"/></svg>`; }
 const showSnd = () => $('snd').setAttribute('aria-pressed',snd.on); $('snd').onclick = () => { snd.toggle(); snd.wake(); showSnd(); play('tap'); }; showSnd();
 function say(p,t){ const e = p.q('say'); e.textContent = t; e.classList.add('on'); clearTimeout(p.sayT); p.sayT = setTimeout(() => e.classList.remove('on'),3800); }
 
@@ -202,16 +222,17 @@ function gotWorld(o){ parts.push(o.w); syncing = true; if(parts.length<o.of) ret
   if(o.fresh || !p.landed){ p.landed = true; drop(p); atStart(p); const far = people[0]; if(!o.fresh && far.net){ far.fly = !!far.net[5]; [far.x,far.y,far.z] = far.net; beside(p,far); } } freeMe(p); say(p,o.fresh ? 'A brand new world!' : 'You are in!'); }
 function heard(o){ if(o.w!==undefined && guest()) return gotWorld(o); const far = people[1-Link.me];
   if(o.e){ const list = []; for(let i=0;i<o.e.length;i+=2){ const c = o.e[i], v = o.e[i+1]; if(c>=0 && c<cells.length && v>=0 && v<65536 && (v>=0x8000 || v<KIND.length)) list.push([c|0,v|0]); } if(o.how!==undefined){ effect(list,o.how); far.body.wave(); } apply(list); here.forEach(freeMe); if(!guest()){ tell({e:o.e}); save(); } }
-  if(o.cheer!==undefined && pips.all[o.cheer]) pips.cheer(pips.all[o.cheer]); if(o.done) done({x:o.done[0],z:o.done[1],r:o.done[2]}); }
+  if(o.cheer!==undefined && pips.all[o.cheer]) pips.cheer(pips.all[o.cheer]); if(o.swing) far.body.wave(); if(o.shot?.length===6 && o.shot.every(Number.isFinite)){ const [a,b,c,d,e,f] = o.shot; stars.shoot(new T.Vector3(a,b,c),new T.Vector3(d,e,f),null); play('zap'); } if(o.sting && foes.all.has(o.sting)) foes.sting(foes.all.get(o.sting));
+  if(o.hit && !guest()){ const m = foes.all.get(o.hit[0]); if(m){ foes.sting(m); foes.hit(m.id,clamp(+o.hit[1]||0,0,3),clamp(+o.hit[2]||0,-1,1),clamp(+o.hit[3]||0,-1,1)); } } if(o.king){ play('done'); say(here[0],'You beat the Mud King! Hooray!'); } if(o.done) done({x:o.done[0],z:o.done[1],r:o.done[2]}); }
 const n2 = v => Math.round(v*100)/100;
-function report(dt){ if((reported+=dt)<.06) return; reported = 0; const p = here[0], o = {c:++count,p:[p.x,p.y,p.z,p.yaw,p.pitch].map(n2).concat(p.fly ? 1 : 0,p.tool,p.sleep ? p.sleep.i+1 : 0)}; if(!Link.me) o.t = Math.round(clock*1e4)/1e4; if(!Link.me) o.f = pips.all.map(f => [f.x,f.y,f.z,f.face,f.up||0].map(n2)); Link.send(o); }
+function report(dt){ if((reported+=dt)<.06) return; reported = 0; const p = here[0], o = {c:++count,p:[p.x,p.y,p.z,p.yaw,p.pitch].map(n2).concat(p.fly ? 1 : 0,p.tool,p.sleep ? p.sleep.i+1 : 0)}; if(!Link.me) o.t = Math.round(clock*1e4)/1e4; if(!Link.me){ o.m = foes.list(); o.v = wins; } if(!Link.me) o.f = pips.all.map(f => [f.x,f.y,f.z,f.face,f.up||0].map(n2)); Link.send(o); }
 function meet(){ sent = next = count = seen = 0; early.clear(); parts = []; syncing = guest(); if(!guest()) sendWorld(); }
 const SCREENS = {
-  start(me){ target = null; for(const p of people) getUp(p); mute = true; rush(); mute = false; if(me){ clearTimeout(saving); two = false; here = [people[0]]; saveNowAs0(); } for(const p of people){ drop(p); p.net = null; p.landed = false; } letGo(); $('box').hidden = $('ask').hidden = true; two = false; here = [people[me]]; if(!me){ const [a,b] = people; Object.assign(b,{x:a.x,y:a.y,z:a.z}); } showFly(here[0]); document.body.classList.add('linked'); resize(); meet(); say(here[0],me ? 'Getting the world…' : 'Your friend is here!'); },
+  start(me){ target = null; foes.clear(); for(const p of people) getUp(p); mute = true; rush(); mute = false; if(me){ clearTimeout(saving); two = false; here = [people[0]]; saveNowAs0(); } for(const p of people){ drop(p); p.net = null; p.landed = false; } letGo(); $('box').hidden = $('ask').hidden = true; two = false; here = [people[me]]; if(!me){ const [a,b] = people; Object.assign(b,{x:a.x,y:a.y,z:a.z}); } showFly(here[0]); document.body.classList.add('linked'); resize(); meet(); say(here[0],me ? 'Getting the world…' : 'Your friend is here!'); },
   back(){ meet(); },
-  async stop(){ target = null; for(const p of people) getUp(p); const was = here[0].i===1; syncing = true; rush(); clearTimeout(saving); for(const p of people) drop(p); letGo(); here = [people[0]]; document.body.classList.remove('linked'); if(was) await ownWorld(); syncing = false; showFly(people[0]); resize(); say(people[0],was ? 'Back in your own world!' : 'Bye bye, friend!'); },
+  async stop(){ target = null; foes.clear(); for(const p of people) getUp(p); const was = here[0].i===1; syncing = true; rush(); clearTimeout(saving); for(const p of people) drop(p); letGo(); here = [people[0]]; document.body.classList.remove('linked'); if(was) await ownWorld(); syncing = false; showFly(people[0]); resize(); say(people[0],was ? 'Back in your own world!' : 'Bye bye, friend!'); },
   got(o){ if(o.n!==undefined){ early.set(o.n,o); while(early.has(next)){ const m = early.get(next); early.delete(next++); heard(m); } return; }
-    if(!(o.c>seen) || !Array.isArray(o.p)) return; seen = o.c; const far = people[1-Link.me]; far.net = o.p; far.fly = !!o.p[5]; far.tool = clamp(o.p[6]|0,0,TOOLS.length-1); const bed = (o.p[7]|0)-1; far.sleep = bed>=0 && bed<cells.length ? {i:bed} : null; if(guest() && o.t>=0) target = o.t;
+    if(!(o.c>seen) || !Array.isArray(o.p)) return; seen = o.c; const far = people[1-Link.me]; far.net = o.p; far.fly = !!o.p[5]; far.tool = clamp(o.p[6]|0,0,TOOLS.length-1); const bed = (o.p[7]|0)-1; far.sleep = bed>=0 && bed<cells.length ? {i:bed} : null; if(guest() && o.t>=0) target = o.t; if(guest() && Array.isArray(o.m)) foes.follow(o.m); if(guest() && o.v>=0) wins = o.v|0;
     if(guest() && o.f) pips.follow(o.f); }
 };
 function saveNowAs0(){ store('world',pack()); const p = people[0]; store('me',{x:p.x,y:p.y,z:p.z,yaw:p.yaw,pitch:p.pitch,fly:p.fly}); } // the guest's own world, just before the other one takes its place
@@ -220,14 +241,14 @@ function follow(p,dt){ const t = p.net; if(!t) return; const k = Math.hypot(t[0]
 // ---------- Every frame ----------
 let last = 0, slow = 0, frames = 0;
 function step(dt){ if(syncing){ land.flush(3); return; } pass(dt); beds.step(dt); for(const p of here){ if(p.sleep){ lie(p,dt); continue; } move(p,dt); if(p.ghost) aim(p); if(p.job && (p.job.t+=dt)>=LAYER){ p.job.t = 0; lay(p); } const look = p.look; if(look.id!==null && !look.moved && !p.ghost){ const n = performance.now(); if(n-look.t>480 && n-look.again>230){ look.again = n; use(p,look.x,look.y,true); } } }
-  if(Link.on){ follow(people[1-Link.me],dt); report(dt); } pips.step(dt,both(),guest(),day<.3); fly3(dt); for(const p of both()) p.body.step(dt,p,TOOLS[p.tool]);
+  if(Link.on){ follow(people[1-Link.me],dt); report(dt); } battle(dt); pips.step(dt,both(),guest(),day<.3); fly3(dt); for(const p of both()) p.body.step(dt,p,TOOLS[p.tool]);
   land.flush(3); mats.solid.uniforms.time.value = mats.ghost.uniforms.time.value = performance.now()/1000%1000; }
 function draw(){ const all = both(); renderer.setScissorTest(here.length>1);
   for(const p of here){ const {x,y,w,h} = p.box, o = other(p); people.forEach(q => q.body.g.visible = q!==p && all.includes(q)); p.q('pal').hidden = !o; if(o){ const a = Math.atan2(p.x-o.x,p.z-o.z)-p.yaw; p.q('needle').setAttribute('transform',`rotate(${(-a*57.296).toFixed(0)} 32 32)`); }
-    renderer.setViewport(x,innerHeight-y-h,w,h); renderer.setScissor(x,innerHeight-y-h,w,h); dome.position.copy(p.cam.position); renderer.render(scene,p.cam); } }
+    for(const q of people) hand[q.i].visible = false; showHand(p); renderer.setViewport(x,innerHeight-y-h,w,h); renderer.setScissor(x,innerHeight-y-h,w,h); dome.position.copy(p.cam.position); renderer.render(scene,p.cam); } }
 function frame(now){ requestAnimationFrame(frame); if(window.HOLD || document.hidden){ last = now; return; } const ms = now-last; last = now; const snapping = body.classList.contains('camera'); if((snapping && !Link.on) || (Link.on && Link.wait)) return; step(Math.min(.05,ms/1000)); if(snapping) return; draw();
   if(ms<200){ slow += (ms-slow)*.05; if(++frames>90 && slow>24 && dpr>1){ dpr = Math.max(1,dpr-.35); frames = 0; slow = 16; resize(); } } } // too slow: a little less sharp
-window.TEST = {goSleep,getUp,beds,get clock(){ return clock; },set clock(v){ clock = v; },get day(){ return day; },get keeps(){ return keeps; },step,draw,people,get here(){ return here; },me:people[0],land,hold,got,use,setTwo,SCREENS,rush,get syncing(){ return syncing; },things:() => things,pips,renderer,cells,ground};
+window.TEST = {foes,stars,hand,TOOLS,K,get wins(){ return wins; },goSleep,getUp,beds,get clock(){ return clock; },set clock(v){ clock = v; },get day(){ return day; },get keeps(){ return keeps; },step,draw,people,get here(){ return here; },me:people[0],land,hold,got,use,setTwo,SCREENS,rush,get syncing(){ return syncing; },things:() => things,pips,renderer,cells,ground};
 for(const p of people) p.q('pal').style.setProperty('--coat','#'+COATS[1-p.i].toString(16).padStart(6,'0'));
 try{ if(localStorage.getItem('snap1two')) setTwo(true); }catch(e){}
 // Give the graphics back when leaving (devices only allow a few pages of 3D at a time), and start again if they are taken away and don't return
